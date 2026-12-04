@@ -144,7 +144,8 @@ private fun applyPaint(mv: ModelViewer, argb: Int) {
     val g = ((argb shr 8) and 0xFF) / 255f
     val b = (argb and 0xFF) / 255f
     val paintWords = listOf("paint", "body", "carpaint", "exterior", "car_color", "bodywork", "karoser")
-    val avoid = listOf("glass", "window", "tire", "tyre", "rim", "chrome", "light", "lamp", "interior", "seat", "rubber", "logo", "plate")
+    // Örn. "BYD_Song_Plus_Car_Paint_Hood_shader" boyanır; cam/krom/far/iç mekân boyanmaz.
+    val avoid = listOf("glass", "window", "tire", "tyre", "rim", "chrome", "chome", "lamp", "interior", "_int", "seat", "rubber", "logo", "plate", "leather")
     for (e in asset.renderableEntities) {
         val inst = rm.getInstance(e)
         if (inst == 0) continue
