@@ -30,9 +30,24 @@ import com.bivaydi.premium.feature.launcher.ClusterDialScreen
 import com.bivaydi.premium.feature.launcher.ClusterHudControlScreen
 import com.bivaydi.premium.feature.launcher.ClusterLayout
 import com.bivaydi.premium.feature.launcher.ClusterPresentationManager
-import com.bivaydi.premium.feature.launcher.ClusterProjectionContent
 import com.bivaydi.premium.feature.launcher.ClusterSizeProfile
-import com.bivaydi.premium.feature.launcher.HomeScreen
+import com.bivaydi.premium.feature.launcher.ClusterDesign
+import com.bivaydi.premium.feature.launcher.ClusterDesignView
+import com.bivaydi.premium.feature.launcher.DriveMode
+import com.bivaydi.premium.feature.launcher.HomeData
+import com.bivaydi.premium.feature.launcher.HomeHost
+import com.bivaydi.premium.feature.launcher.LauncherStyle
+import com.bivaydi.premium.feature.launcher.LayoutEditorDialog
+import com.bivaydi.premium.feature.launcher.MapSlot
+import com.bivaydi.premium.feature.launcher.NavSummary
+import com.bivaydi.premium.feature.launcher.WeatherClient
+import com.bivaydi.premium.feature.launcher.WeatherNow
+import com.bivaydi.premium.feature.launcher.resolveDriveMode
+import com.bivaydi.premium.feature.navigation.MapPanel
+import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.paletteFor
+import com.bivaydi.premium.core.ui.rememberHour
+import androidx.compose.runtime.CompositionLocalProvider
 import com.bivaydi.premium.feature.media.MediaScreen
 import com.bivaydi.premium.feature.navigation.ArNavigationScreen
 import com.bivaydi.premium.feature.navigation.ChargePlanner
@@ -74,6 +89,47 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     var networkLabel by remember { mutableStateOf("—") }
     var phoneUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     val hevcAvailable = remember { container.dashcam.isHevcEncoderAvailable() }
+
+    // ---- Tasarım (Apple dili) ----
+    val st = container.settings
+    val appearance by st.appearance.collectAsStateWithLifecycle()
+    val clusterDesignIdx by st.clusterDesign.collectAsStateWithLifecycle()
+    val ringsCenterMap by st.ringsCenterMap.collectAsStateWithLifecycle()
+    val layoutPark by st.layoutPark.collectAsStateWithLifecycle()
+    val layoutDrive by st.layoutDrive.collectAsStateWithLifecycle()
+    val layoutCharge by st.layoutCharge.collectAsStateWithLifecycle()
+    val paint by st.carPaint.collectAsStateWithLifecycle()
+    val yieldToCarPlay by st.yieldClusterToCarPlay.collectAsStateWithLifecycle()
+    val elecPrice by st.electricityPrice.collectAsStateWithLifecycle()
+    val fuelPrice by st.fuelPrice.collectAsStateWithLifecycle()
+    val iceL100 by st.iceConsumption.collectAsStateWithLifecycle()
+    val hour = rememberHour()
+    val palette = paletteFor(appearance, hour)
+    val clusterDesign = ClusterDesign.entries.getOrElse(clusterDesignIdx) { ClusterDesign.RINGS }
+    var editing by remember { mutableStateOf(false) }
+    var weather by remember { mutableStateOf<WeatherNow?>(null) }
+
+    val navSummary = NavSummary(
+        instruction = nav.liveInstruction,
+        remainingKm = if (nav.route != null) nav.remainingM / 1000.0 else null,
+        remainingMin = if (nav.route != null) (nav.remainingS / 60).toInt() else null,
+        eta = nav.etaMs()?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it)) },
+        speedLimit = nav.speedLimitKmh,
+    )
+    val mapSlot: MapSlot = { mod, day ->
+        val s by container.vehicle.state.collectAsStateWithLifecycle()
+        MapPanel(s.gps, nav.route?.coordinates, day, mod)
+    }
+
+    // Hava durumu (Open-Meteo), 20 dk'da bir.
+    LaunchedEffect(Unit) {
+        while (true) {
+            val g = container.vehicle.state.value.gps
+            if (g != null) runCatching { withContext(Dispatchers.IO) { WeatherClient.fetch(g.latitude, g.longitude) } }
+                .getOrNull()?.let { weather = it }
+            delay(if (weather == null) 60_000 else 20 * 60_000L)
+        }
+    }
 
     LaunchedEffect(pendingRoute) { if (pendingRoute != null) selected = "navigation" }
 
@@ -151,7 +207,28 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
 
     val projected: @Composable () -> Unit = {
         val s by container.vehicle.state.collectAsStateWithLifecycle()
-        ClusterProjectionContent(s, nav.liveInstruction)
+        val h = rememberHour()
+        ClusterDesignView(
+            clusterDesign, paletteFor(appearance, h), s, navSummary, paint, ringsCenterMap, mapSlot,
+            Modifier.fillMaxSize(),
+        )
+    }
+
+    fun handClusterToCarPlay() {
+        cluster.dismiss()
+        DiPlayBridge.launch(context)
+    }
+
+    // CarPlay (kablolu iPhone + DiPlay) algılanınca göstergeyi DiPlay'e bırak.
+    LaunchedEffect(yieldToCarPlay) {
+        if (!yieldToCarPlay) return@LaunchedEffect
+        var wasConnected = false
+        while (true) {
+            val connected = DiPlayBridge.isInstalled(context) && DiPlayBridge.iPhoneOnUsb(context)
+            if (connected && !wasConnected) cluster.dismiss()
+            wasConnected = connected
+            delay(5_000)
+        }
     }
 
     fun mirrorToCluster() {
@@ -162,6 +239,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         selected = "hud"
     }
 
+    if (editing) {
+        LayoutEditorDialog(
+            p = palette, layouts = listOf(layoutPark, layoutDrive, layoutCharge), appearance = appearance, paintArgb = paint,
+            onLayout = st::setLayout, onAppearance = st::setAppearance, onPaint = st::setCarPaint, onDismiss = { editing = false },
+        )
+    }
+
+    CompositionLocalProvider(LocalApplePalette provides palette) {
     AdaptiveDiLinkScaffold(
         items = DOCK,
         selectedId = selected,
@@ -172,8 +257,26 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     ) { modifier ->
         val m = modifier.then(Modifier.fillMaxSize())
         when (selected) {
-            "home" -> HomeScreen(state, themeConfig, sentryArmed, sentryEvents.size, onOpen = { selected = it }, modifier = m)
-            "cluster" -> ClusterDialScreen(state, onMirrorToCluster = ::mirrorToCluster, modifier = m, instruction = nav.liveInstruction)
+            "home" -> {
+                val mode = resolveDriveMode(state)
+                val styleIdx = when (mode) { DriveMode.PARK -> layoutPark; DriveMode.DRIVE -> layoutDrive; DriveMode.CHARGE -> layoutCharge }
+                val trusted = !state.isDemo && trip.energyKwh > 0.0
+                val cost = if (trusted) trip.energyKwh * elecPrice else null
+                val savings = cost?.let { trip.distanceKm * iceL100 / 100.0 * fuelPrice - it }
+                HomeHost(
+                    data = HomeData(state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint),
+                    style = LauncherStyle.entries.getOrElse(styleIdx) { LauncherStyle.STUDIO },
+                    mode = mode, palette = palette, mapSlot = mapSlot,
+                    onOpen = { selected = it }, onEdit = { editing = true }, modifier = m,
+                )
+            }
+            "cluster" -> ClusterDialScreen(
+                p = palette, state = state, nav = navSummary, paintArgb = paint, design = clusterDesign,
+                appearance = appearance, centerMap = ringsCenterMap, yieldToCarPlay = yieldToCarPlay, mapSlot = mapSlot,
+                onDesign = { st.setClusterDesign(it.ordinal) }, onAppearance = st::setAppearance,
+                onCenterMap = st::setRingsCenterMap, onYieldToCarPlay = st::setYieldClusterToCarPlay,
+                onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay, modifier = m,
+            )
             "ar" -> ArNavigationScreen(
                 state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
                 voice = container.voice, onOpenMap = { selected = "navigation" }, modifier = m,
@@ -205,5 +308,6 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 liveInstruction = nav.liveInstruction, projectedContent = projected, modifier = m,
             )
         }
+    }
     }
 }

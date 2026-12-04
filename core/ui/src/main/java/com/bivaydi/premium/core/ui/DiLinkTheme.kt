@@ -62,14 +62,16 @@ val LocalDiLinkTokens = staticCompositionLocalOf {
 }
 
 private val DiLinkTypography = Typography(
-    displayLarge = TextStyle(fontSize = 72.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp, fontFeatureSettings = "tnum"),
-    headlineMedium = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
-    titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-    bodyLarge = TextStyle(fontSize = 17.sp),
-    bodyMedium = TextStyle(fontSize = 15.sp),
-    labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
+    displayLarge = TextStyle(fontFamily = InterDisplay, fontSize = 72.sp, fontWeight = FontWeight.Light, letterSpacing = (-2.5).sp, fontFeatureSettings = "tnum"),
+    headlineMedium = TextStyle(fontFamily = InterDisplay, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp),
+    titleLarge = TextStyle(fontFamily = InterText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontFamily = InterText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontFamily = InterText, fontSize = 17.sp),
+    bodyMedium = TextStyle(fontFamily = InterText, fontSize = 15.sp),
+    bodySmall = TextStyle(fontFamily = InterText, fontSize = 13.sp),
+    labelLarge = TextStyle(fontFamily = InterText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = TextStyle(fontFamily = InterText, fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
+    labelSmall = TextStyle(fontFamily = InterText, fontSize = 11.sp, fontWeight = FontWeight.Medium),
 )
 
 @Composable
@@ -180,7 +182,7 @@ fun Caption(text: String, modifier: Modifier = Modifier, color: Color = DiLinkCo
 }
 
 /** Kadranlar için eşit genişlikli (tabular) rakam stili. */
-val TabularDigits = TextStyle(fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+val TabularDigits = TextStyle(fontFamily = InterDisplay, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
 
 /** Simüle veriyi asla gerçek gibi göstermemek için her ekranda kullanılan rozet. */
 @Composable

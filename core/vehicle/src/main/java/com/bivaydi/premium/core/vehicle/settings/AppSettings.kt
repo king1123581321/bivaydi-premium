@@ -50,4 +50,45 @@ class AppSettings(context: Context) {
     private val _iceConsumption = floatFlow("ice_l_100", 7.0f)
     val iceConsumption: StateFlow<Float> = _iceConsumption.asStateFlow()
     fun setIceConsumption(v: Float) { prefs.edit().putFloat("ice_l_100", v).apply(); _iceConsumption.value = v }
+
+    // ---- Tasarım seçimleri ----
+    /** Gösterge tasarımı: 0 Halkalar, 1 Ufuk Çizgisi, 2 Odak, 3 Tam Ekran Harita. */
+    private val _clusterDesign = intFlow("cluster_design", 0)
+    val clusterDesign: StateFlow<Int> = _clusterDesign.asStateFlow()
+    fun setClusterDesign(v: Int) { prefs.edit().putInt("cluster_design", v).apply(); _clusterDesign.value = v }
+
+    /** Görünüm: 0 otomatik (saate göre), 1 gece, 2 gündüz. */
+    private val _appearance = intFlow("appearance", 0)
+    val appearance: StateFlow<Int> = _appearance.asStateFlow()
+    fun setAppearance(v: Int) { prefs.edit().putInt("appearance", v).apply(); _appearance.value = v }
+
+    /** Halkalar tasarımında ortada araç yerine harita. */
+    private val _ringsCenterMap = boolFlow("rings_center_map", false)
+    val ringsCenterMap: StateFlow<Boolean> = _ringsCenterMap.asStateFlow()
+    fun setRingsCenterMap(v: Boolean) { prefs.edit().putBoolean("rings_center_map", v).apply(); _ringsCenterMap.value = v }
+
+    /** Launcher düzeni her sürüş durumu için: 0 Stüdyo, 1 Bölünmüş, 2 Izgara. */
+    private val _layoutPark = intFlow("layout_park", 0)
+    val layoutPark: StateFlow<Int> = _layoutPark.asStateFlow()
+    private val _layoutDrive = intFlow("layout_drive", 1)
+    val layoutDrive: StateFlow<Int> = _layoutDrive.asStateFlow()
+    private val _layoutCharge = intFlow("layout_charge", 2)
+    val layoutCharge: StateFlow<Int> = _layoutCharge.asStateFlow()
+    fun setLayout(mode: Int, style: Int) {
+        when (mode) {
+            0 -> { prefs.edit().putInt("layout_park", style).apply(); _layoutPark.value = style }
+            1 -> { prefs.edit().putInt("layout_drive", style).apply(); _layoutDrive.value = style }
+            else -> { prefs.edit().putInt("layout_charge", style).apply(); _layoutCharge.value = style }
+        }
+    }
+
+    /** 3D araç boya rengi (ARGB). Varsayılan: beyaz (Seal U EV). */
+    private val _carPaint = intFlow("car_paint", 0xFFF2F3F5.toInt())
+    val carPaint: StateFlow<Int> = _carPaint.asStateFlow()
+    fun setCarPaint(v: Int) { prefs.edit().putInt("car_paint", v).apply(); _carPaint.value = v }
+
+    /** CarPlay (DiPlay) aktifken göstergeyi ona bırak. */
+    private val _yieldClusterToCarPlay = boolFlow("yield_cluster_carplay", true)
+    val yieldClusterToCarPlay: StateFlow<Boolean> = _yieldClusterToCarPlay.asStateFlow()
+    fun setYieldClusterToCarPlay(v: Boolean) { prefs.edit().putBoolean("yield_cluster_carplay", v).apply(); _yieldClusterToCarPlay.value = v }
 }

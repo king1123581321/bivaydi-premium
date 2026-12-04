@@ -9,6 +9,9 @@
   html,body,#map{margin:0;height:100%;background:#05070B}
   /* OLED karanlık görünüm: standart OSM karolarını CSS ile ters çevir (üçüncü taraf karo sağlayıcı gerekmez). */
   .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+  body.day,body.day #map{background:#F2F2F7}
+  body.day .leaflet-tile-pane{filter:saturate(.75) contrast(.95)}
+  body.panel .leaflet-control-attribution{font-size:9px;opacity:.6}
   .leaflet-control-attribution{background:rgba(17,23,34,.8)!important;color:#8E96A3!important}
   .leaflet-control-attribution a{color:#0A84FF!important}
   .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111722;color:#F5F7FA;border-radius:16px}
@@ -78,7 +81,18 @@
       });
       if (list.length) map.fitBounds(L.latLngBounds(list.map(function (s) { return [s.lat, s.lon]; })), { padding: [40, 40], maxZoom: 15 });
     },
-    zoom: function (d) { map.setZoom(map.getZoom() + d); }
+    zoom: function (d) { map.setZoom(map.getZoom() + d); },
+    // Panel modu (launcher / gösterge): yalnız izleme, rota çizgisi, gece/gündüz.
+    setDay: function (d) { document.body.classList.toggle('day', !!d); },
+    setPanel: function (z) {
+      document.body.classList.add('panel');
+      map.dragging.disable(); map.touchZoom.disable(); map.doubleClickZoom.disable(); map.scrollWheelZoom.disable();
+      follow = true; if (z) map.setZoom(z);
+    },
+    setRouteLine: function (coords) {
+      if (route) map.removeLayer(route);
+      route = coords && coords.length ? L.polyline(coords, { color: '#0A84FF', weight: 9, opacity: .95, lineJoin: 'round' }).addTo(map) : null;
+    }
   };
   var n = native(); if (n) n.onReady();
 })();

@@ -39,6 +39,25 @@ jobs:
           echo "$BIVAYDI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "BIVAYDI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      - name: 3D araç modelini hazırla (models-src varsa)
+        run: |
+          SRC=$(ls models-src/*.glb models-src/*.gltf models-src/*.blend models-src/*.fbx models-src/*.obj 2>/dev/null | head -1 || true)
+          if [ -z "$SRC" ]; then echo "3D model yok: uygulama vektör Seal U çizimini kullanacak."; exit 0; fi
+          echo "Kaynak model: $SRC"
+          case "$SRC" in
+            *.blend|*.fbx|*.obj)
+              sudo apt-get update -qq && sudo apt-get install -y -qq blender >/dev/null
+              blender -b --python tools/export_glb.py -- "$SRC" "$RUNNER_TEMP/raw.glb" ;;
+            *) cp "$SRC" "$RUNNER_TEMP/raw.glb" ;;
+          esac
+          mkdir -p app/src/main/assets/models
+          # Araç ekranında akıcılık: sadeleştirme + 2K doku + KHR_mesh_quantization (Filament destekli)
+          npx -y @gltf-transform/cli@4 optimize "$RUNNER_TEMP/raw.glb" app/src/main/assets/models/seal.glb \
+            --compress quantize --texture-compress false --texture-size 2048 \
+            --simplify true --simplify-ratio 0.35 --simplify-error 0.0008
+          npx -y @gltf-transform/cli@4 inspect app/src/main/assets/models/seal.glb | head -60
+          ls -la app/src/main/assets/models/
+
       - name: Birim testleri (JUnit)
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 

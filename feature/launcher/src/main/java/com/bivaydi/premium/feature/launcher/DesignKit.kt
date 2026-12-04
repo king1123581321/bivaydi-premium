@@ -1,0 +1,82 @@
+package com.bivaydi.premium.feature.launcher
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bivaydi.premium.core.vehicle.hud.HudInstruction
+import com.bivaydi.premium.core.vehicle.model.Gear
+import com.bivaydi.premium.core.vehicle.model.VehicleState
+
+/** Navigasyon özetini launcher/göstergeye taşır (navigation modülüne bağımlılık olmadan). */
+data class NavSummary(
+    val instruction: HudInstruction? = null,
+    val remainingKm: Double? = null,
+    val remainingMin: Int? = null,
+    val eta: String? = null,
+    val speedLimit: Int? = null,
+)
+
+enum class ClusterDesign(val title: String, val subtitle: String) {
+    RINGS("Halkalar", "Hız ve güç halkaları, ortada araç ya da harita"),
+    HORIZON("Ufuk Çizgisi", "Panel içinde harita, dev hız"),
+    FOCUS("Odak", "Sade: dönüş, hız, aktivite halkaları"),
+    FULL_MAP("Tam Ekran Harita", "Harita tüm göstergede; hız ve menzil her zaman görünür"),
+}
+
+enum class LauncherStyle(val title: String) { STUDIO("Stüdyo"), SPLIT("Bölünmüş"), GRID("Izgara") }
+
+enum class DriveMode(val title: String) { PARK("Park"), DRIVE("Sürüş"), CHARGE("Şarj") }
+
+/** Şarj olurken: P konumu + araca giren güç (yalnızca doğrulanmış veri). */
+fun VehicleState.isCharging(): Boolean =
+    !isDemo && snapshot.gear == Gear.P && (snapshot.powerKw ?: 0f) < -0.5f
+
+/** Park / sürüş / şarj ayrımı: hız GPS'ten (gerçek), vites/güç yalnızca doğrulanmış kaynaktan. */
+fun resolveDriveMode(state: VehicleState): DriveMode = when {
+    state.isCharging() -> DriveMode.CHARGE
+    state.displaySpeedKmh > 6f -> DriveMode.DRIVE
+    !state.isDemo && state.snapshot.gear in setOf(Gear.D, Gear.R) -> DriveMode.DRIVE
+    else -> DriveMode.PARK
+}
+
+/** Güç yalnızca doğrulanmış kaynaktan gösterilir. */
+fun VehicleState.trustedPowerKw(): Float? = snapshot.powerKw?.takeIf { !isDemo }
+
+/**
+ * Tasarım ölçeği: tasarımlar sabit bir çizim alanında (ör. 1920×720) piksel ölçüleriyle yazılır,
+ * bu kapsam onları ekrana orantılı sığdırır. Böylece gösterge ve önizleme birebir aynı görünür.
+ */
+class DesignScope(val k: Float, private val fontScale: Float, boxScope: BoxScope) : BoxScope by boxScope {
+    val Number.u: Dp get() = (toFloat() * k).dp
+    val Number.su: TextUnit get() = (toFloat() * k / fontScale).sp
+
+    /** Çizim alanında mutlak konum + boyut. */
+    fun Modifier.at(x: Number, y: Number, w: Number, h: Number): Modifier =
+        this.offset(x.u, y.u).size(w.u, h.u)
+}
+
+@Composable
+fun DesignCanvas(
+    designW: Float,
+    designH: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable DesignScope.() -> Unit,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val k = minOf(maxWidth.value / designW, maxHeight.value / designH)
+        Box(Modifier.size((designW * k).dp, (designH * k).dp)) {
+            DesignScope(k, fontScale, this).content()
+        }
+    }
+}
