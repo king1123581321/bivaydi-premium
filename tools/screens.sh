@@ -4,10 +4,11 @@ set -u
 APK="$1"; OUT="$2"; PKG=com.bivaydi.premium; ACT="$PKG/.MainActivity"
 mkdir -p "$OUT"
 adb install -r -g "$APK" || exit 1
-adb shell wm size 1920x1080
-adb shell wm density 200
+# DiLink orta ekranı: yatay 1920×1080
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
+adb shell wm size 1920x1080
+adb shell wm density 240
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb emu geo fix 28.9784 41.0082 || true
@@ -53,5 +54,13 @@ go --es tab navigation
 shot 17-harita 12
 go --es tab bridge
 shot 18-baglanti-tanilama 8
-adb logcat -d -t 400 | grep -iE "bivaydi|filament|AndroidRuntime|FATAL" > "$OUT/logcat.txt" || true
+# Dikey (9:16) birkaç ekran
+adb shell wm size 1080x1920
+go --ei appearance 1 --ei layout_park 0 --es tab home
+shot 19-dikey-ana-ekran 12
+go --es tab carplay
+shot 20-dikey-carplay 10
+go --es tab ar
+shot 21-dikey-ar-navigasyon 10
+adb logcat -d | grep -iE "BivaydiWeb|bivaydi|filament|AndroidRuntime|FATAL" | tail -300 > "$OUT/logcat.txt" || true
 ls -la "$OUT"

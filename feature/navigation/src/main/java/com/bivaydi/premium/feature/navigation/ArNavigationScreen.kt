@@ -264,7 +264,9 @@ fun ArNavigationScreen(
         // 5) Sağ alt: etkileşimli mini harita (dokun: yakınlaştır, basılı tut: tam harita)
         MiniMap(
             state = state, controller = c, onOpenMap = onOpenMap,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).size(if (wide) 220.dp else 180.dp),
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
+                .size(if (wide) 220.dp else 180.dp),
         )
     }
 }

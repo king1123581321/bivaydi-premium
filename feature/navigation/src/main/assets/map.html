@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<!-- Leaflet uygulamaya gömülü (CI derlemede assets/leaflet/ içine koyar); yoksa CDN'e düşer -->
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<script src="leaflet/leaflet.js"></script>
+<script>
+  if (typeof L === 'undefined') {
+    document.write('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">');
+    document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+  }
+</script>
 <style>
   html,body,#map{margin:0;height:100%;background:#05070B}
-  /* OLED karanlık görünüm: standart OSM karolarını CSS ile ters çevir (üçüncü taraf karo sağlayıcı gerekmez). */
-  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+  /* Karolar: CARTO (OSM verisi) — gece "dark_all", gündüz "voyager"; CSS ters çevirme yok. */
   body.day,body.day #map{background:#F2F2F7}
-  body.day .leaflet-tile-pane{filter:saturate(.75) contrast(.95)}
   body.panel .leaflet-control-attribution{font-size:9px;opacity:.6}
   .leaflet-control-attribution{background:rgba(17,23,34,.8)!important;color:#8E96A3!important}
   .leaflet-control-attribution a{color:#0A84FF!important}
@@ -29,10 +34,13 @@
   if (typeof L === 'undefined') { document.getElementById('err').style.display = 'flex'; return; }
 
   var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([41.015, 28.979], 12);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
-  }).addTo(map);
+  var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  function tiles(style) {
+    return L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: ATTR });
+  }
+  var tileLayer = tiles('dark_all').addTo(map);
+  var dayMode = false;
+  console.log('bivaydi map ready, leaflet ' + L.version);
 
   var car = null, accuracy = null, route = null, dest = null, follow = true;
   var stations = L.layerGroup().addTo(map);
@@ -83,7 +91,10 @@
     },
     zoom: function (d) { map.setZoom(map.getZoom() + d); },
     // Panel modu (launcher / gösterge): yalnız izleme, rota çizgisi, gece/gündüz.
-    setDay: function (d) { document.body.classList.toggle('day', !!d); },
+    setDay: function (d) {
+      d = !!d; document.body.classList.toggle('day', d);
+      if (d !== dayMode) { dayMode = d; map.removeLayer(tileLayer); tileLayer = tiles(d ? 'rastertiles/voyager' : 'dark_all').addTo(map); }
+    },
     setPanel: function (z) {
       document.body.classList.add('panel');
       map.dragging.disable(); map.touchZoom.disable(); map.doubleClickZoom.disable(); map.scrollWheelZoom.disable();

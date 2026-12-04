@@ -81,6 +81,13 @@ jobs:
           npx -y @gltf-transform/cli@4 inspect app/src/main/assets/models/seal.glb | head -120
           ls -la app/src/main/assets/models/
 
+      - name: Leaflet'i uygulamaya göm (BSD-2)
+        run: |
+          cd "$RUNNER_TEMP" && npm pack leaflet@1.9.4 --silent && tar xzf leaflet-1.9.4.tgz
+          D="$GITHUB_WORKSPACE/feature/navigation/src/main/assets/leaflet"
+          mkdir -p "$D" && cp package/dist/leaflet.js package/dist/leaflet.css "$D/" && cp -r package/dist/images "$D/" && cp package/LICENSE "$D/LICENSE.txt"
+          ls -la "$D"
+
       - name: Birim testleri (JUnit)
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
@@ -168,6 +175,7 @@ jobs:
           api-level: 31
           target: google_apis
           arch: x86_64
+          profile: pixel_c
           ram-size: 4096M
           disk-size: 2048M
           disable-animations: true

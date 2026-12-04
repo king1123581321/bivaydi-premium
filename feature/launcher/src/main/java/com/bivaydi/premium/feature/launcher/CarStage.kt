@@ -108,6 +108,9 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier) {
                 val mv = ModelViewer(tv, uiHelper = ui, manipulator = manip)
                 tv.setOnTouchListener(mv)
                 mv.view.blendMode = View.BlendMode.TRANSLUCENT
+                // Araç ünitesinde akıcılık: tam ekran son işleme yok, kenar yumuşatma MSAA ile.
+                mv.view.isPostProcessingEnabled = false
+                mv.view.multiSampleAntiAliasingOptions = mv.view.multiSampleAntiAliasingOptions.apply { enabled = true; sampleCount = 4 }
                 mv.renderer.clearOptions = mv.renderer.clearOptions.apply { clear = true }
                 mv.scene.skybox = null
                 // Stüdyo ışığı: SH dolgu ışığı + üstten yumuşak anahtar + yandan kenar ışığı.

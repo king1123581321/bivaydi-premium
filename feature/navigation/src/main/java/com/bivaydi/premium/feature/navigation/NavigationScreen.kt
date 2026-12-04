@@ -289,7 +289,13 @@ fun NavigationScreen(
                             loader.shouldInterceptRequest(request.url)
                     }
                     // https origin → OSM karo sunucusu Referer başlığını alır (OSM karo politikası).
-                    loadUrl("https://appassets.androidplatform.net/assets/map.html")
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        android.util.Log.d("BivaydiWeb", "${m.messageLevel()} ${m.message()} @${m.lineNumber()}")
+                        return true
+                    }
+                }
+                loadUrl("https://appassets.androidplatform.net/assets/map.html")
                     webView = this
                 }
             },

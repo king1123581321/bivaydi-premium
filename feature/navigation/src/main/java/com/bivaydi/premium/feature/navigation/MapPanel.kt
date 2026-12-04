@@ -83,6 +83,12 @@ fun MapPanel(
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                         loader.shouldInterceptRequest(request.url)
                 }
+                webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        android.util.Log.d("BivaydiWeb", "${m.messageLevel()} ${m.message()} @${m.lineNumber()}")
+                        return true
+                    }
+                }
                 loadUrl("https://appassets.androidplatform.net/assets/map.html")
                 web = this
             }

@@ -159,11 +159,9 @@ private fun GlassDock(
     } else {
         Row(base, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             home()
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) { icons() }
-            status()
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) { icons() }
+            // Dikey ekranda kompakt durum: yalnız saat (dock'u kalabalıklaştırmaz)
+            Text(clock, style = TabularDigits, fontSize = 20.sp, color = DiLinkColors.TextPrimary, modifier = Modifier.padding(horizontal = 6.dp))
         }
     }
 }

@@ -274,7 +274,8 @@ private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize:
     val soc = data.state.socOrNull()
     Column {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.u)) {
-            Text(data.state.rangeText(), style = displayNumber(numberSize.su, FontWeight.ExtraLight, p.label))
+            val rt = data.state.rangeText()
+            Text(rt, style = displayNumber((if (rt == "—") numberSize * 0.5f else numberSize.toFloat()).su, FontWeight.ExtraLight, if (rt == "—") p.tertiaryLabel else p.label))
             Text("km", style = textStyle((numberSize * 0.24f).su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(bottom = (numberSize * 0.16f).u))
         }
         Box(Modifier.width(330.u).height(8.u).clip(RoundedCornerShape(4.u)).background(p.fill)) {
