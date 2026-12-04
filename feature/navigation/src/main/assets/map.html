@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<style>
+  html,body,#map{margin:0;height:100%;background:#05070B}
+  /* OLED karanlık görünüm: standart OSM karolarını CSS ile ters çevir (üçüncü taraf karo sağlayıcı gerekmez). */
+  .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+  .leaflet-control-attribution{background:rgba(17,23,34,.8)!important;color:#8E96A3!important}
+  .leaflet-control-attribution a{color:#0A84FF!important}
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111722;color:#F5F7FA;border-radius:16px}
+  .pop b{font-size:15px}.pop small{color:#8E96A3}
+  .pop button{margin-top:8px;width:100%;padding:8px;border:0;border-radius:10px;background:#0A84FF;color:#fff;font-weight:600}
+  #err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#8E96A3;font:15px system-ui;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="err">Harita kütüphanesi yüklenemedi.<br>İnternet bağlantısını kontrol edin.</div>
+<script>
+(function () {
+  function native() { return window.BivaydiBridge || null; }
+  if (typeof L === 'undefined') { document.getElementById('err').style.display = 'flex'; return; }
+
+  var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([41.015, 28.979], 12);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
+  }).addTo(map);
+
+  var car = null, accuracy = null, route = null, dest = null, follow = true;
+  var stations = L.layerGroup().addTo(map);
+
+  map.on('dragstart', function () { follow = false; var n = native(); if (n) n.onFollowChanged(false); });
+  map.on('click', function (e) { var n = native(); if (n) n.onMapTap(e.latlng.lat, e.latlng.lng); });
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  window.bv = {
+    setPosition: function (lat, lon, acc, followFlag) {
+      var ll = [lat, lon];
+      if (!car) {
+        car = L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: '#0A84FF', fillOpacity: 1 }).addTo(map);
+        accuracy = L.circle(ll, { radius: Math.max(acc, 5), color: '#0A84FF', weight: 0, fillOpacity: .12 }).addTo(map);
+        map.setView(ll, 16);
+      } else { car.setLatLng(ll); accuracy.setLatLng(ll).setRadius(Math.max(acc, 5)); }
+      if (followFlag !== undefined) follow = followFlag;
+      if (follow) map.panTo(ll, { animate: true, duration: .4 });
+    },
+    setFollow: function (f) { follow = f; if (f && car) map.panTo(car.getLatLng()); },
+    setRoute: function (coords, destLat, destLon, destName) {
+      if (route) map.removeLayer(route);
+      route = L.polyline(coords, { color: '#0A84FF', weight: 7, opacity: .95, lineJoin: 'round' }).addTo(map);
+      bv.setDestination(destLat, destLon, destName);
+      follow = false;
+      map.fitBounds(route.getBounds(), { padding: [40, 40] });
+    },
+    setDestination: function (lat, lon, name) {
+      if (dest) map.removeLayer(dest);
+      dest = L.circleMarker([lat, lon], { radius: 10, color: '#fff', weight: 3, fillColor: '#FF453A', fillOpacity: 1 })
+        .addTo(map).bindTooltip(esc(name || 'Hedef'));
+    },
+    clearRoute: function () {
+      if (route) { map.removeLayer(route); route = null; }
+      if (dest) { map.removeLayer(dest); dest = null; }
+    },
+    setStations: function (list) {
+      stations.clearLayers();
+      list.forEach(function (s, i) {
+        var html = '<div class="pop"><b>' + esc(s.name) + '</b><br><small>' + esc(s.info) + '</small>' +
+          '<button onclick="BivaydiBridge.onStationRoute(' + i + ')">Rota oluştur</button></div>';
+        L.circleMarker([s.lat, s.lon], { radius: 8, color: '#05070B', weight: 2, fillColor: '#30D158', fillOpacity: 1 })
+          .addTo(stations).bindPopup(html);
+      });
+      if (list.length) map.fitBounds(L.latLngBounds(list.map(function (s) { return [s.lat, s.lon]; })), { padding: [40, 40], maxZoom: 15 });
+    },
+    zoom: function (d) { map.setZoom(map.getZoom() + d); }
+  };
+  var n = native(); if (n) n.onReady();
+})();
+</script>
+</body>
+</html>

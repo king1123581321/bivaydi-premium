@@ -1,0 +1,73 @@
+package com.bivaydi.premium
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.bivaydi.premium.core.ui.DiLinkTheme
+import com.bivaydi.premium.core.ui.ThemeConfigLoader
+import com.bivaydi.premium.feature.launcher.ClusterPresentationManager
+import com.bivaydi.premium.feature.navigation.RouteInbox
+import com.bivaydi.premium.feature.navigation.RouteParser
+
+/**
+ * `configChanges` (manifest) sayesinde 16:9 ↔ 9:16 döner ekran geçişlerinde aktivite yeniden
+ * oluşturulmaz; Compose yalnızca yeniden düzenlenir, durum kaybolmaz.
+ */
+class MainActivity : ComponentActivity() {
+
+    private val container get() = (application as BivaydiApp).container
+    private lateinit var cluster: ClusterPresentationManager
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            container.onPermissionsChanged()
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        cluster = ClusterPresentationManager(this)
+        handleIntent(intent)
+        requestMissingPermissions()
+        val theme = ThemeConfigLoader.load(this)
+        setContent {
+            DiLinkTheme(theme) {
+                BivaydiRoot(container = container, cluster = cluster, themeConfig = theme)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    override fun onDestroy() {
+        cluster.dismiss()
+        super.onDestroy()
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        RouteParser.parseDeepLink(intent?.dataString)?.let(RouteInbox::submit)
+    }
+
+    private fun requestMissingPermissions() {
+        val wanted = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            add(Manifest.permission.CAMERA)
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
+    }
+}

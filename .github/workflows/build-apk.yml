@@ -1,25 +1,47 @@
-name: Build bivaydi premium APK
+name: Build APK
 
 on:
   push:
+    branches: [ main, master, "claude/**" ]
+  pull_request:
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - run: unzip -o byd-suite-seal-ev.zip
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "17"
+
+      - name: Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.7
-      - working-directory: byd-suite/android-app
-        run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+          gradle-version: "8.7"
+
+      - name: Birim testleri
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Debug APK derle
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: APK yükle
+        uses: actions/upload-artifact@v4
         with:
-          name: bivaydi-premium-apk
-          path: byd-suite/android-app/app/build/outputs/apk/debug/app-debug.apk
+          name: bivaydi-premium-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Test raporları
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: "**/build/reports/tests/"
+          if-no-files-found: ignore

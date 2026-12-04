@@ -1,0 +1,97 @@
+package com.bivaydi.premium.core.ui
+
+import org.json.JSONObject
+
+/** Ana ekranda gösterilebilecek widget kimlikleri. */
+object WidgetIds {
+    const val SPEED = "speed"
+    const val BATTERY = "battery"
+    const val NAVIGATION = "navigation"
+    const val TPMS = "tpms"
+    const val SENTRY = "sentry"
+    const val MEDIA = "media"
+    val ALL = listOf(SPEED, BATTERY, NAVIGATION, TPMS, SENTRY, MEDIA)
+}
+
+data class WidgetConfig(val id: String, val enabled: Boolean, val order: Int)
+
+/** Çalışma zamanında `ui_config.json` ile değiştirilebilen tema + widget yapılandırması. */
+data class ThemeConfig(
+    val backgroundArgb: Long,
+    val cardArgb: Long,
+    val cardAlpha: Float,
+    val cornerRadiusDp: Int,
+    val accentArgb: Long,
+    val successArgb: Long,
+    val widgets: List<WidgetConfig>,
+) {
+    val enabledWidgetIds: List<String>
+        get() = widgets.filter { it.enabled }.sortedBy { it.order }.map { it.id }
+
+    companion object {
+        val Default = ThemeConfig(
+            backgroundArgb = 0xFF05070BL,
+            cardArgb = 0xFF111722L,
+            cardAlpha = 0.86f,
+            cornerRadiusDp = 24,
+            accentArgb = 0xFF0A84FFL,
+            successArgb = 0xFF30D158L,
+            widgets = WidgetIds.ALL.mapIndexed { i, id -> WidgetConfig(id, true, i) },
+        )
+    }
+}
+
+/**
+ * Hatalı/eksik alanlarda çökmez; her alan için varsayılana döner.
+ * Örnek:
+ * {"background":"#05070B","card":"#111722","cardAlpha":0.86,"cornerRadius":24,
+ *  "accent":"#0A84FF","success":"#30D158",
+ *  "widgets":[{"id":"speed","enabled":true},{"id":"battery","enabled":false}]}
+ */
+object ThemeConfigParser {
+
+    fun parse(json: String?): ThemeConfig {
+        val d = ThemeConfig.Default
+        if (json.isNullOrBlank()) return d
+        val root = runCatching { JSONObject(json) }.getOrNull() ?: return d
+
+        val widgets = runCatching {
+            val arr = root.optJSONArray("widgets") ?: return@runCatching d.widgets
+            val seen = mutableSetOf<String>()
+            val parsed = mutableListOf<WidgetConfig>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                if (id !in WidgetIds.ALL || !seen.add(id)) continue
+                parsed += WidgetConfig(id, o.optBoolean("enabled", true), o.optInt("order", i))
+            }
+            // Yapılandırmada geçmeyen widget'lar sona, kapalı olarak eklenir.
+            WidgetIds.ALL.filter { it !in seen }.forEachIndexed { j, id ->
+                parsed += WidgetConfig(id, false, parsed.size + j)
+            }
+            parsed
+        }.getOrDefault(d.widgets)
+
+        return ThemeConfig(
+            backgroundArgb = parseHexColor(root.optString("background", null), d.backgroundArgb),
+            cardArgb = parseHexColor(root.optString("card", null), d.cardArgb),
+            cardAlpha = root.optDouble("cardAlpha", d.cardAlpha.toDouble()).toFloat()
+                .let { if (it.isNaN()) d.cardAlpha else it.coerceIn(0f, 1f) },
+            cornerRadiusDp = root.optInt("cornerRadius", d.cornerRadiusDp).coerceIn(0, 64),
+            accentArgb = parseHexColor(root.optString("accent", null), d.accentArgb),
+            successArgb = parseHexColor(root.optString("success", null), d.successArgb),
+            widgets = widgets,
+        )
+    }
+
+    /** "#RRGGBB" veya "#AARRGGBB" → ARGB Long. Geçersizse [fallback]. */
+    fun parseHexColor(hex: String?, fallback: Long): Long {
+        val s = hex?.trim()?.removePrefix("#") ?: return fallback
+        if (s.isEmpty() || s.any { it.lowercaseChar() !in "0123456789abcdef" }) return fallback
+        return when (s.length) {
+            6 -> 0xFF000000L or s.toLong(16)
+            8 -> s.toLong(16)
+            else -> fallback
+        }
+    }
+}
