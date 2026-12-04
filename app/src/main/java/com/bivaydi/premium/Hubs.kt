@@ -162,7 +162,8 @@ fun CarPlayHomeScreen(
                 style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 3,
             )
             Box(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Dar kartta düğmeler alt alta (metin kırılmasın)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton("CarPlay'i aç", { DiPlayBridge.launch(ctx) }, primary = true, enabled = diPlayInstalled)
                 PillButton("Göstergeyi bırak", onHandClusterToCarPlay)
             }

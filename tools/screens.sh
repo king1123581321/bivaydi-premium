@@ -3,6 +3,11 @@
 set -u
 APK="$1"; OUT="$2"; PKG=com.bivaydi.premium; ACT="$PKG/.MainActivity"
 mkdir -p "$OUT"
+# Sistem arayüzü yerleşsin; tam ekran onayı ve ANR pencereleri çıkmasın
+sleep 45
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure show_first_crash_dialog_dev_option 0 || true
 adb install -r -g "$APK" || exit 1
 # DiLink orta ekranı: yatay 1920×1080
 adb shell settings put system accelerometer_rotation 0
@@ -12,7 +17,12 @@ adb shell wm density 240
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb emu geo fix 28.9784 41.0082 || true
-shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; echo "çekildi: $1"; }
+shot() {
+  sleep "$2"
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+  sleep 1
+  adb exec-out screencap -p > "$OUT/$1.png"; echo "çekildi: $1"
+}
 go() { adb shell am start -n "$ACT" "$@" >/dev/null; }
 
 go --ei appearance 1 --ei layout_park 0 --es tab home

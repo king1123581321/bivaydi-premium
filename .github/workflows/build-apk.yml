@@ -178,9 +178,10 @@ jobs:
           arch: x86_64
           profile: pixel_c
           ram-size: 4096M
+          cores: 4
           disk-size: 2048M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash tools/screens.sh out-screens/app-screens.apk screens
 
       - name: Ekran görüntülerini yayınla

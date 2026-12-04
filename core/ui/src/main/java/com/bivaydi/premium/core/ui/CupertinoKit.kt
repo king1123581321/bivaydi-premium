@@ -189,6 +189,7 @@ fun PillButton(label: String, onClick: () -> Unit, primary: Boolean = false, tin
     Text(
         label,
         style = textStyle(16.sp, FontWeight.SemiBold, if (primary && enabled) Color.White else if (enabled) (tint ?: p.blue) else p.tertiaryLabel),
+        maxLines = 1, softWrap = false,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(bg)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 22.dp, vertical = 12.dp),
