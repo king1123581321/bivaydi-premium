@@ -47,11 +47,22 @@ jobs:
 
       - name: İmza ve DiLink 5.0 uyumluluğunu doğrula
         run: |
-          APK=app/build/outputs/apk/release/app-release.apk
-          test -f "$APK"
+          SRC=app/build/outputs/apk/release/app-release.apk
+          test -f "$SRC"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "build-tools: $BT"
-          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee verify.txt
+          # AGP minSdk>=24 iken v1 imzasını atlar; DiLink yükleyicisi için v1+v2'yi zorla yeniden imzala.
+          mkdir -p out
+          APK=out/app-release.apk
+          "$BT/apksigner" sign \
+            --ks "${BIVAYDI_KEYSTORE_FILE:-keystore/bivaydi-release.jks}" \
+            --ks-pass "pass:${BIVAYDI_KEYSTORE_PASSWORD:-bivaydi-seal-2026}" \
+            --ks-key-alias "${BIVAYDI_KEY_ALIAS:-bivaydi}" \
+            --key-pass "pass:${BIVAYDI_KEY_PASSWORD:-bivaydi-seal-2026}" \
+            --v1-signing-enabled true --v2-signing-enabled true \
+            --v3-signing-enabled false --v4-signing-enabled false \
+            --out "$APK" "$SRC"
+          "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 23 "$APK" | tee verify.txt
           grep -q "Verified using v1 scheme (JAR signing): true" verify.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt
           grep -q "key size (bits): 2048" verify.txt
@@ -62,7 +73,6 @@ jobs:
           if "$BT/aapt2" dump permissions "$APK" | grep -E "FOREGROUND_SERVICE_|NEARBY_WIFI_DEVICES|POST_NOTIFICATIONS"; then
             echo "HATA: Android 13/14'e özel izin bulundu"; exit 1
           fi
-          mkdir -p out
           cp "$APK" out/bivaydi-premium-release.apk
           sha256sum out/bivaydi-premium-release.apk | tee out/SHA256.txt
           cp verify.txt badging.txt out/

@@ -1,5 +1,7 @@
 package com.bivaydi.premium.core.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,17 +20,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object DiLinkColors {
-    val Background = Color(0xFF05070B)
-    val Card = Color(0xFF111722)
+    val Background = Color(0xFF030508)
+    val Card = Color(0xFF0F1624)
     val Hairline = Color(0x2EFFFFFF)
+    val Cyan = Color(0xFF64D2FF)
+    val Indigo = Color(0xFF5E5CE6)
+    val Glow = Color(0xFF0A84FF)
     val Blue = Color(0xFF0A84FF)
     val Green = Color(0xFF30D158)
     val Orange = Color(0xFFFF9F0A)
@@ -49,12 +57,12 @@ data class DiLinkTokens(
 
 val LocalDiLinkTokens = staticCompositionLocalOf {
     DiLinkTokens(
-        DiLinkColors.Background, DiLinkColors.Card, 0.86f, 24.dp, DiLinkColors.Blue, DiLinkColors.Green,
+        DiLinkColors.Background, DiLinkColors.Card, 0.82f, 28.dp, DiLinkColors.Blue, DiLinkColors.Green,
     )
 }
 
 private val DiLinkTypography = Typography(
-    displayLarge = TextStyle(fontSize = 72.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp),
+    displayLarge = TextStyle(fontSize = 72.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp, fontFeatureSettings = "tnum"),
     headlineMedium = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
     titleLarge = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
     titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
@@ -93,26 +101,72 @@ fun DiLinkTheme(config: ThemeConfig = ThemeConfig.Default, content: @Composable 
     }
 }
 
-/** CarPlay tarzı cam kart: %86 opak yüzey + 1dp hairline + squircle köşe. */
+/** Üstten alta solan 1dp parlak kenar yansıması (Liquid Glass). */
+val GlassEdgeBrush: Brush = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.34f),
+    0.35f to Color.White.copy(alpha = 0.10f),
+    1f to Color.White.copy(alpha = 0.02f),
+)
+
+/** Cam yüzeyin üst kısmındaki yumuşak ışık süzmesi. */
+val GlassSheenBrush: Brush = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.07f),
+    0.45f to Color.Transparent,
+)
+
+/**
+ * Liquid Glass yüzey: `#0F1624` %82 opak buzlu cam + üst ışık süzmesi + üstten alta solan
+ * 1dp kenar + 28dp squircle köşe. Tüm paneller bunu kullanır (düz Material kart yok).
+ */
+fun Modifier.liquidGlass(corner: Dp = 28.dp, tint: Color = DiLinkColors.Card, alpha: Float = 0.82f): Modifier {
+    val shape = RoundedCornerShape(corner)
+    return this
+        .clip(shape)
+        .background(tint.copy(alpha = alpha))
+        .background(GlassSheenBrush)
+        .border(BorderStroke(1.dp, GlassEdgeBrush), shape)
+}
+
+/** CarPlay Ultra tarzı cam panel. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 16.dp,
+    contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalDiLinkTokens.current
-    val shape = RoundedCornerShape(t.corner)
     Column(
         modifier
-            .clip(shape)
-            .background(t.card.copy(alpha = t.cardAlpha))
-            .border(1.dp, DiLinkColors.Hairline, shape)
+            .liquidGlass(t.corner, t.card, t.cardAlpha)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(contentPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
+}
+
+/** Çok katmanlı OLED zemin: siyah + derinde mavi/mor yumuşak ışık havuzları. */
+@Composable
+fun OledBackdrop(modifier: Modifier = Modifier) {
+    val base = LocalDiLinkTokens.current.background
+    Canvas(modifier) {
+        drawRect(base)
+        drawRect(
+            Brush.radialGradient(
+                listOf(DiLinkColors.Glow.copy(alpha = 0.16f), Color.Transparent),
+                center = Offset(size.width * 0.18f, size.height * 0.05f),
+                radius = size.maxDimension * 0.55f,
+            ),
+        )
+        drawRect(
+            Brush.radialGradient(
+                listOf(DiLinkColors.Indigo.copy(alpha = 0.12f), Color.Transparent),
+                center = Offset(size.width * 0.92f, size.height * 1.0f),
+                radius = size.maxDimension * 0.6f,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -124,6 +178,9 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun Caption(text: String, modifier: Modifier = Modifier, color: Color = DiLinkColors.TextSecondary) {
     Text(text, modifier = modifier, style = MaterialTheme.typography.labelMedium, color = color)
 }
+
+/** Kadranlar için eşit genişlikli (tabular) rakam stili. */
+val TabularDigits = TextStyle(fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
 
 /** Simüle veriyi asla gerçek gibi göstermemek için her ekranda kullanılan rozet. */
 @Composable

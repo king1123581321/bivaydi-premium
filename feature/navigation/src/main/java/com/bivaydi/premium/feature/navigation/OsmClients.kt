@@ -85,3 +85,24 @@ object NominatimClient {
         )
     }
 }
+
+/** Aracın bulunduğu yolun OSM `maxspeed` değeri (Overpass). Yoksa null; asla tahmin edilmez. */
+object SpeedLimitClient {
+    fun buildQuery(lat: Double, lon: Double, radiusM: Int = 25): String =
+        "[out:json][timeout:10];way(around:$radiusM,${lat.fmt()},${lon.fmt()})[\"highway\"][\"maxspeed\"];out tags 5;"
+
+    fun maxSpeedKmh(lat: Double, lon: Double): Int? {
+        val body = "data=" + URLEncoder.encode(buildQuery(lat, lon), "UTF-8")
+        return parse(Http.postForm(OverpassClient.endpoint, body, timeoutMs = 12_000))
+    }
+
+    fun parse(json: String?): Int? {
+        val root = runCatching { org.json.JSONObject(json ?: return null) }.getOrNull() ?: return null
+        val els = root.optJSONArray("elements") ?: return null
+        for (i in 0 until els.length()) {
+            val tag = els.optJSONObject(i)?.optJSONObject("tags")?.optString("maxspeed")
+            SpeedLimitParser.parse(tag)?.let { return it }
+        }
+        return null
+    }
+}

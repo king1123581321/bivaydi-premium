@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Videocam
@@ -33,7 +34,10 @@ import com.bivaydi.premium.feature.launcher.ClusterProjectionContent
 import com.bivaydi.premium.feature.launcher.ClusterSizeProfile
 import com.bivaydi.premium.feature.launcher.HomeScreen
 import com.bivaydi.premium.feature.media.MediaScreen
+import com.bivaydi.premium.feature.navigation.ArNavigationScreen
+import com.bivaydi.premium.feature.navigation.ChargePlanner
 import com.bivaydi.premium.feature.navigation.NavigationController
+import com.bivaydi.premium.feature.navigation.SpeedLimitClient
 import com.bivaydi.premium.feature.navigation.NavigationScreen
 import com.bivaydi.premium.feature.navigation.RouteInbox
 import com.bivaydi.premium.feature.sentry.SentryScreen
@@ -45,6 +49,7 @@ import kotlinx.coroutines.withContext
 private val DOCK = listOf(
     DockItem("home", "Ana Ekran", Icons.Rounded.Home),
     DockItem("cluster", "Kadran", Icons.Rounded.Speed),
+    DockItem("ar", "AR Sürüş", Icons.Rounded.Navigation),
     DockItem("navigation", "Harita", Icons.Rounded.Map),
     DockItem("telemetry", "Telemetri", Icons.Rounded.BatteryChargingFull),
     DockItem("sentry", "Nöbetçi", Icons.Rounded.Videocam),
@@ -71,6 +76,51 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val hevcAvailable = remember { container.dashcam.isHevcEncoderAvailable() }
 
     LaunchedEffect(pendingRoute) { if (pendingRoute != null) selected = "navigation" }
+
+    val tabRequest by TabRequests.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(tabRequest) {
+        tabRequest?.let { selected = it; TabRequests.pending.value = null }
+    }
+
+    // Rotada ilerleme + yeniden rota + hız uyarısı: hangi sekme açık olursa olsun çalışır.
+    LaunchedEffect(state.gps) {
+        val g = state.gps ?: return@LaunchedEffect
+        if (nav.onGps(g)) nav.destination?.let { nav.requestRoute(g, it) }
+        container.voice.speak(
+            container.voice.announcer.speedWarning(state.displaySpeedKmh, nav.speedLimitKmh, System.currentTimeMillis()),
+        )
+    }
+
+    // Sesli yönlendirme (uzak / yakın / şimdi bantları)
+    LaunchedEffect(nav.liveInstruction, nav.stepIndex) {
+        container.voice.onInstruction(nav.stepIndex, nav.liveInstruction)
+    }
+
+    // Yeni rota: anonsları sıfırla, menzil yeterli mi bir kez söyle (yalnızca doğrulanmış veriyle).
+    val activeRoute = nav.route
+    LaunchedEffect(activeRoute) {
+        container.voice.announcer.reset()
+        if (activeRoute == null) return@LaunchedEffect
+        delay(4_000)
+        val s = container.vehicle.state.value
+        if (!s.isDemo) {
+            ChargePlanner.advise(nav.remainingM / 1000.0, s.snapshot.rangeKm?.toDouble())
+                ?.takeIf { it != ChargePlanner.Advice.OK }
+                ?.let { container.voice.speak(container.voice.announcer.chargeWarning(it)) }
+        }
+    }
+
+    // OSM hız sınırı (Overpass), hareket hâlinde ~20 sn'de bir.
+    LaunchedEffect(Unit) {
+        while (true) {
+            val g = container.vehicle.state.value.gps
+            if (g != null && g.speedKmh > 5f) {
+                val limit = runCatching { withContext(Dispatchers.IO) { SpeedLimitClient.maxSpeedKmh(g.latitude, g.longitude) } }
+                limit.onSuccess { nav.speedLimitKmh = it }
+            }
+            delay(20_000)
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -101,7 +151,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
 
     val projected: @Composable () -> Unit = {
         val s by container.vehicle.state.collectAsStateWithLifecycle()
-        ClusterProjectionContent(s)
+        ClusterProjectionContent(s, nav.liveInstruction)
     }
 
     fun mirrorToCluster() {
@@ -123,7 +173,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         val m = modifier.then(Modifier.fillMaxSize())
         when (selected) {
             "home" -> HomeScreen(state, themeConfig, sentryArmed, sentryEvents.size, onOpen = { selected = it }, modifier = m)
-            "cluster" -> ClusterDialScreen(state, onMirrorToCluster = ::mirrorToCluster, modifier = m)
+            "cluster" -> ClusterDialScreen(state, onMirrorToCluster = ::mirrorToCluster, modifier = m, instruction = nav.liveInstruction)
+            "ar" -> ArNavigationScreen(
+                state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
+                voice = container.voice, onOpenMap = { selected = "navigation" }, modifier = m,
+            )
             "navigation" -> NavigationScreen(
                 state = state, controller = nav, phoneRouteUrls = phoneUrls,
                 onInstruction = { /* nav.liveInstruction üzerinden izleniyor */ }, modifier = m,

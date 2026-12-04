@@ -56,6 +56,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == "android.hardware.usb.action.USB_DEVICE_ATTACHED") {
+            TabRequests.pending.value = "bridge"
+            return
+        }
         RouteParser.parseDeepLink(intent?.dataString)?.let(RouteInbox::submit)
     }
 

@@ -1,6 +1,10 @@
 package com.bivaydi.premium.core.ui
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -74,12 +85,13 @@ fun AdaptiveDiLinkScaffold(
     val tokens = LocalDiLinkTokens.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(Modifier.fillMaxSize().background(tokens.background)) {
+        OledBackdrop(Modifier.fillMaxSize())
         if (landscape) {
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GlassDock(
                     vertical = true, items = items, selectedId = selectedId, onSelect = onSelect,
                     onHome = onHome, networkLabel = networkLabel, socPercent = socPercent,
-                    modifier = Modifier.width(96.dp).fillMaxHeight(),
+                    modifier = Modifier.width(104.dp).fillMaxHeight(),
                 )
                 content(Modifier.weight(1f).fillMaxHeight())
             }
@@ -108,21 +120,18 @@ private fun GlassDock(
     modifier: Modifier,
 ) {
     val t = LocalDiLinkTokens.current
-    val shape = RoundedCornerShape(t.corner)
     val clock = rememberClockText()
     val base = modifier
-        .clip(shape)
-        .background(t.card.copy(alpha = t.cardAlpha))
-        .border(1.dp, DiLinkColors.Hairline, shape)
+        .liquidGlass(t.corner, t.card, t.cardAlpha)
         .padding(10.dp)
 
     val status: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(clock, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary)
-            Text(
-                networkLabel + (socPercent?.let { " · %$it" } ?: ""),
-                fontSize = 11.sp, color = DiLinkColors.TextSecondary,
-            )
+            Text(clock, style = TabularDigits, fontSize = 24.sp, color = DiLinkColors.TextPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(networkLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextSecondary)
+                if (socPercent != null) BatteryGlyph(socPercent)
+            }
         }
     }
     val icons: @Composable () -> Unit = {
@@ -132,8 +141,7 @@ private fun GlassDock(
     }
     val home: @Composable () -> Unit = {
         Box(
-            Modifier.size(56.dp).clip(RoundedCornerShape(18.dp))
-                .background(DiLinkColors.Track).clickable(onClick = onHome),
+            Modifier.size(56.dp).liquidGlass(18.dp, DiLinkColors.Track, 0.9f).clickable(onClick = onHome),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.Apps, contentDescription = "Ana ekran", tint = DiLinkColors.TextPrimary) }
     }
@@ -160,22 +168,80 @@ private fun GlassDock(
     }
 }
 
+/** Küçük pil simgesi + yüzde (CarPlay durum çubuğu gibi). */
+@Composable
+private fun BatteryGlyph(percent: Int) {
+    val p = percent.coerceIn(0, 100)
+    val fill = when {
+        p <= 15 -> DiLinkColors.Red
+        p <= 30 -> DiLinkColors.Orange
+        else -> DiLinkColors.Green
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text("$p%", style = TabularDigits, fontSize = 11.sp, color = DiLinkColors.TextSecondary)
+        Canvas(Modifier.size(width = 20.dp, height = 10.dp)) {
+            val body = Size(size.width - 2.dp.toPx(), size.height)
+            drawRoundRect(
+                color = DiLinkColors.TextSecondary, size = body,
+                cornerRadius = CornerRadius(2.5.dp.toPx()), style = Stroke(1.dp.toPx()),
+            )
+            val inset = 1.8.dp.toPx()
+            drawRoundRect(
+                color = fill, topLeft = Offset(inset, inset),
+                size = Size((body.width - inset * 2) * p / 100f, body.height - inset * 2),
+                cornerRadius = CornerRadius(1.5.dp.toPx()),
+            )
+            drawRect(
+                DiLinkColors.TextSecondary,
+                topLeft = Offset(body.width + 0.5.dp.toPx(), size.height * 0.3f),
+                size = Size(1.5.dp.toPx(), size.height * 0.4f),
+            )
+        }
+    }
+}
+
+/** Squircle ikon; aktif uygulama mavi cam + dış parlama + alt nokta ile gösterilir. */
 @Composable
 private fun DockIcon(item: DockItem, selected: Boolean, onClick: () -> Unit) {
     val t = LocalDiLinkTokens.current
+    val glow by animateFloatAsState(if (selected) 1f else 0f, tween(320), label = "dockGlow")
     Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(4.dp),
+        Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
-                .background(if (selected) t.accent else DiLinkColors.Track),
+            Modifier
+                .size(54.dp)
+                .drawBehind {
+                    if (glow > 0f) {
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(t.accent.copy(alpha = 0.55f * glow), Color.Transparent),
+                                center = center, radius = size.minDimension * 0.95f,
+                            ),
+                            radius = size.minDimension * 0.95f,
+                        )
+                    }
+                }
+                .clip(RoundedCornerShape(17.dp))
+                .background(
+                    Brush.verticalGradient(
+                        if (selected) listOf(t.accent.copy(alpha = 0.95f), DiLinkColors.Indigo.copy(alpha = 0.85f))
+                        else listOf(Color(0xFF263044), Color(0xFF161D2B)),
+                    ),
+                )
+                .border(BorderStroke(1.dp, GlassEdgeBrush), RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center,
         ) { Icon(item.icon, contentDescription = item.label, tint = DiLinkColors.TextPrimary) }
         Text(
             item.label, fontSize = 10.sp, maxLines = 1,
             color = if (selected) DiLinkColors.TextPrimary else DiLinkColors.TextSecondary,
             style = MaterialTheme.typography.labelMedium,
+        )
+        Box(
+            Modifier.padding(top = 2.dp).size(width = 14.dp, height = 3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(t.accent.copy(alpha = glow)),
         )
     }
 }

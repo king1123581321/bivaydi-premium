@@ -1,0 +1,542 @@
+package com.bivaydi.premium.feature.navigation
+
+import android.graphics.SurfaceTexture
+import android.view.TextureView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.bivaydi.premium.core.ui.DiLinkColors
+import com.bivaydi.premium.core.ui.TabularDigits
+import com.bivaydi.premium.core.ui.liquidGlass
+import com.bivaydi.premium.core.vehicle.camera.CameraRepository
+import com.bivaydi.premium.core.vehicle.camera.DashcamLoopController
+import com.bivaydi.premium.core.vehicle.camera.DashcamState
+import com.bivaydi.premium.core.vehicle.hud.HudInstruction
+import com.bivaydi.premium.core.vehicle.hud.Maneuver
+import com.bivaydi.premium.core.vehicle.model.VehicleState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private val Ribbon = Color(0xFF64D2FF)
+private val RibbonDeep = Color(0xFF0A84FF)
+
+/** Manevra yönü: sol −1, sağ +1, düz 0. Türkiye'de dönel kavşağa sağdan girilir. */
+fun Maneuver.sign(): Int = when (this) {
+    Maneuver.LEFT, Maneuver.SLIGHT_LEFT, Maneuver.SHARP_LEFT, Maneuver.UTURN -> -1
+    Maneuver.RIGHT, Maneuver.SLIGHT_RIGHT, Maneuver.SHARP_RIGHT, Maneuver.ROUNDABOUT -> 1
+    Maneuver.STRAIGHT, Maneuver.ARRIVE -> 0
+}
+
+private fun Maneuver.bendScale(): Float = when (this) {
+    Maneuver.SLIGHT_LEFT, Maneuver.SLIGHT_RIGHT -> 0.5f
+    Maneuver.SHARP_LEFT, Maneuver.SHARP_RIGHT, Maneuver.UTURN -> 1.25f
+    else -> 1f
+}
+
+fun formatDistance(m: Int): String = if (m >= 1000) "%.1f km".format(m / 1000f) else "${(m + 5) / 10 * 10} m"
+
+/**
+ * AR sürüş kamerası navigasyonu: canlı Camera2 görüntüsü (+ isteğe bağlı döngüsel MP4 kaydı)
+ * üzerine perspektif rota kurdelesi, manevra kartı, ETA/kalan km/GPS hızı ve etkileşimli mini harita.
+ */
+@Composable
+fun ArNavigationScreen(
+    state: VehicleState,
+    controller: NavigationController,
+    dashcam: DashcamLoopController,
+    cameras: CameraRepository,
+    voice: VoiceGuide,
+    onOpenMap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = controller
+    val camList = remember { cameras.cameras() }
+    var camIndex by rememberSaveable { mutableStateOf(0) }
+    var recording by rememberSaveable { mutableStateOf(true) }
+    var voiceOn by rememberSaveable { mutableStateOf(voice.enabled) }
+    var horizon by rememberSaveable { mutableStateOf(0.42f) }
+    var texture by remember { mutableStateOf<SurfaceTexture?>(null) }
+    val camState by dashcam.state.collectAsState()
+
+    val camId = camList.getOrNull(camIndex % maxOf(1, camList.size))?.id
+    LaunchedEffect(texture, camId, recording) {
+        val t = texture
+        if (t != null && camId != null) dashcam.start(camId, t, recording, preferHevc = false)
+    }
+    DisposableEffect(Unit) { onDispose { dashcam.stop() } }
+    LaunchedEffect(voiceOn) { voice.enabled = voiceOn }
+
+    val ins = c.liveInstruction
+    val g = state.gps
+    val maneuverSign = ins?.maneuver?.sign() ?: 0
+    val targetBend = ins?.let {
+        (ArProjector.bendFor(maneuverSign, it.distanceMeters.toDouble()) * it.maneuver.bendScale()).toFloat()
+    } ?: 0f
+    val bend by animateFloatAsState(targetBend, tween(700), label = "bend")
+    val turnAt by animateFloatAsState(
+        (ins?.distanceMeters?.toFloat() ?: 400f).coerceIn(8f, 140f), tween(700), label = "turnAt",
+    )
+    val flow = rememberInfiniteTransition(label = "flow")
+    val phase by flow.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "phase")
+
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(28.dp)).background(Color.Black)) {
+        val wide = maxWidth > maxHeight
+
+        // 1) Canlı kamera
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { texture = st }
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                            texture = null
+                            dashcam.stop()
+                            return true
+                        }
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    }
+                }
+            },
+        )
+        if (camId == null) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1220), Color(0xFF02040A)))))
+        }
+
+        // 2) AR katmanı
+        Canvas(Modifier.fillMaxSize()) {
+            val cam = ArCamera(horizonFraction = horizon.toDouble())
+            val r = c.route
+            val real = if (r != null && g != null && g.speedKmh > 4f && g.accuracyM in 0f..35f) {
+                ArProjector.pathAhead(r.coordinates, c.nearestIndex, g.latitude, g.longitude, g.bearing.toDouble())
+            } else emptyList()
+            val path = if (real.size >= 3) real else ArProjector.syntheticPath(bend.toDouble(), turnAt.toDouble())
+            drawRibbon(path, cam, phase)
+            // ufuk çizgisi ipucu
+            val hy = size.height * horizon
+            drawLine(
+                Brush.horizontalGradient(listOf(Color.Transparent, Ribbon.copy(alpha = 0.18f), Color.Transparent)),
+                Offset(0f, hy), Offset(size.width, hy), strokeWidth = 1.dp.toPx(),
+            )
+        }
+
+        // 3) Üst: dev manevra kartı
+        Row(
+            Modifier.align(Alignment.TopStart).padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            ManeuverCard(ins, hasRoute = c.route != null, status = c.status, gpsReady = g != null, onOpenMap = onOpenMap)
+        }
+
+        // Sağ üst: hız sınırı + şarj önerisi
+        Column(
+            Modifier.align(Alignment.TopEnd).padding(16.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            c.speedLimitKmh?.let { SpeedLimitSign(it, over = state.displaySpeedKmh > it * 1.05f) }
+            if (!state.isDemo && c.route != null) {
+                ChargePlanner.advise(c.remainingM / 1000.0, state.snapshot.rangeKm?.toDouble())?.let { a ->
+                    val (txt, col) = when (a) {
+                        ChargePlanner.Advice.OK -> "Menzil yeterli" to DiLinkColors.Green
+                        ChargePlanner.Advice.TIGHT -> "Menzil sınırda" to DiLinkColors.Orange
+                        ChargePlanner.Advice.CHARGE_NEEDED -> "Şarj gerekli" to DiLinkColors.Red
+                    }
+                    Text(
+                        txt, color = col, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.liquidGlass(14.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            val rec = camState
+            val recText = when (rec) {
+                is DashcamState.Recording -> "● KAYIT · seg ${rec.segments}"
+                is DashcamState.Error -> rec.message
+                is DashcamState.Previewing -> "Önizleme"
+                else -> if (camId == null) "Kamera bulunamadı" else "Kamera açılıyor…"
+            }
+            Text(
+                recText, fontSize = 12.sp, maxLines = 2,
+                color = if (rec is DashcamState.Recording) DiLinkColors.Red else DiLinkColors.TextSecondary,
+                modifier = Modifier.widthIn(max = 260.dp).liquidGlass(12.dp).padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
+
+        // 4) Alt: ETA · kalan km · GPS hızı + kontroller
+        Row(
+            Modifier.align(Alignment.BottomStart).padding(16.dp).liquidGlass(26.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            val eta = c.etaMs()?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "--:--"
+            Metric(eta, "varış")
+            Metric(if (c.route != null) "%.1f".format(c.remainingM / 1000) else "—", "km")
+            Metric(if (c.route != null) "${(c.remainingS / 60).toInt()}" else "—", "dk")
+            Metric("${state.displaySpeedKmh.toInt()}", "km/s", big = true)
+            if (wide) Metric(g?.let { "%.0f".format(it.bearing) + "°" } ?: "—", "yön")
+            RoundIcon(if (voiceOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, if (voiceOn) DiLinkColors.TextPrimary else DiLinkColors.TextSecondary) {
+                voiceOn = !voiceOn
+            }
+            RoundIcon(Icons.Rounded.FiberManualRecord, if (recording) DiLinkColors.Red else DiLinkColors.TextSecondary) {
+                recording = !recording
+            }
+            if (camList.size > 1) RoundIcon(Icons.Rounded.Cameraswitch, DiLinkColors.TextPrimary) { camIndex = (camIndex + 1) % camList.size }
+            RoundIcon(Icons.Rounded.Map, DiLinkColors.TextPrimary, onClick = onOpenMap)
+        }
+
+        // Ufuk kalibrasyonu (kamera montaj yüksekliğine göre)
+        Column(
+            Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RoundIcon(null, DiLinkColors.TextPrimary, label = "▲") { horizon = (horizon - 0.02f).coerceAtLeast(0.2f) }
+            RoundIcon(null, DiLinkColors.TextPrimary, label = "▼") { horizon = (horizon + 0.02f).coerceAtMost(0.7f) }
+        }
+
+        // 5) Sağ alt: etkileşimli mini harita (dokun: yakınlaştır, basılı tut: tam harita)
+        MiniMap(
+            state = state, controller = c, onOpenMap = onOpenMap,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).size(if (wide) 220.dp else 180.dp),
+        )
+    }
+}
+
+private fun DrawScope.drawRibbon(path: List<LocalPoint>, cam: ArCamera, phase: Float) {
+    if (path.size < 2) return
+    val w = size.width
+    val h = size.height
+    val halfLane = 1.7
+    val left = path.mapNotNull { ArProjector.project(it, w, h, cam, -halfLane) }
+    val right = path.mapNotNull { ArProjector.project(it, w, h, cam, halfLane) }
+    val center = path.mapNotNull { ArProjector.project(it, w, h, cam) }
+    if (left.size < 2 || right.size < 2) return
+
+    val ribbon = Path().apply {
+        smoothThrough(left.map { Offset(it.x, it.y) }, move = true)
+        val rev = right.asReversed().map { Offset(it.x, it.y) }
+        lineTo(rev.first().x, rev.first().y)
+        smoothThrough(rev, move = false)
+        close()
+    }
+    val farY = center.minOf { it.y }
+    drawPath(
+        ribbon,
+        Brush.verticalGradient(
+            0f to RibbonDeep.copy(alpha = 0.0f),
+            0.25f to RibbonDeep.copy(alpha = 0.22f),
+            1f to Ribbon.copy(alpha = 0.50f),
+            startY = farY, endY = h,
+        ),
+    )
+    val spine = Path().apply { smoothThrough(center.map { Offset(it.x, it.y) }, move = true) }
+    // neon dış parlama + iç çekirdek
+    drawPath(spine, Ribbon.copy(alpha = 0.18f), style = Stroke(26.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(spine, Ribbon.copy(alpha = 0.35f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(spine, Color.White.copy(alpha = 0.9f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+    // Akan ok başları (chevron) — dünya koordinatında çizilip izdüşürülür → doğru perspektif.
+    val cum = DoubleArray(path.size)
+    for (i in 1 until path.size) {
+        val dx = path[i].right - path[i - 1].right
+        val dz = path[i].forward - path[i - 1].forward
+        cum[i] = cum[i - 1] + sqrt(dx * dx + dz * dz)
+    }
+    val total = cum.last()
+    val spacing = 9.0
+    var s = 4.0 + phase * spacing
+    while (s < total - 2.0) {
+        var i = 1
+        while (i < path.lastIndex && cum[i] < s) i++
+        val a = path[i - 1]
+        val b = path[i]
+        val seg = (cum[i] - cum[i - 1]).coerceAtLeast(1e-6)
+        val t = ((s - cum[i - 1]) / seg).coerceIn(0.0, 1.0)
+        val px = a.right + (b.right - a.right) * t
+        val pz = a.forward + (b.forward - a.forward) * t
+        val ang = atan2(b.right - a.right, b.forward - a.forward)
+        val fx = sin(ang); val fz = cos(ang)          // ileri birim vektör
+        val rx = cos(ang); val rz = -sin(ang)         // sağ birim vektör
+        fun pt(along: Double, side: Double) =
+            ArProjector.project(LocalPoint(px + fx * along + rx * side, pz + fz * along + rz * side), w, h, cam)
+        val tip = pt(1.1, 0.0); val l = pt(-0.6, -0.9); val m = pt(-0.1, 0.0); val r = pt(-0.6, 0.9)
+        if (tip != null && l != null && m != null && r != null) {
+            val fade = (1.0 - s / total).toFloat().coerceIn(0.15f, 1f)
+            val chev = Path().apply {
+                moveTo(tip.x, tip.y); lineTo(r.x, r.y); lineTo(m.x, m.y); lineTo(l.x, l.y); close()
+            }
+            drawPath(chev, Color.White.copy(alpha = 0.85f * fade))
+        }
+        s += spacing
+    }
+}
+
+/** Noktalardan orta noktalar üzerinden ikinci derece Bezier ile yumuşak eğri. */
+private fun Path.smoothThrough(pts: List<Offset>, move: Boolean) {
+    if (pts.isEmpty()) return
+    if (move) moveTo(pts[0].x, pts[0].y) else lineTo(pts[0].x, pts[0].y)
+    if (pts.size == 2) { lineTo(pts[1].x, pts[1].y); return }
+    for (i in 1 until pts.lastIndex) {
+        val mid = Offset((pts[i].x + pts[i + 1].x) / 2f, (pts[i].y + pts[i + 1].y) / 2f)
+        quadraticBezierTo(pts[i].x, pts[i].y, mid.x, mid.y)
+    }
+    lineTo(pts.last().x, pts.last().y)
+}
+
+@Composable
+private fun ManeuverCard(ins: HudInstruction?, hasRoute: Boolean, status: String?, gpsReady: Boolean, onOpenMap: () -> Unit) {
+    Row(
+        Modifier.widthIn(max = 520.dp).liquidGlass(28.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (ins != null) {
+            Box(
+                Modifier.size(84.dp).clip(RoundedCornerShape(24.dp))
+                    .background(Brush.verticalGradient(listOf(DiLinkColors.Blue, DiLinkColors.Indigo))),
+                contentAlignment = Alignment.Center,
+            ) { ManeuverArrow(ins.maneuver, Modifier.size(60.dp)) }
+            Column {
+                Text(formatDistance(ins.distanceMeters), style = TabularDigits, fontSize = 40.sp, color = DiLinkColors.TextPrimary)
+                Text(
+                    buildString {
+                        append(ins.street.ifBlank { "İsimsiz yol" })
+                        ins.roundaboutExit?.let { append(" · $it. çıkış") }
+                    },
+                    fontSize = 18.sp, maxLines = 1, color = DiLinkColors.TextSecondary,
+                )
+            }
+        } else {
+            Column(Modifier.clickable(onClick = onOpenMap)) {
+                Text(
+                    if (!gpsReady) "GPS bekleniyor…" else if (hasRoute) "Rota hazırlanıyor" else "Rota yok",
+                    fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary,
+                )
+                Text(status ?: "Hedef seçmek için haritaya dokunun", fontSize = 15.sp, color = DiLinkColors.TextSecondary)
+            }
+        }
+    }
+}
+
+/** Vektörel manevra oku (glyph değil): gövde + ok başı, manevra açısına göre bükülür. */
+@Composable
+fun ManeuverArrow(m: Maneuver, modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier) {
+        val sw = size.minDimension * 0.13f
+        val stroke = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val cx = size.width / 2f
+        val bottom = size.height * 0.92f
+        if (m == Maneuver.ARRIVE) {
+            drawCircle(color, size.minDimension * 0.30f, center, style = stroke)
+            drawCircle(color, size.minDimension * 0.10f, center)
+            return@Canvas
+        }
+        if (m == Maneuver.UTURN) {
+            val p = Path().apply {
+                moveTo(cx + size.width * 0.18f, bottom)
+                lineTo(cx + size.width * 0.18f, size.height * 0.38f)
+                cubicTo(cx + size.width * 0.18f, size.height * 0.05f, cx - size.width * 0.22f, size.height * 0.05f, cx - size.width * 0.22f, size.height * 0.38f)
+                lineTo(cx - size.width * 0.22f, size.height * 0.62f)
+            }
+            drawPath(p, color, style = stroke)
+            arrowHead(Offset(cx - size.width * 0.22f, size.height * 0.70f), Math.PI.toFloat(), sw, color)
+            return@Canvas
+        }
+        val deg = when (m) {
+            Maneuver.STRAIGHT -> 0f
+            Maneuver.SLIGHT_LEFT -> -45f
+            Maneuver.SLIGHT_RIGHT -> 45f
+            Maneuver.LEFT -> -90f
+            Maneuver.RIGHT -> 90f
+            Maneuver.SHARP_LEFT -> -135f
+            Maneuver.SHARP_RIGHT -> 135f
+            Maneuver.ROUNDABOUT -> 90f
+            else -> 0f
+        }
+        val bendY = size.height * 0.45f
+        if (m == Maneuver.ROUNDABOUT) {
+            drawCircle(color.copy(alpha = 0.55f), size.minDimension * 0.17f, Offset(cx, bendY), style = Stroke(sw * 0.6f))
+        }
+        val rad = Math.toRadians(deg.toDouble())
+        val len = size.minDimension * 0.34f
+        val end = Offset(cx + (sin(rad) * len).toFloat(), bendY - (cos(rad) * len).toFloat())
+        val p = Path().apply {
+            moveTo(cx, bottom)
+            lineTo(cx, bendY + sw * 0.2f)
+            quadraticBezierTo(cx, bendY - sw * 0.6f, end.x - (sin(rad) * len * 0.35f).toFloat(), end.y + (cos(rad) * len * 0.35f).toFloat())
+            lineTo(end.x, end.y)
+        }
+        drawPath(p, color, style = stroke)
+        arrowHead(end, rad.toFloat(), sw, color)
+    }
+}
+
+/** [angle]: 0 = yukarı, saat yönünde radyan. */
+private fun DrawScope.arrowHead(tip: Offset, angle: Float, sw: Float, color: Color) {
+    rotate(Math.toDegrees(angle.toDouble()).toFloat(), pivot = tip) {
+        val head = Path().apply {
+            moveTo(tip.x, tip.y - sw * 1.6f)
+            lineTo(tip.x + sw * 1.7f, tip.y + sw * 0.6f)
+            lineTo(tip.x - sw * 1.7f, tip.y + sw * 0.6f)
+            close()
+        }
+        drawPath(head, color)
+    }
+}
+
+@Composable
+private fun SpeedLimitSign(limit: Int, over: Boolean) {
+    Box(
+        Modifier.size(78.dp).clip(CircleShape).background(Color.White),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(Color(0xFFE5242B), size.minDimension / 2f - 5.dp.toPx(), style = Stroke(9.dp.toPx()))
+            if (over) drawCircle(Color(0xFFE5242B).copy(alpha = 0.18f), size.minDimension / 2f - 10.dp.toPx())
+        }
+        Text("$limit", style = TabularDigits, fontSize = 28.sp, color = Color.Black)
+    }
+}
+
+@Composable
+private fun Metric(value: String, unit: String, big: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = TabularDigits, fontSize = if (big) 34.sp else 24.sp, color = DiLinkColors.TextPrimary)
+        Text(unit, fontSize = 12.sp, color = DiLinkColors.TextSecondary)
+    }
+}
+
+@Composable
+private fun RoundIcon(icon: ImageVector?, tint: Color, label: String? = null, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).liquidGlass(16.dp, Color(0xFF1C2433), 0.9f).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) Icon(icon, contentDescription = label, tint = tint)
+        else Text(label.orEmpty(), color = tint, fontSize = 16.sp)
+    }
+}
+
+/** Yön-yukarı mini harita. Dokun: 150 m → 400 m → 1 km ölçek; basılı tut: tam harita. */
+@Composable
+private fun MiniMap(state: VehicleState, controller: NavigationController, onOpenMap: () -> Unit, modifier: Modifier) {
+    val scales = listOf(150.0, 400.0, 1000.0)
+    var zoom by rememberSaveable { mutableStateOf(1) }
+    val g = state.gps
+    Box(
+        modifier.liquidGlass(28.dp, Color(0xFF0B111C), 0.88f)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { zoom = (zoom + 1) % scales.size },
+                    onLongPress = { onOpenMap() },
+                )
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+            val radiusM = scales[zoom]
+            val car = Offset(size.width / 2f, size.height * 0.66f)
+            val pxPerM = (size.minDimension * 0.55f) / radiusM.toFloat()
+            // ızgara halkaları
+            for (k in 1..2) drawCircle(Color.White.copy(alpha = 0.06f), pxPerM * radiusM.toFloat() * k / 2f, car, style = Stroke(1.dp.toPx()))
+            val r = controller.route
+            if (g != null && r != null && r.coordinates.size > 1) {
+                val heading = g.bearing.toDouble()
+                val from = (controller.nearestIndex - 30).coerceAtLeast(0)
+                val pts = mutableListOf<Offset>()
+                var i = from
+                while (i < r.coordinates.size) {
+                    val (la, lo) = r.coordinates[i]
+                    val p = ArProjector.toLocal(g.latitude, g.longitude, heading, la, lo)
+                    if (kotlin.math.abs(p.right) < radiusM * 2.2 && kotlin.math.abs(p.forward) < radiusM * 2.2) {
+                        pts += Offset(car.x + (p.right * pxPerM).toFloat(), car.y - (p.forward * pxPerM).toFloat())
+                    } else if (pts.isNotEmpty() && p.forward > radiusM * 2.2) break
+                    i++
+                }
+                if (pts.size >= 2) {
+                    val line = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) } }
+                    drawPath(line, RibbonDeep.copy(alpha = 0.45f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(line, Ribbon, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                r.steps.getOrNull(controller.stepIndex)?.let { st ->
+                    val p = ArProjector.toLocal(g.latitude, g.longitude, heading, st.latitude, st.longitude)
+                    drawCircle(Color.White, 5.dp.toPx(), Offset(car.x + (p.right * pxPerM).toFloat(), car.y - (p.forward * pxPerM).toFloat()))
+                }
+            }
+            // araç işareti
+            drawCircle(RibbonDeep.copy(alpha = 0.25f), 16.dp.toPx(), car)
+            val tri = Path().apply {
+                moveTo(car.x, car.y - 11.dp.toPx())
+                lineTo(car.x + 8.dp.toPx(), car.y + 8.dp.toPx())
+                lineTo(car.x, car.y + 4.dp.toPx())
+                lineTo(car.x - 8.dp.toPx(), car.y + 8.dp.toPx())
+                close()
+            }
+            drawPath(tri, Color.White)
+        }
+        Text(
+            if (scales[zoom] >= 1000) "1 km" else "${scales[zoom].toInt()} m",
+            fontSize = 11.sp, color = DiLinkColors.TextSecondary,
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+        )
+        if (g == null) Text("GPS yok", fontSize = 12.sp, color = DiLinkColors.TextSecondary, modifier = Modifier.align(Alignment.Center))
+    }
+}

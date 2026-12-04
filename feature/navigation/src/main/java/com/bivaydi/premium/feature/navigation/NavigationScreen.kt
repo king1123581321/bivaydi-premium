@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Sekme değişiminde rota/istasyon durumunu korumak için uygulama kökünde tutulan durum. */
+/**
+ * Rota/istasyon durumu + rotada ilerleme. Uygulama kökünde tutulur ve kökte her GPS örneğiyle
+ * [onGps] çağrılır; böylece harita, AR kamera, gösterge ve HUD hangi sekme açık olursa olsun
+ * aynı canlı talimatı paylaşır.
+ */
 class NavigationController {
     var destination by mutableStateOf<RouteRequest?>(null)
     var route by mutableStateOf<RouteResult?>(null)
@@ -72,10 +77,79 @@ class NavigationController {
     var status by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var liveInstruction by mutableStateOf<HudInstruction?>(null)
+    var nearestIndex by mutableIntStateOf(0)
+    var remainingM by mutableStateOf(0.0)
+    var remainingS by mutableStateOf(0.0)
+    var speedLimitKmh by mutableStateOf<Int?>(null)
+    var arrived by mutableStateOf(false)
     internal var offRouteCount = 0
 
     fun clear() {
         destination = null; route = null; stepIndex = 0; liveInstruction = null; status = null; offRouteCount = 0
+        nearestIndex = 0; remainingM = 0.0; remainingS = 0.0; arrived = false
+    }
+
+    /** ETA (epoch ms) ya da rota yoksa null. */
+    fun etaMs(nowMs: Long = System.currentTimeMillis()): Long? =
+        if (route == null) null else nowMs + (remainingS * 1000).toLong()
+
+    /** OSRM ile rota ister ve sonucu duruma yazar. Ağ çağrısı IO'da yapılır. */
+    suspend fun requestRoute(from: GpsSample, req: RouteRequest) {
+        destination = req
+        busy = true
+        status = "Rota hesaplanıyor…"
+        val result = runCatching {
+            withContext(Dispatchers.IO) { OsrmClient.route(from.latitude, from.longitude, req.latitude, req.longitude) }
+        }
+        busy = false
+        result.onSuccess { r ->
+            if (r == null) status = "Rota bulunamadı" else {
+                route = r
+                stepIndex = if (r.steps.size > 1) 1 else 0
+                nearestIndex = 0
+                offRouteCount = 0
+                arrived = false
+                remainingM = r.distanceM
+                remainingS = r.durationS
+                status = null
+            }
+        }.onFailure { status = "Rota hatası: ${it.message}" }
+    }
+
+    /**
+     * Adımı ilerletir, kalan mesafe/süreyi ve canlı talimatı günceller.
+     * @return yeniden rota gerekiyorsa true (4 ardışık örnek boyunca rotadan >80 m uzak).
+     */
+    fun onGps(g: GpsSample): Boolean {
+        val r = route
+        if (r == null || r.steps.isEmpty()) {
+            liveInstruction = null
+            return false
+        }
+        var idx = stepIndex.coerceIn(0, r.steps.lastIndex)
+        while (idx < r.steps.lastIndex && dist(g, r.steps[idx].latitude, r.steps[idx].longitude) < 30.0) idx++
+        stepIndex = idx
+        val step = r.steps[idx]
+        val d = dist(g, step.latitude, step.longitude)
+        liveInstruction = HudInstruction(step.maneuver, d.toInt(), step.street, step.roundaboutExit)
+
+        val near = RouteProgress.nearestIndex(r.coordinates, g.latitude, g.longitude, nearestIndex)
+        nearestIndex = near
+        remainingM = RouteProgress.remainingMeters(r.coordinates, near, g.latitude, g.longitude)
+        remainingS = RouteProgress.remainingSeconds(r.distanceM, r.durationS, remainingM)
+
+        if (step.maneuver == Maneuver.ARRIVE && d < 30.0) {
+            arrived = true
+            status = "Hedefe ulaşıldı"
+            return false
+        }
+        val off = r.coordinates.getOrNull(near)?.let { dist(g, it.first, it.second) } ?: 0.0
+        offRouteCount = if (off > 80.0) offRouteCount + 1 else 0
+        if (offRouteCount >= 4 && !busy && destination != null) {
+            offRouteCount = 0
+            return true
+        }
+        return false
     }
 }
 
@@ -114,6 +188,8 @@ fun NavigationScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val gmsMaps = remember { GoogleMapsHandoff.isAvailable(context) }
     val latest by rememberUpdatedState(state)
     val emit by rememberUpdatedState(onInstruction)
     val c = controller
@@ -149,23 +225,7 @@ fun NavigationScreen(
             js("bv.setDestination(${req.latitude}, ${req.longitude}, ${JSONObject.quote(req.name ?: "Hedef")})")
             return
         }
-        c.busy = true
-        c.status = "Rota hesaplanıyor…"
-        scope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) { OsrmClient.route(from.latitude, from.longitude, req.latitude, req.longitude) }
-            }
-            c.busy = false
-            result.onSuccess { r ->
-                if (r == null) c.status = "Rota bulunamadı" else {
-                    c.route = r
-                    c.stepIndex = if (r.steps.size > 1) 1 else 0
-                    c.offRouteCount = 0
-                    c.status = null
-                    pushRoute(r, req)
-                }
-            }.onFailure { c.status = "Rota hatası: ${it.message}" }
-        }
+        scope.launch { c.requestRoute(from, req) }
     }
 
     val bridge = remember { NavBridge(Handler(Looper.getMainLooper())) }
@@ -194,37 +254,24 @@ fun NavigationScreen(
         computeRoute(p)
     }
 
-    // Konum güncelle + adım ilerlet + rota dışı algıla
+    // Rota değişince (ekrandan, telefondan ya da kökteki yeniden rotalamadan) haritaya çiz.
+    val currentRoute = c.route
+    LaunchedEffect(currentRoute, ready) {
+        val r = currentRoute ?: return@LaunchedEffect
+        val d = c.destination ?: return@LaunchedEffect
+        if (ready) pushRoute(r, d)
+    }
+
+    // Konumu haritaya ilet. Adım ilerletme/yeniden rota uygulama kökünde (NavigationController.onGps).
     LaunchedEffect(state.gps, ready) {
         val g = state.gps ?: return@LaunchedEffect
         if (ready) js("bv.setPosition(${g.latitude}, ${g.longitude}, ${g.accuracyM}, ${c.follow})")
-        val r = c.route
-        if (r == null || r.steps.isEmpty()) {
-            c.liveInstruction = null; emit(null); return@LaunchedEffect
-        }
-        var idx = c.stepIndex.coerceIn(0, r.steps.lastIndex)
-        while (idx < r.steps.lastIndex && dist(g, r.steps[idx].latitude, r.steps[idx].longitude) < 30.0) idx++
-        c.stepIndex = idx
-        val step = r.steps[idx]
-        val d = dist(g, step.latitude, step.longitude)
-        val ins = HudInstruction(step.maneuver, d.toInt(), step.street, step.roundaboutExit)
-        c.liveInstruction = ins
-        emit(ins)
-        if (step.maneuver == Maneuver.ARRIVE && d < 30.0) {
-            c.status = "Hedefe ulaşıldı"
-            return@LaunchedEffect
-        }
-        val off = r.coordinates.minOfOrNull { dist(g, it.first, it.second) } ?: 0.0
-        c.offRouteCount = if (off > 80.0) c.offRouteCount + 1 else 0
-        if (c.offRouteCount >= 4 && !c.busy) {
-            c.offRouteCount = 0
-            c.destination?.let { computeRoute(it) }
-        }
+        emit(c.liveInstruction)
     }
 
     DisposableEffect(Unit) { onDispose { webView?.destroy(); webView = null } }
 
-    Box(modifier.clip(RoundedCornerShape(24.dp)).background(DiLinkColors.Background)) {
+    Box(modifier.clip(RoundedCornerShape(28.dp)).background(DiLinkColors.Background)) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -306,6 +353,9 @@ fun NavigationScreen(
                     c.busy = false
                 }
             }) { Text("Yakın şarj") }
+            if (gmsMaps) {
+                FilledTonalButton(onClick = { GoogleMapsHandoff.navigate(context, c.destination) }) { Text("Google Haritalar") }
+            }
             if (c.route != null || c.destination != null) {
                 FilledTonalButton(onClick = { c.clear(); js("bv.clearRoute()"); emit(null) }) { Text("Rotayı sil") }
             }
@@ -329,7 +379,10 @@ fun NavigationScreen(
                             Text(ins.street.ifBlank { "—" }, color = DiLinkColors.TextSecondary, maxLines = 1)
                         }
                     }
-                    c.route?.let { r -> Caption("Toplam %.1f km · %d dk".format(r.distanceM / 1000, (r.durationS / 60).toInt())) }
+                    c.route?.let {
+                        val eta = c.etaMs()?.let { ms -> java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms)) } ?: "—"
+                        Caption("Kalan %.1f km · %d dk · varış %s".format(c.remainingM / 1000, (c.remainingS / 60).toInt(), eta))
+                    }
                 }
             }
             c.status?.let { GlassCard(contentPadding = 10.dp) { Caption(it, color = DiLinkColors.TextPrimary) } }

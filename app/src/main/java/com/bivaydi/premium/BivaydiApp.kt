@@ -14,6 +14,8 @@ import com.bivaydi.premium.core.vehicle.sentry.SentryRepository
 import com.bivaydi.premium.core.vehicle.settings.AppSettings
 import com.bivaydi.premium.feature.navigation.RouteHttpServer
 import com.bivaydi.premium.feature.navigation.RouteInbox
+import com.bivaydi.premium.feature.navigation.VoiceGuide
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +34,8 @@ class AppContainer(app: Application) {
     val mdns = MdnsDiagnosticsScanner(app)
     val hud = HudBroadcaster(app)
     val routeServer = RouteHttpServer(8765) { RouteInbox.submit(it) }
+    /** Türkçe/İngilizce TextToSpeech sesli yönlendirme (ilk kullanımda başlatılır). */
+    val voice by lazy { VoiceGuide(app) }
 
     fun start() {
         vehicle.start()
@@ -41,6 +45,11 @@ class AppContainer(app: Application) {
     fun onPermissionsChanged() {
         vehicle.restartGps()
     }
+}
+
+/** Dış olaylardan (ör. iPhone USB ile takıldı) açılacak sekme isteği. */
+object TabRequests {
+    val pending = MutableStateFlow<String?>(null)
 }
 
 class BivaydiApp : Application() {
