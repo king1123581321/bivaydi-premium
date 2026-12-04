@@ -9,6 +9,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -37,6 +39,18 @@ jobs:
           name: bivaydi-premium-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: APK'yı apk-builds dalına koy (doğrudan indirme için)
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir out
+          cp app/build/outputs/apk/debug/app-debug.apk out/bivaydi-premium-debug.apk
+          cd out
+          git init -q
+          git checkout -q -b apk-builds
+          git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk-builds
 
       - name: Test raporları
         if: always()
