@@ -1,0 +1,28 @@
+# İş listesi (yönetici yapay zeka günceller)
+
+## 3D araç (vehicle-3d)
+- [ ] Emülatörde 3D araç görünmüyor (Filament "blitLow" gölgelendirici hatası, SwiftShader/ANGLE). Nedeni bul; gerçek GPU'da da riskliyse çözüm uygula (ör. opak TextureView + arka plan rengi, farklı blendMode, Filament sürümü).
+- [ ] Araç sahnesine stüdyo zemini yansıması ve yumuşak gölge; yavaş otomatik dönüş (parmakla döndürülebilir kalsın).
+- [ ] Boya rengi seçimi gerçekten modele uygulanıyor mu doğrula (malzeme adları "BYD_Song_Plus_Car_Paint_*").
+
+## Arayüz (ui-designer)
+- [ ] Ana ekran Stüdyo: araç alanı boş kalırsa dolgu; menzil yokken "—" yerine şık "Araç verisi bekleniyor" yerleşimi.
+- [ ] Yatay 1920×1080 ve dikey 1080×1920 için tüm sekmelerde taşma/kırpılma taraması ve düzeltme.
+- [ ] Dock: aktif sekme animasyonu, dokunma geri bildirimi (ölçek), simgeler SF Symbols benzeri ince çizgi stilinde.
+- [ ] Gece/gündüz geçişinde yumuşak animasyon.
+
+## Navigasyon / AR (navigation-ar)
+- [ ] Harita panellerinde karoların yüklendiğini ekran görüntüsüyle doğrula (CARTO); yüklenmiyorsa düzelt.
+- [ ] "Rota hesaplanıyor…" durumunun takılı kalması (rota varken) hatası.
+- [ ] Arama kutusu: Nominatim ile adres arama sonuçları listesi Apple Haritalar tarzında.
+
+## Gösterge / HUD (cluster-hud)
+- [ ] 4 tasarımın gündüz görünümlerini gözden geçir, kontrastı artır.
+- [ ] Gösterge önizlemesinde canlı geçiş animasyonu (tasarım değişince).
+
+## Medya / CarPlay (media-carplay)
+- [ ] Şimdi Çalınıyor kartında kapak renginden dinamik arka plan.
+- [ ] CarPlay sekmesinde DiPlay durumu için daha net görsel durum (bağlı/hazır/yok).
+
+## Kalite (qa-release)
+- [ ] Her turda tüm ekranların görüntüsünü al, bozuk olanları listeye ekle.

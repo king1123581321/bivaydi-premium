@@ -12,8 +12,10 @@ android {
         minSdk = 29
         // DiLink 5.0 (Android 12): targetSdk 34 → "Fail in installation of desktop apps". 31 zorunlu.
         targetSdk = 31
-        versionCode = 200
-        versionName = "2.0.0-ultra"
+        // CI çalıştırma numarası → her APK benzersiz ve güncellenebilir sürüm
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+        versionCode = 200 + run
+        versionName = "2.$run"
         // DiLink 5.0 (Qualcomm, 64-bit) — yalnız arm64: APK boyutu yarıya iner.
         ndk {
             abiFilters += listOf("arm64-v8a")

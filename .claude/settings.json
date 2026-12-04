@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Write", "Glob", "Grep", "WebSearch", "WebFetch", "Task",
+      "Bash(gradle:*)", "Bash(./gradlew:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)",
+      "Bash(git add:*)", "Bash(git commit:*)", "Bash(git show:*)", "Bash(git restore:*)", "Bash(git checkout -- :*)",
+      "Bash(bash agents/verify.sh:*)", "Bash(bash agents/shot.sh:*)", "Bash(bash tools/screens.sh:*)",
+      "Bash(adb:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(find:*)", "Bash(head:*)", "Bash(tail:*)",
+      "Bash(wc:*)", "Bash(unzip -l:*)", "Bash(python3:*)", "Bash(npx -y @gltf-transform/cli@4 inspect:*)", "Bash(mkdir:*)", "Bash(sleep:*)"
+    ],
+    "deny": [
+      "Bash(git push:*)", "Bash(git reset --hard:*)", "Bash(git checkout main:*)", "Bash(gh:*)", "Bash(curl:*)",
+      "Bash(sudo:*)", "Bash(rm -rf /:*)", "Bash(rm -rf ~:*)",
+      "Read(~/.config/bivaydi/**)", "Read(~/.ssh/**)", "Read(~/.config/gh/**)",
+      "Edit(CLAUDE.md)", "Edit(.claude/settings.json)", "Edit(agents/orchestrator.sh)", "Edit(.github/workflows/**)", "Edit(keystore/**)"
+    ]
+  }
+}
