@@ -61,6 +61,15 @@ class MainActivity : ComponentActivity() {
             return
         }
         RouteParser.parseDeepLink(intent?.dataString)?.let(RouteInbox::submit)
+        // Ekran/tasarım seçimi (kısayollar ve otomatik ekran görüntüsü testleri için)
+        intent?.let { i ->
+            val st = container.settings
+            if (i.hasExtra("appearance")) st.setAppearance(i.getIntExtra("appearance", 0))
+            if (i.hasExtra("cluster_design")) st.setClusterDesign(i.getIntExtra("cluster_design", 0))
+            if (i.hasExtra("layout_park")) st.setLayout(0, i.getIntExtra("layout_park", 0))
+            if (i.hasExtra("center_map")) st.setRingsCenterMap(i.getBooleanExtra("center_map", false))
+            i.getStringExtra("tab")?.let { TabRequests.pending.value = it }
+        }
     }
 
     private fun requestMissingPermissions() {

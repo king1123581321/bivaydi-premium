@@ -15,7 +15,11 @@ android {
         versionCode = 200
         versionName = "2.0.0-ultra"
         // DiLink 5.0 (Qualcomm, 64-bit) — yalnız arm64: APK boyutu yarıya iner.
-        ndk { abiFilters += listOf("arm64-v8a") }
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+            // Yalnız emülatörde ekran görüntüsü almak için: -PextraAbi=x86_64
+            (project.findProperty("extraAbi") as String?)?.let { abiFilters += it }
+        }
     }
 
     signingConfigs {

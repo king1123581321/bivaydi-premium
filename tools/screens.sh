@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Emülatörde uygulamanın ekran görüntülerini alır. Kullanım: tools/screens.sh <apk> <çıktı-klasörü>
+set -u
+APK="$1"; OUT="$2"; PKG=com.bivaydi.premium; ACT="$PKG/.MainActivity"
+mkdir -p "$OUT"
+adb install -r -g "$APK" || exit 1
+adb shell wm size 1920x1080
+adb shell wm density 200
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 0
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb emu geo fix 28.9784 41.0082 || true
+shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; echo "çekildi: $1"; }
+go() { adb shell am start -n "$ACT" "$@" >/dev/null; }
+
+go --ei appearance 1 --ei layout_park 0 --es tab home
+shot 01-ana-ekran-studyo-gece 25
+# Rota: Taksim → Kadıköy iskelesi (OSRM)
+adb shell am start -a android.intent.action.VIEW -d "'byddilink://route?lat=40.9906&lon=29.0233&name=Kad%C4%B1k%C3%B6y'" "$PKG" >/dev/null
+sleep 15
+go --es tab home
+shot 02-ana-ekran-studyo-rota 8
+go --ei layout_park 1 --es tab home
+shot 03-ana-ekran-bolunmus 12
+go --ei layout_park 2 --es tab home
+shot 04-ana-ekran-izgara 8
+go --ei appearance 2 --ei layout_park 0 --es tab home
+shot 05-ana-ekran-studyo-gunduz 8
+go --ei appearance 1 --ei cluster_design 0 --ez center_map false --es tab cluster
+shot 06-gosterge-halkalar 10
+go --ei cluster_design 0 --ez center_map true --es tab cluster
+shot 07-gosterge-halkalar-harita 10
+go --ei cluster_design 1 --es tab cluster
+shot 08-gosterge-ufuk-cizgisi 10
+go --ei cluster_design 2 --es tab cluster
+shot 09-gosterge-odak 8
+go --ei cluster_design 3 --es tab cluster
+shot 10-gosterge-tam-ekran-harita 10
+go --ei appearance 2 --ei cluster_design 0 --ez center_map false --es tab cluster
+shot 11-gosterge-halkalar-gunduz 8
+go --ei appearance 1 --es tab ar
+shot 12-ar-navigasyon 12
+go --es tab carplay
+shot 13-carplay 12
+go --es tab media
+shot 14-medya 8
+go --es tab vehicle
+shot 15-arac 10
+go --es tab hud
+shot 16-gosterge-ve-hud 8
+go --es tab navigation
+shot 17-harita 12
+go --es tab bridge
+shot 18-baglanti-tanilama 8
+adb logcat -d -t 400 | grep -iE "bivaydi|filament|AndroidRuntime|FATAL" > "$OUT/logcat.txt" || true
+ls -la "$OUT"
