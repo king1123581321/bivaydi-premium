@@ -14,7 +14,8 @@ android {
         targetSdk = 31
         versionCode = 200
         versionName = "2.0.0-ultra"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // DiLink 5.0 (Qualcomm, 64-bit) — yalnız arm64: APK boyutu yarıya iner.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
@@ -47,8 +48,10 @@ android {
         release {
             isDebuggable = false
             isJniDebuggable = false
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8: kullanılmayan kod (ör. material-icons-extended'in binlerce ikonu) ve kaynaklar atılır.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -68,7 +71,11 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get() }
-    packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
+    packaging {
+        resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.kotlin_module", "DebugProbesKt.bin", "/kotlin/**") }
+        // .so dosyaları APK içinde sıkıştırılsın (kurulumda çıkarılır): Filament ~%60 küçülür.
+        jniLibs { useLegacyPackaging = true }
+    }
 }
 
 dependencies {

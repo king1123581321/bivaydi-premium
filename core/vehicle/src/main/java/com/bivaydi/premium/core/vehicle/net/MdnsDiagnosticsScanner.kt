@@ -30,7 +30,7 @@ class MdnsDiagnosticsScanner(private val context: Context) {
             close(); return@callbackFlow
         }
         val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
-        val lock = wifi?.createMulticastLock("bivaydi-mdns")?.apply { setReferenceCounted(false); acquire() }
+        val lock = runCatching { wifi?.createMulticastLock("bivaydi-mdns")?.apply { setReferenceCounted(false); acquire() } }.getOrNull()
         val found = LinkedHashMap<String, MdnsService>()
         val errors = mutableListOf<String>()
         fun publish() { trySend(MdnsScanState(found.values.toList(), errors.toList())) }

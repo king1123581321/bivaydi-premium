@@ -1,5 +1,22 @@
 package com.bivaydi.premium.feature.launcher
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Speed
+import com.bivaydi.premium.core.ui.CupertinoSegmented
+import com.bivaydi.premium.core.ui.CupertinoSwitch
+import com.bivaydi.premium.core.ui.GroupedRow
+import com.bivaydi.premium.core.ui.GroupedSection
+import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.PillButton
+import com.bivaydi.premium.core.ui.eyebrow
+import com.bivaydi.premium.core.ui.textStyle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +26,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,93 +94,107 @@ fun ClusterHudControlScreen(
     val preview = liveInstruction ?: HudInstruction(testManeuver, 350, "Büyükdere Caddesi",
         if (testManeuver == Maneuver.ROUNDABOUT) 2 else null)
 
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Gösterge paneli ekranları", Modifier.weight(1f))
-                OutlinedButton(onClick = { refreshKey++ }) { Text("Yenile") }
-            }
-            Caption("Yerleşim")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ClusterLayout.entries.forEach { l ->
-                    FilterChip(selected = l == layout, onClick = { settings.setClusterLayout(l.ordinal) }, label = { Text(l.label) })
-                }
-            }
-            Caption("Boyut profili")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ClusterSizeProfile.entries.forEach { p ->
-                    FilterChip(selected = p == profile, onClick = { settings.setClusterProfile(p.ordinal) }, label = { Text(p.label) })
-                }
-            }
-            if (displays.isEmpty()) {
-                Caption("İkincil ekran bulunamadı. Telefonda normaldir; araçta com.byd.containerservice ekranları burada listelenir.")
-            }
-            displays.forEach { d ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DiLinkColors.Track).padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("#${d.displayId}  ${d.name}", color = DiLinkColors.TextPrimary, fontSize = 14.sp)
-                        Caption(
-                            "${d.width}×${d.height}" +
-                                (if (d.isPresentation) " · Presentation" else "") +
-                                (if (d.rank <= 1) " · Önerilen" else ""),
-                            color = if (d.rank <= 1) DiLinkColors.Green else DiLinkColors.TextSecondary,
-                        )
-                    }
-                    Button(onClick = { manager.show(d.displayId, layout, profile, fps, projectedContent) }) { Text("Yansıt") }
-                }
-            }
-            active?.let { r ->
-                Caption(
-                    when (r) {
-                        is ShowResult.ViaPresentation -> "Yansıtılıyor (Presentation) → ekran #${r.displayId}"
-                        is ShowResult.ViaActivity -> "Yansıtılıyor (setLaunchDisplayId) → ekran #${r.displayId}"
-                        is ShowResult.Failed -> "Başarısız: ${r.message}"
-                    },
-                    color = if (r is ShowResult.Failed) DiLinkColors.Red else DiLinkColors.Green,
-                )
-                OutlinedButton(onClick = { manager.dismiss() }) { Text("Yansıtmayı durdur") }
-            }
-        }
+    val pal = LocalApplePalette.current
 
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Ön cam HUD önizleme", Modifier.weight(1f))
-                Caption("Ayna (Mirror-X)")
-                Switch(checked = mirror, onCheckedChange = settings::setHudMirror, modifier = Modifier.padding(start = 8.dp))
-            }
-            HudPreview(preview, mirror, Modifier.fillMaxWidth().aspectRatio(3f))
+    val previewPane: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Text("GÖSTERGE ÖNİZLEME", style = eyebrow(13.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1920f / 720f).clip(RoundedCornerShape(28.dp))
+                    .background(Color.Black).border(1.dp, pal.separator, RoundedCornerShape(28.dp)),
+            ) { projectedContent() }
+            Text("ÖN CAM HUD", style = eyebrow(13.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
+            HudPreview(preview, mirror, Modifier.fillMaxWidth().aspectRatio(3.2f))
             if (liveInstruction == null) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(Maneuver.LEFT, Maneuver.STRAIGHT, Maneuver.RIGHT, Maneuver.UTURN, Maneuver.ROUNDABOUT, Maneuver.ARRIVE).forEach { m ->
-                        FilterChip(selected = m == testManeuver, onClick = { testManeuver = m }, label = { Text(m.label()) })
-                    }
-                }
-            } else Caption("Aktif rotadan canlı talimat gösteriliyor.")
-        }
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("BYD HUD yayını (deneysel)", Modifier.weight(1f))
-                Switch(checked = broadcast, onCheckedChange = settings::setHudBroadcastEnabled)
+                CupertinoSegmented(
+                    listOf(Maneuver.LEFT, Maneuver.STRAIGHT, Maneuver.RIGHT, Maneuver.UTURN, Maneuver.ROUNDABOUT, Maneuver.ARRIVE).map { it.label() },
+                    listOf(Maneuver.LEFT, Maneuver.STRAIGHT, Maneuver.RIGHT, Maneuver.UTURN, Maneuver.ROUNDABOUT, Maneuver.ARRIVE).indexOf(testManeuver),
+                    { testManeuver = listOf(Maneuver.LEFT, Maneuver.STRAIGHT, Maneuver.RIGHT, Maneuver.UTURN, Maneuver.ROUNDABOUT, Maneuver.ARRIVE)[it] },
+                )
+            } else {
+                Text("Aktif rotadan canlı talimat gösteriliyor.", style = textStyle(14.sp, FontWeight.Medium, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
             }
-            Caption("Alıcı ${HudBroadcaster.TARGET_PACKAGE}: " + if (hud.isReceiverInstalled()) "kurulu" else "bulunamadı")
-            Caption(
-                if (hud.extraKeys == null) "Extra anahtarları doğrulanmadığı için gönderim kapalı (uydurma anahtar kullanılmaz)."
-                else "Extra anahtarları yapılandırılmış.",
-                color = if (hud.extraKeys == null) DiLinkColors.Orange else DiLinkColors.Green,
-            )
-            OutlinedButton(enabled = broadcast, onClick = {
-                sendStatus = when (val r = hud.send(preview)) {
-                    HudBroadcaster.SendResult.Sent -> "Gönderildi"
-                    HudBroadcaster.SendResult.NotConfigured -> "Yapılandırılmamış"
-                    HudBroadcaster.SendResult.ReceiverMissing -> "Alıcı yok"
-                    is HudBroadcaster.SendResult.Failed -> "Hata: ${r.message}"
+        }
+    }
+
+    val settingsPane: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            GroupedSection(
+                header = "Gösterge ekranları",
+                footer = if (displays.isEmpty()) "İkincil ekran bulunamadı. Araçta com.byd.containerservice ekranları burada listelenir." else null,
+            ) {
+                displays.forEachIndexed { i, d ->
+                    GroupedRow(
+                        title = "Ekran #${d.displayId} · ${d.name}",
+                        subtitle = "${d.width}×${d.height}" + (if (d.isPresentation) " · Presentation" else "") + (if (d.rank <= 1) " · Önerilen" else ""),
+                        icon = Icons.Rounded.Speed, iconTint = if (d.rank <= 1) pal.green else pal.indigo,
+                        divider = i < displays.lastIndex || active != null,
+                        trailing = { PillButton("Yansıt", { manager.show(d.displayId, layout, profile, fps, projectedContent) }, primary = true) },
+                    )
                 }
-            }) { Text("Test talimatı gönder") }
-            sendStatus?.let { Caption(it) }
+                active?.let { r ->
+                    GroupedRow(
+                        title = when (r) {
+                            is ShowResult.ViaPresentation -> "Yansıtılıyor → #${r.displayId}"
+                            is ShowResult.ViaActivity -> "Yansıtılıyor (etkinlik) → #${r.displayId}"
+                            is ShowResult.Failed -> "Başarısız"
+                        },
+                        subtitle = (r as? ShowResult.Failed)?.message,
+                        icon = Icons.Rounded.Cast, iconTint = if (r is ShowResult.Failed) pal.red else pal.green,
+                        divider = false,
+                        trailing = { PillButton("Durdur", { manager.dismiss() }) },
+                    )
+                }
+                if (displays.isEmpty() && active == null) {
+                    GroupedRow("Ekranları yeniden tara", icon = Icons.Rounded.Refresh, iconTint = pal.blue, divider = false, onClick = { refreshKey++ })
+                }
+            }
+            GroupedSection(header = "Yerleşim ve boyut") {
+                GroupedRow("Yerleşim", trailing = {
+                    CupertinoSegmented(ClusterLayout.entries.map { it.label }, layout.ordinal, { settings.setClusterLayout(it) })
+                })
+                GroupedRow("Boyut profili", trailing = {
+                    CupertinoSegmented(ClusterSizeProfile.entries.map { it.label }, profile.ordinal, { settings.setClusterProfile(it) })
+                })
+                GroupedRow("Kare hızı", divider = false, trailing = {
+                    CupertinoSegmented(listOf("30 FPS", "60 FPS"), if (fps >= 60) 1 else 0, { settings.setProjectionFps(if (it == 1) 60 else 30) })
+                })
+            }
+            GroupedSection(
+                header = "Ön cam HUD",
+                footer = if (hud.extraKeys == null) "BYD HUD extra anahtarları doğrulanmadığı için gönderim kapalı; uydurma anahtar kullanılmaz." else null,
+            ) {
+                GroupedRow("Ayna (Mirror-X)", subtitle = "Cam yansımasını düzeltir", icon = Icons.Rounded.Flip, iconTint = pal.teal,
+                    trailing = { CupertinoSwitch(mirror, settings::setHudMirror) })
+                GroupedRow("BYD HUD yayını", subtitle = "Alıcı ${HudBroadcaster.TARGET_PACKAGE}: " + if (hud.isReceiverInstalled()) "kurulu" else "bulunamadı",
+                    icon = Icons.Rounded.Navigation, iconTint = pal.orange,
+                    trailing = { CupertinoSwitch(broadcast, settings::setHudBroadcastEnabled) })
+                GroupedRow(
+                    "Test talimatı gönder", subtitle = sendStatus, icon = Icons.Rounded.Send, iconTint = pal.blue, divider = false,
+                    onClick = if (!broadcast) null else ({
+                        sendStatus = when (val r = hud.send(preview)) {
+                            HudBroadcaster.SendResult.Sent -> "Gönderildi"
+                            HudBroadcaster.SendResult.NotConfigured -> "Yapılandırılmamış"
+                            HudBroadcaster.SendResult.ReceiverMissing -> "Alıcı yok"
+                            is HudBroadcaster.SendResult.Failed -> "Hata: ${r.message}"
+                        }
+                    }),
+                )
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                previewPane(Modifier.weight(1.15f).verticalScroll(rememberScrollState()))
+                settingsPane(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                previewPane(Modifier.fillMaxWidth())
+                settingsPane(Modifier.fillMaxWidth())
+            }
         }
     }
 }

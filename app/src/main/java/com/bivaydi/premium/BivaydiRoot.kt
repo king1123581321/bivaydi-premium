@@ -48,6 +48,14 @@ import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.paletteFor
 import com.bivaydi.premium.core.ui.rememberHour
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.bivaydi.premium.core.ui.SubPage
+import com.bivaydi.premium.feature.media.NowPlayingCard
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import com.bivaydi.premium.feature.media.MediaScreen
 import com.bivaydi.premium.feature.navigation.ArNavigationScreen
 import com.bivaydi.premium.feature.navigation.ChargePlanner
@@ -61,17 +69,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** Dock: 5 temel sekme (+ ayrı Ana Ekran düğmesi). İkincil sayfalar alt sayfa olarak açılır. */
 private val DOCK = listOf(
-    DockItem("home", "Ana Ekran", Icons.Rounded.Home),
     DockItem("cluster", "Kadran", Icons.Rounded.Speed),
-    DockItem("ar", "AR Sürüş", Icons.Rounded.Navigation),
-    DockItem("navigation", "Harita", Icons.Rounded.Map),
-    DockItem("telemetry", "Telemetri", Icons.Rounded.BatteryChargingFull),
-    DockItem("sentry", "Nöbetçi", Icons.Rounded.Videocam),
+    DockItem("ar", "AR Nav", Icons.Rounded.Navigation),
+    DockItem("carplay", "CarPlay", Icons.Rounded.CastConnected),
     DockItem("media", "Medya", Icons.Rounded.PlayCircle),
-    DockItem("bridge", "CarPlay", Icons.Rounded.CastConnected),
-    DockItem("hud", "Gösterge", Icons.Rounded.Dashboard),
+    DockItem("vehicle", "Araç", Icons.Rounded.DirectionsCar),
 )
+
+/** Alt sayfa → üst sekme (dock vurgusu ve geri düğmesi için). */
+private val SUBPAGE_PARENT = mapOf(
+    "navigation" to "ar",
+    "bridge" to "carplay",
+    "telemetry" to "vehicle",
+    "sentry" to "vehicle",
+    "hud" to "vehicle",
+)
+private val SUBPAGE_TITLE = mapOf(
+    "navigation" to "Harita",
+    "bridge" to "Bağlantı ve tanılama",
+    "telemetry" to "Sürüş ve enerji",
+    "sentry" to "Nöbetçi",
+    "hud" to "Gösterge ve HUD",
+)
+private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehicle" to "Araç")
 
 @Composable
 fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, themeConfig: ThemeConfig) {
@@ -249,14 +271,32 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     CompositionLocalProvider(LocalApplePalette provides palette) {
     AdaptiveDiLinkScaffold(
         items = DOCK,
-        selectedId = selected,
+        selectedId = SUBPAGE_PARENT[selected] ?: selected,
         onSelect = { selected = it },
         onHome = { selected = "home" },
         networkLabel = networkLabel,
-        socPercent = state.snapshot.socPercent?.toInt(),
+        socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
     ) { modifier ->
-        val m = modifier.then(Modifier.fillMaxSize())
+        val outer = modifier.then(Modifier.fillMaxSize())
+        val parent = SUBPAGE_PARENT[selected]
+        val subPage: @Composable (@Composable (Modifier) -> Unit) -> Unit = { body ->
+            SubPage(
+                title = SUBPAGE_TITLE[selected] ?: "",
+                onBack = { selected = parent ?: "home" },
+                backLabel = PARENT_TITLE[parent] ?: "Geri",
+                modifier = outer,
+            ) { body(Modifier.fillMaxWidth().weight(1f)) }
+        }
+        val m = outer
         when (selected) {
+            "carplay" -> CarPlayHomeScreen(
+                state = state, nav = navSummary, mapSlot = mapSlot, onOpen = { selected = it },
+                onHandClusterToCarPlay = ::handClusterToCarPlay, modifier = m,
+            )
+            "vehicle" -> VehicleHubScreen(
+                state = state, paintArgb = paint, sentryArmed = sentryArmed, sentryEvents = sentryEvents.size,
+                tripKm = trip.distanceKm, onOpen = { selected = it }, onEditHome = { editing = true }, modifier = m,
+            )
             "home" -> {
                 val mode = resolveDriveMode(state)
                 val styleIdx = when (mode) { DriveMode.PARK -> layoutPark; DriveMode.DRIVE -> layoutDrive; DriveMode.CHARGE -> layoutCharge }
@@ -281,32 +321,43 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
                 voice = container.voice, onOpenMap = { selected = "navigation" }, modifier = m,
             )
-            "navigation" -> NavigationScreen(
-                state = state, controller = nav, phoneRouteUrls = phoneUrls,
-                onInstruction = { /* nav.liveInstruction üzerinden izleniyor */ }, modifier = m,
-            )
-            "telemetry" -> TelemetryScreen(
-                state, history, trip, container.vehicle.gpsSamples, container.settings,
-                onResetTrip = container.vehicle::resetTrip, modifier = m,
-            )
-            "sentry" -> SentryScreen(
+            "navigation" -> subPage { sm ->
+                NavigationScreen(
+                    state = state, controller = nav, phoneRouteUrls = phoneUrls,
+                    onInstruction = { /* nav.liveInstruction üzerinden izleniyor */ }, modifier = sm,
+                )
+            }
+            "telemetry" -> subPage { sm ->
+                TelemetryScreen(
+                    state, history, trip, container.vehicle.gpsSamples, container.settings,
+                    onResetTrip = container.vehicle::resetTrip, modifier = sm,
+                )
+            }
+            "sentry" -> subPage { sm -> SentryScreen(
                 state = state, sentry = container.sentry, cameras = container.cameras, dashcam = container.dashcam,
                 decibel = container.decibel, preferHevc = preferHevc && hevcAvailable,
                 onSimulateTurnSignal = { container.vehicle.mock.simulatedTurnSignal = it },
                 onArmedChanged = { on ->
                     if (on) SentryForegroundService.start(context) else SentryForegroundService.stop(context)
                 },
-                modifier = m,
-            )
-            "media" -> MediaScreen(state, m)
-            "bridge" -> CarPlayBridgeScreen(
-                container.connectivity, container.mdns, container.settings, hevcAvailable,
-                onMirrorToCluster = ::mirrorToCluster, modifier = m,
-            )
-            "hud" -> ClusterHudControlScreen(
-                manager = cluster, settings = container.settings, hud = container.hud,
-                liveInstruction = nav.liveInstruction, projectedContent = projected, modifier = m,
-            )
+                modifier = sm,
+            ) }
+            "media" -> Column(m, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                NowPlayingCard(Modifier.fillMaxWidth().height(180.dp))
+                MediaScreen(state, Modifier.fillMaxWidth().weight(1f))
+            }
+            "bridge" -> subPage { sm ->
+                CarPlayBridgeScreen(
+                    container.connectivity, container.mdns, container.settings, hevcAvailable,
+                    onMirrorToCluster = ::mirrorToCluster, modifier = sm,
+                )
+            }
+            "hud" -> subPage { sm ->
+                ClusterHudControlScreen(
+                    manager = cluster, settings = container.settings, hud = container.hud,
+                    liveInstruction = nav.liveInstruction, projectedContent = projected, modifier = sm,
+                )
+            }
         }
     }
     }

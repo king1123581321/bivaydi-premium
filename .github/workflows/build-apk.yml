@@ -93,6 +93,14 @@ jobs:
             echo "HATA: Android 13/14'e özel izin bulundu"; exit 1
           fi
           cp "$APK" out/bivaydi-premium-release.apk
+          SIZE=$(stat -c%s out/bivaydi-premium-release.apk)
+          echo "APK boyutu: $((SIZE / 1024)) KB"
+          if [ "$SIZE" -gt 15728640 ]; then echo "HATA: APK 15 MB sınırını aşıyor"; exit 1; fi
+          if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q "android.intent.category.HOME"; then
+            echo "HATA: HOME kategorisi manifestte"; exit 1
+          fi
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q "usesCleartextTraffic" || { echo "HATA: usesCleartextTraffic yok"; exit 1; }
+          unzip -l "$APK" | grep "lib/" || true
           sha256sum out/bivaydi-premium-release.apk | tee out/SHA256.txt
           cp verify.txt badging.txt out/
 

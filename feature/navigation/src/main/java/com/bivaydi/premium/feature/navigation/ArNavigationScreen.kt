@@ -114,6 +114,7 @@ fun ArNavigationScreen(
     var voiceOn by rememberSaveable { mutableStateOf(voice.enabled) }
     var horizon by rememberSaveable { mutableStateOf(0.42f) }
     var texture by remember { mutableStateOf<SurfaceTexture?>(null) }
+    var gotFrames by remember { mutableStateOf(false) }
     val camState by dashcam.state.collectAsState()
 
     val camId = camList.getOrNull(camIndex % maxOf(1, camList.size))?.id
@@ -153,13 +154,20 @@ fun ArNavigationScreen(
                             dashcam.stop()
                             return true
                         }
-                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                            if (!gotFrames) gotFrames = true
+                        }
                     }
                 }
             },
         )
-        if (camId == null) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1220), Color(0xFF02040A)))))
+        // Kamera yoksa / Camera2'ye kapalıysa / kare gelmiyorsa: 3D perspektif yol simülasyonu.
+        val simulated = camId == null || camState is DashcamState.Error || !gotFrames
+        val roadPhase by flow.animateFloat(0f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "road")
+        if (simulated) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawSimulatedRoad(ArCamera(horizonFraction = horizon.toDouble()), if (state.displaySpeedKmh > 1f) roadPhase else 0f)
+            }
         }
 
         // 2) AR katmanı
@@ -209,7 +217,7 @@ fun ArNavigationScreen(
                 }
             }
             val rec = camState
-            val recText = when (rec) {
+            val recText = if (simulated && camId != null && rec !is DashcamState.Recording) "Kamera görüntüsü yok · simülasyon" else when (rec) {
                 is DashcamState.Recording -> "● KAYIT · seg ${rec.segments}"
                 is DashcamState.Error -> rec.message
                 is DashcamState.Previewing -> "Önizleme"
@@ -258,6 +266,55 @@ fun ArNavigationScreen(
             state = state, controller = c, onOpenMap = onOpenMap,
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).size(if (wide) 220.dp else 180.dp),
         )
+    }
+}
+
+/** Kamerasız mod: gökyüzü/ufuk, perspektif yol yüzeyi, akan şerit çizgileri ve zemin ızgarası. */
+private fun DrawScope.drawSimulatedRoad(cam: ArCamera, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val hy = (h * cam.horizonFraction).toFloat()
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF02040A), Color(0xFF0B1A33), Color(0xFF1B3A66)), startY = 0f, endY = hy), size = androidx.compose.ui.geometry.Size(w, hy))
+    drawRect(
+        Brush.verticalGradient(listOf(Color(0xFF0E1522), Color(0xFF05080E)), startY = hy, endY = h),
+        topLeft = Offset(0f, hy), size = androidx.compose.ui.geometry.Size(w, h - hy),
+    )
+    // ufuk parlaması
+    drawRect(
+        Brush.verticalGradient(listOf(Color.Transparent, Ribbon.copy(alpha = 0.22f), Color.Transparent), startY = hy - 40f, endY = hy + 40f),
+        topLeft = Offset(0f, hy - 40f), size = androidx.compose.ui.geometry.Size(w, 80f),
+    )
+    fun pt(x: Double, z: Double) = ArProjector.project(LocalPoint(x, z), w, h, cam)
+    // yol yüzeyi (±5.4 m)
+    val far = 400.0
+    val a = pt(-5.4, 2.0); val b = pt(5.4, 2.0); val c = pt(5.4, far); val d = pt(-5.4, far)
+    if (a != null && b != null && c != null && d != null) {
+        val road = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close() }
+        drawPath(road, Brush.verticalGradient(listOf(Color(0xFF1A2232), Color(0xFF0D1119)), startY = hy, endY = h))
+    }
+    // kenar çizgileri
+    for (x in listOf(-5.2, 5.2)) {
+        val p0 = pt(x, 2.0); val p1 = pt(x, far)
+        if (p0 != null && p1 != null) drawLine(Color.White.copy(alpha = 0.55f), Offset(p0.x, p0.y), Offset(p1.x, p1.y), 3.dp.toPx())
+    }
+    // kesik şerit çizgileri (akış = hız)
+    for (x in listOf(-1.75, 1.75)) {
+        var z = 3.0 + (1.0 - phase) * 12.0
+        while (z < 160.0) {
+            val p0 = pt(x, z); val p1 = pt(x, z + 6.0)
+            if (p0 != null && p1 != null) {
+                val alpha = (1.0 - z / 160.0).toFloat().coerceIn(0.1f, 0.8f)
+                drawLine(Color.White.copy(alpha = alpha), Offset(p0.x, p0.y), Offset(p1.x, p1.y), (2.5f + 6f * alpha).dp.toPx() / 2f)
+            }
+            z += 12.0
+        }
+    }
+    // zemin ızgarası (derinlik hissi)
+    var gz = 4.0 + (1.0 - phase) * 10.0
+    while (gz < 120.0) {
+        val l = pt(-30.0, gz); val r = pt(30.0, gz)
+        if (l != null && r != null) drawLine(Ribbon.copy(alpha = (0.10 * (1 - gz / 120.0)).toFloat()), Offset(l.x, l.y), Offset(r.x, r.y), 1.dp.toPx())
+        gz += 10.0
     }
 }
 

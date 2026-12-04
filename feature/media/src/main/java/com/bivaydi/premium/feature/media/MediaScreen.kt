@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bivaydi.premium.core.ui.Caption
+import com.bivaydi.premium.core.ui.CupertinoSegmented
 import com.bivaydi.premium.core.ui.DiLinkColors
 import com.bivaydi.premium.core.vehicle.DrivingSafetyPolicy
 import com.bivaydi.premium.core.vehicle.model.VehicleState
@@ -75,12 +76,10 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MediaTab.entries.forEach { t ->
-                FilterChip(selected = t == tab, onClick = { tab = t }, label = { Text(t.label) })
-            }
+            CupertinoSegmented(MediaTab.entries.map { it.label }, tab.ordinal, { tab = MediaTab.entries[it] })
             Caption(if (allowed) "Park: video serbest" else "Sürüş: görüntü kapalı", color = if (allowed) DiLinkColors.Green else DiLinkColors.Orange)
         }
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(DiLinkColors.Background)) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(32.dp)).background(DiLinkColors.Background)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->

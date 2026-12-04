@@ -1,0 +1,227 @@
+package com.bivaydi.premium.core.ui
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.cos
+import kotlin.math.sin
+
+/*
+ * Cupertino bileşen seti — Apple HIG kalıpları:
+ *  • Büyük başlık + geri "‹" kapsülü (alt sayfalar)
+ *  • Inset-grouped listeler (yuvarlak grup, ince ayraçlar, sağda değer/kontrol)
+ *  • Squircle simge kutucukları, segmented control, yeşil anahtar
+ *  • Siri benzeri canlı ses küresi
+ */
+
+/** Alt sayfa iskeleti: geri kapsülü + büyük başlık + içerik. */
+@Composable
+fun SubPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    backLabel: String = "Geri",
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val p = LocalApplePalette.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onBack).padding(end = 12.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.ChevronLeft, null, tint = p.blue, modifier = Modifier.size(32.dp))
+                    Text(backLabel, style = textStyle(18.sp, FontWeight.Medium, p.blue))
+                }
+            }
+            Box(Modifier.weight(1f))
+            if (trailing != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), content = trailing)
+        }
+        Text(title, style = displayNumber(40.sp, FontWeight.SemiBold, p.label).copy(fontFeatureSettings = null))
+        content()
+    }
+}
+
+/** Inset-grouped bölüm. */
+@Composable
+fun GroupedSection(
+    header: String? = null,
+    footer: String? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val p = LocalApplePalette.current
+    Column(modifier) {
+        if (header != null) {
+            Text(header.uppercase(), style = eyebrow(13.sp, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
+        }
+        Column(Modifier.fillMaxWidth().appleMaterial(p, 22.dp), content = content)
+        if (footer != null) {
+            Text(footer, style = textStyle(13.sp, FontWeight.Normal, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
+        }
+    }
+}
+
+/** Grup satırı; [divider] son satırda false verilir. */
+@Composable
+fun GroupedRow(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color? = null,
+    value: String? = null,
+    divider: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val p = LocalApplePalette.current
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (icon != null) IconTile(icon, iconTint ?: p.blue, 34.dp)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = textStyle(17.sp, FontWeight.Medium, p.label), maxLines = 1)
+                if (subtitle != null) Text(subtitle, style = textStyle(14.sp, FontWeight.Normal, p.secondaryLabel), maxLines = 2)
+            }
+            if (value != null) Text(value, style = textStyle(16.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+            if (trailing != null) trailing()
+            else if (onClick != null) Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel)
+        }
+        if (divider) Box(Modifier.fillMaxWidth().padding(start = if (icon != null) 66.dp else 18.dp).height(1.dp).background(p.separator))
+    }
+}
+
+/** Squircle simge kutucuğu (Ayarlar uygulaması gibi). */
+@Composable
+fun IconTile(icon: ImageVector, tint: Color, size: Dp = 44.dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size * 0.27f))
+            .background(Brush.verticalGradient(listOf(tint, tint.copy(red = tint.red * 0.78f, green = tint.green * 0.78f, blue = tint.blue * 0.78f)))),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.58f)) }
+}
+
+@Composable
+fun CupertinoSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+    val p = LocalApplePalette.current
+    Switch(
+        checked = checked, onCheckedChange = onChange, enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = p.green, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
+            uncheckedTrackColor = p.fill, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
+        ),
+    )
+}
+
+@Composable
+fun CupertinoSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val p = LocalApplePalette.current
+    Row(modifier.clip(RoundedCornerShape(12.dp)).background(p.fill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        options.forEachIndexed { i, label ->
+            val on = i == selected
+            Text(
+                label,
+                style = textStyle(14.sp, FontWeight.SemiBold, if (on) p.label else p.secondaryLabel),
+                maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(9.dp))
+                    .background(if (on) (if (p.dark) Color(0xFF636366) else Color.White) else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** Dolgu (birincil) ya da gri (ikincil) düğme. */
+@Composable
+fun PillButton(label: String, onClick: () -> Unit, primary: Boolean = false, tint: Color? = null, enabled: Boolean = true) {
+    val p = LocalApplePalette.current
+    val bg = when {
+        !enabled -> p.fill
+        primary -> tint ?: p.blue
+        else -> p.fill
+    }
+    Text(
+        label,
+        style = textStyle(16.sp, FontWeight.SemiBold, if (primary && enabled) Color.White else if (enabled) (tint ?: p.blue) else p.tertiaryLabel),
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(bg)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+    )
+}
+
+/**
+ * Siri benzeri ses küresi: dönen renkli ışık lobları + cam parlaması.
+ * [listening] iken loblar büyür ve hızlanır.
+ */
+@Composable
+fun VoiceOrb(modifier: Modifier = Modifier, listening: Boolean = false) {
+    val t = rememberInfiniteTransition(label = "orb")
+    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(if (listening) 2400 else 7000, easing = LinearEasing)), label = "spin")
+    val breathe by t.animateFloat(0.9f, 1.08f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "br")
+    val colors = listOf(Color(0xFF0A84FF), Color(0xFFBF5AF2), Color(0xFFFF375F), Color(0xFF64D2FF))
+    Canvas(modifier) {
+        val r = size.minDimension / 2f
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF1B1B3A), Color(0xFF05050C)), center, r), r)
+        colors.forEachIndexed { i, c ->
+            val a = Math.toRadians((spin * (if (i % 2 == 0) 1 else -1) + i * 90f).toDouble())
+            val off = r * 0.28f * breathe
+            val ctr = Offset(center.x + (cos(a) * off).toFloat(), center.y + (sin(a) * off).toFloat())
+            drawCircle(
+                Brush.radialGradient(listOf(c.copy(alpha = 0.85f), c.copy(alpha = 0f)), ctr, r * 0.75f * breathe),
+                r * 0.75f * breathe, ctr,
+            )
+        }
+        // cam kenarı ve üst parlama
+        drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), center, r), r)
+        drawCircle(
+            Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), Offset(center.x - r * 0.3f, center.y - r * 0.4f), r * 0.6f),
+            r * 0.6f, Offset(center.x - r * 0.3f, center.y - r * 0.4f),
+        )
+    }
+}

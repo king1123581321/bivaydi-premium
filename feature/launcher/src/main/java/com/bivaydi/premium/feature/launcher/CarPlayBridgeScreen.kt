@@ -5,18 +5,22 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,14 +29,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.bivaydi.premium.core.ui.Caption
-import com.bivaydi.premium.core.ui.DiLinkColors
-import com.bivaydi.premium.core.ui.GlassCard
-import com.bivaydi.premium.core.ui.SectionTitle
+import com.bivaydi.premium.core.ui.CupertinoSegmented
+import com.bivaydi.premium.core.ui.CupertinoSwitch
+import com.bivaydi.premium.core.ui.GroupedRow
+import com.bivaydi.premium.core.ui.GroupedSection
+import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.vehicle.net.ConnectivityDiagnostics
 import com.bivaydi.premium.core.vehicle.net.ConnectivityReport
 import com.bivaydi.premium.core.vehicle.net.MdnsDiagnosticsScanner
@@ -58,7 +63,7 @@ fun findProjectionApps(context: Context): List<ExternalApp> {
     }.getOrDefault(emptyList())
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Bağlantı & tanılama (CarPlay sekmesinin alt sayfası): Apple Ayarlar tarzı gruplu listeler. */
 @Composable
 fun CarPlayBridgeScreen(
     diagnostics: ConnectivityDiagnostics,
@@ -69,6 +74,7 @@ fun CarPlayBridgeScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val p = LocalApplePalette.current
     var refresh by remember { mutableIntStateOf(0) }
     var report by remember { mutableStateOf<ConnectivityReport?>(null) }
     LaunchedEffect(refresh) { report = withContext(Dispatchers.IO) { diagnostics.snapshot() } }
@@ -83,94 +89,98 @@ fun CarPlayBridgeScreen(
 
     fun open(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
-    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle("CarPlay & DiPlay merkezi")
-            Caption(
-                "Bu ekran gerçek bağlantı teşhisi yapar ve kuruluysa harici projeksiyon uygulamasını başlatır. " +
-                    "CarPlay/AirPlay protokolü (Apple MFi) bu uygulamada uygulanmaz.",
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onMirrorToCluster) { Text("Göstergeye Yansıt") }
-                OutlinedButton(onClick = { refresh++ }) { Text("Yenile") }
-            }
-        }
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle("Bağlantılar")
+    val left: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(24.dp)) {
             val r = report
-            if (r == null) Caption("Okunuyor…") else {
-                Caption("Aktif ağ: ${r.activeTransport}")
-                Caption(
-                    "Wi-Fi: " + (if (r.wifiEnabled) "açık" else "kapalı") +
-                        (r.wifiSsid?.let { " · $it" } ?: "") +
-                        (r.wifiRssi?.let { " · $it dBm" } ?: "") +
-                        (r.wifiLinkMbps?.let { " · $it Mbps" } ?: "") +
-                        (r.wifiFrequencyMhz?.let { " · ${if (it > 4900) "5 GHz" else "2.4 GHz"}" } ?: ""),
+            GroupedSection(header = "Ağ", footer = r?.notes?.joinToString("\n")?.ifBlank { null }) {
+                GroupedRow("Aktif bağlantı", icon = Icons.Rounded.Router, iconTint = p.blue, value = r?.activeTransport ?: "…")
+                GroupedRow(
+                    "Wi-Fi", icon = Icons.Rounded.Wifi, iconTint = p.blue,
+                    subtitle = r?.let {
+                        listOfNotNull(
+                            it.wifiSsid, it.wifiRssi?.let { v -> "$v dBm" }, it.wifiLinkMbps?.let { v -> "$v Mbps" },
+                            it.wifiFrequencyMhz?.let { f -> if (f > 4900) "5 GHz" else "2.4 GHz" },
+                        ).joinToString(" · ").ifBlank { null }
+                    },
+                    value = r?.let { if (it.wifiEnabled) "Açık" else "Kapalı" },
+                    onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) },
                 )
-                Caption(
-                    "Hotspot: " + if (r.hotspotLikelyActive) "büyük olasılıkla açık (ap/swlan arayüzü var)" else "arayüz görünmüyor",
-                    color = if (r.hotspotLikelyActive) DiLinkColors.Green else DiLinkColors.TextSecondary,
+                GroupedRow(
+                    "Kişisel erişim noktası", icon = Icons.Rounded.WifiTethering, iconTint = p.green,
+                    value = if (r?.hotspotLikelyActive == true) "Açık" else "Görünmüyor",
+                    onClick = {
+                        val tether = Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")
+                        if (open(tether).isFailure) open(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                    },
                 )
-                r.addresses.forEach { Caption("  ${it.iface}: ${it.address}") }
-                Caption("Bluetooth: " + when (r.bluetoothEnabled) { true -> "açık"; false -> "kapalı"; null -> "yok" })
-                r.bondedBluetooth.forEach { Caption("  • $it") }
-                Caption("USB cihazları: " + if (r.usbDevices.isEmpty()) "yok" else "")
-                r.usbDevices.forEach { Caption("  • $it") }
-                if (r.usbAccessories.isNotEmpty()) Caption("USB aksesuar: " + r.usbAccessories.joinToString())
-                Caption("USB/şarj akımı: " + (r.batteryCurrentMa?.let { "$it mA" } ?: "bu cihaz bildirmiyor"))
-                r.notes.forEach { Caption(it, color = DiLinkColors.Orange) }
+                GroupedRow(
+                    "Bluetooth", icon = Icons.Rounded.Bluetooth, iconTint = p.blue,
+                    value = when (r?.bluetoothEnabled) { true -> "Açık"; false -> "Kapalı"; null -> "—" },
+                    onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                )
+                GroupedRow(
+                    "USB", icon = Icons.Rounded.Usb, iconTint = p.indigo, divider = false,
+                    subtitle = r?.let { (it.usbDevices + it.usbAccessories).joinToString(", ").ifBlank { "Bağlı aygıt yok" } },
+                    value = r?.batteryCurrentMa?.let { "$it mA" },
+                )
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { open(Intent(Settings.ACTION_WIFI_SETTINGS)) }) { Text("Wi-Fi") }
-                OutlinedButton(onClick = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) { Text("Bluetooth") }
-                OutlinedButton(onClick = {
-                    val tether = Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")
-                    if (open(tether).isFailure) open(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-                }) { Text("Hotspot") }
+            GroupedSection(
+                header = "AirPlay / RAOP / Cast keşfi",
+                footer = "Aynı Wi-Fi ağındaki yayın hizmetlerini mDNS ile listeler (yalnızca teşhis).",
+            ) {
+                GroupedRow("Ağda tara", icon = Icons.Rounded.Cast, iconTint = p.purple, divider = scan.services.isNotEmpty() || scan.errors.isNotEmpty(),
+                    trailing = { CupertinoSwitch(scanning, { scanning = it }) })
+                scan.services.forEachIndexed { i, s ->
+                    GroupedRow(s.name, subtitle = s.type, divider = i < scan.services.lastIndex || scan.errors.isNotEmpty())
+                }
+                scan.errors.forEachIndexed { i, e -> GroupedRow(e, divider = i < scan.errors.lastIndex) }
             }
         }
+    }
 
-        GlassCard(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("mDNS keşfi (AirPlay/RAOP/Cast)", Modifier.weight(1f))
-                Switch(checked = scanning, onCheckedChange = { scanning = it })
+    val right: @Composable (Modifier) -> Unit = { m ->
+        Column(m, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            GroupedSection(
+                header = "Projeksiyon uygulamaları",
+                footer = "CarPlay görüntüsünü (Apple MFi doğrulaması gerektirir) DiPlay gibi bir alıcı sağlar; bu uygulama onunla birlikte çalışır.",
+            ) {
+                if (apps.isEmpty()) GroupedRow("DiPlay / DiAuto bulunamadı", icon = Icons.Rounded.Apps, iconTint = p.orange, divider = false)
+                apps.forEachIndexed { i, app ->
+                    GroupedRow(
+                        app.label, subtitle = app.packageName, icon = Icons.Rounded.Apps, iconTint = p.green, divider = i < apps.lastIndex,
+                        trailing = {
+                            PillButton("Aç", { context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { open(it) } }, primary = true)
+                        },
+                    )
+                }
             }
-            if (scanning && scan.services.isEmpty()) Caption("Taranıyor… (aynı ağda olmalı)")
-            scan.services.forEach { Caption("• ${it.name}  [${it.type}]", color = DiLinkColors.TextPrimary) }
-            scan.errors.forEach { Caption(it, color = DiLinkColors.Orange) }
+            GroupedSection(header = "Yansıtma ve kayıt") {
+                GroupedRow("Gösterge kare hızı", trailing = {
+                    CupertinoSegmented(listOf("30 FPS", "60 FPS"), if (fps >= 60) 1 else 0, { settings.setProjectionFps(if (it == 1) 60 else 30) })
+                })
+                GroupedRow(
+                    "HEVC (H.265) kayıt", icon = Icons.Rounded.Videocam, iconTint = p.red,
+                    subtitle = if (hevcEncoderAvailable) "Donanım kodlayıcı mevcut" else "Bu cihazda HEVC kodlayıcı yok",
+                    trailing = { CupertinoSwitch(hevc && hevcEncoderAvailable, settings::setPreferHevc, enabled = hevcEncoderAvailable) },
+                )
+                GroupedRow("Göstergeye yansıt", icon = Icons.Rounded.Cast, iconTint = p.blue, divider = false, onClick = onMirrorToCluster)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton("Yenile", { refresh++ })
+            }
         }
+    }
 
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle("Yansıtma ayarları")
-            Caption("Gösterge yansıtma kare hızı (Presentation preferredRefreshRate)")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(30, 60).forEach { v ->
-                    FilterChip(selected = fps == v, onClick = { settings.setProjectionFps(v) }, label = { Text("$v FPS") })
-                }
+    BoxWithConstraints(modifier) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                left(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                right(Modifier.weight(1f).verticalScroll(rememberScrollState()))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("HEVC (H.265) kayıt", color = DiLinkColors.TextPrimary)
-                    Caption(if (hevcEncoderAvailable) "Donanım kodlayıcı mevcut" else "Bu cihazda HEVC kodlayıcı yok")
-                }
-                Switch(checked = hevc && hevcEncoderAvailable, enabled = hevcEncoderAvailable, onCheckedChange = settings::setPreferHevc)
-            }
-        }
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            SectionTitle("Harici projeksiyon uygulamaları")
-            if (apps.isEmpty()) Caption("DiPlay/DiAuto/CarLink benzeri uygulama bulunamadı.")
-            apps.forEach { app ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(app.label, color = DiLinkColors.TextPrimary)
-                        Caption(app.packageName)
-                    }
-                    Button(onClick = {
-                        context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { open(it) }
-                    }) { Text("Başlat") }
-                }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                left(Modifier.fillMaxWidth())
+                right(Modifier.fillMaxWidth())
             }
         }
     }
