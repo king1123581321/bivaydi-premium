@@ -157,6 +157,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          # Emülatör için disk aç
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/node_modules/@azure "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h /home
 
       - name: Emülatörde ekran görüntüleri (Android 12)
         if: contains(github.event.head_commit.message, '[screens]') || github.event_name == 'workflow_dispatch'
@@ -166,7 +169,7 @@ jobs:
           target: google_apis
           arch: x86_64
           ram-size: 4096M
-          disk-size: 4G
+          disk-size: 2048M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash tools/screens.sh out-screens/app-screens.apk screens
