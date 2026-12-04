@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -167,8 +168,8 @@ fun VectorSeal(paintArgb: Int, dark: Boolean, modifier: Modifier = Modifier) {
     val paint = Color(paintArgb)
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
-            val vw = 1000f
-            val vh = 300f
+            val vw = 600f
+            val vh = 260f
             val k = minOf(size.width / vw, size.height / vh)
             val ox = (size.width - vw * k) / 2f
             val oy = (size.height - vh * k) / 2f
@@ -181,78 +182,66 @@ private fun lighten(c: Color, f: Float) = Color(c.red + (1 - c.red) * f, c.green
 private fun darken(c: Color, f: Float) = Color(c.red * (1 - f), c.green * (1 - f), c.blue * (1 - f), 1f)
 
 private fun DrawScope.drawSealSide(paint: Color, dark: Boolean) {
-    // zemin gölgesi
-    drawOval(
-        Brush.radialGradient(listOf(Color.Black.copy(alpha = if (dark) 0.6f else 0.25f), Color.Transparent), Offset(505f, 262f), 480f),
-        topLeft = Offset(35f, 238f), size = Size(940f, 48f),
-    )
-    // Seal U EV: kompakt SUV — yüksek tavan, kısa çıkıntılar, eğimli arka cam.
+    drawOval(Color.Black.copy(alpha = if (dark) 0.6f else 0.22f), topLeft = Offset(8f, 230f), size = Size(584f, 28f))
+    // Seal U EV: kompakt SUV oranları (uzunluk/yükseklik ≈ 2,9), dingil mesafesi ≈ %58.
     val body = Path().apply {
-        moveTo(52f, 200f)
-        cubicTo(50f, 176f, 66f, 160f, 110f, 152f)
-        lineTo(232f, 136f)
-        cubicTo(300f, 86f, 380f, 56f, 480f, 50f)
-        lineTo(720f, 50f)
-        cubicTo(800f, 54f, 860f, 80f, 910f, 120f)
-        cubicTo(948f, 132f, 966f, 150f, 966f, 186f)
-        lineTo(964f, 228f)
-        cubicTo(962f, 240f, 954f, 246f, 942f, 246f)
-        lineTo(862f, 246f)
-        arcTo(androidx.compose.ui.geometry.Rect(718f, 170f, 862f, 314f), 0f, -180f, false)
-        lineTo(324f, 246f)
-        arcTo(androidx.compose.ui.geometry.Rect(180f, 170f, 324f, 314f), 0f, -180f, false)
-        lineTo(80f, 246f)
-        cubicTo(62f, 246f, 54f, 236f, 52f, 222f)
+        moveTo(20f, 182f)
+        cubicTo(18f, 160f, 30f, 146f, 64f, 140f)
+        lineTo(150f, 126f)
+        cubicTo(190f, 92f, 240f, 66f, 300f, 60f)
+        lineTo(440f, 58f)
+        cubicTo(500f, 60f, 540f, 78f, 566f, 110f)
+        cubicTo(578f, 124f, 582f, 140f, 582f, 170f)
+        lineTo(580f, 214f)
+        cubicTo(578f, 224f, 572f, 228f, 562f, 228f)
+        lineTo(522f, 228f)
+        arcTo(Rect(418f, 176f, 522f, 280f), 0f, -180f, false)
+        lineTo(202f, 228f)
+        arcTo(Rect(98f, 176f, 202f, 280f), 0f, -180f, false)
+        lineTo(36f, 228f)
+        cubicTo(26f, 228f, 20f, 220f, 20f, 208f)
         close()
     }
     drawPath(
         body,
         Brush.verticalGradient(
-            0f to lighten(paint, 0.55f), 0.42f to paint, 0.7f to darken(paint, 0.3f), 1f to darken(paint, 0.6f),
-            startY = 50f, endY = 246f,
+            0f to lighten(paint, 0.6f), 0.45f to paint, 0.72f to darken(paint, 0.22f), 1f to darken(paint, 0.52f),
+            startY = 58f, endY = 228f,
         ),
     )
-    // alt koruma kaplaması (SUV)
-    val cladding = Path().apply {
-        moveTo(60f, 224f); lineTo(176f, 228f)
-        moveTo(330f, 236f); lineTo(712f, 236f)
-        moveTo(868f, 232f); lineTo(960f, 226f)
+    // alt koruma kaplamaları
+    val clad = Path().apply {
+        moveTo(28f, 212f); lineTo(94f, 215f)
+        moveTo(206f, 221f); lineTo(414f, 221f)
+        moveTo(528f, 219f); lineTo(576f, 213f)
     }
-    drawPath(cladding, Color(0xFF1B1F26), style = Stroke(14f, cap = StrokeCap.Round))
+    drawPath(clad, Color(0xFF1B1F26), style = Stroke(11f, cap = StrokeCap.Round))
     val glass = Path().apply {
-        moveTo(258f, 134f)
-        cubicTo(320f, 96f, 390f, 68f, 482f, 64f)
-        lineTo(712f, 64f)
-        cubicTo(780f, 68f, 832f, 90f, 872f, 126f)
-        lineTo(268f, 138f); close()
+        moveTo(168f, 124f)
+        cubicTo(205f, 96f, 250f, 74f, 302f, 70f)
+        lineTo(436f, 69f)
+        cubicTo(490f, 72f, 528f, 88f, 550f, 112f)
+        lineTo(176f, 126f); close()
     }
-    drawPath(glass, Brush.linearGradient(listOf(Color(0xFF3B4E6B), Color(0xFF121A28), Color(0xFF05080D)), Offset(258f, 64f), Offset(872f, 138f)))
-    drawLine(Color(0xFF0B0F15), Offset(500f, 64f), Offset(494f, 137f), 8f)
-    drawLine(Color(0xFF0B0F15), Offset(720f, 64f), Offset(732f, 133f), 8f)
-    // tavan rayı
-    drawLine(Color(0xFF15191F), Offset(430f, 48f), Offset(760f, 48f), 5f, StrokeCap.Round)
-    // omuz çizgisi + tavan parlaması
-    val shoulder = Path().apply { moveTo(80f, 170f); cubicTo(300f, 160f, 700f, 158f, 955f, 168f) }
-    drawPath(shoulder, Color.White.copy(alpha = if (dark) 0.28f else 0.6f), style = Stroke(2f))
-    val roof = Path().apply { moveTo(420f, 54f); lineTo(740f, 54f) }
-    drawPath(roof, Color.White.copy(alpha = 0.35f), style = Stroke(3f, cap = StrokeCap.Round))
-    // far + stop
-    drawLine(Color(0xFFE8F4FF), Offset(96f, 156f), Offset(190f, 146f), 6f, StrokeCap.Round)
-    drawLine(Color(0xFFFF453A), Offset(918f, 132f), Offset(962f, 140f), 7f, StrokeCap.Round)
-    // tekerlekler
-    for (cx in listOf(252f, 790f)) {
-        drawCircle(Color(0xFF07090C), 64f, Offset(cx, 242f))
+    drawPath(glass, Brush.linearGradient(listOf(Color(0xFF3B4E6B), Color(0xFF121A28), Color(0xFF05080D)), Offset(168f, 70f), Offset(550f, 126f)))
+    drawLine(Color(0xFF0B0F15), Offset(330f, 70f), Offset(327f, 125f), 6f)
+    drawLine(Color(0xFF0B0F15), Offset(448f, 70f), Offset(458f, 120f), 6f)
+    drawLine(Color(0xFF15191F), Offset(286f, 56f), Offset(452f, 55f), 4f, StrokeCap.Round)
+    val shoulder = Path().apply { moveTo(40f, 160f); cubicTo(200f, 152f, 420f, 150f, 578f, 156f) }
+    drawPath(shoulder, Color.White.copy(alpha = if (dark) 0.5f else 0.8f), style = Stroke(1.5f))
+    drawLine(Color(0xFFE8F4FF), Offset(40f, 150f), Offset(104f, 141f), 5f, StrokeCap.Round)
+    drawLine(Color(0xFFFF453A), Offset(560f, 118f), Offset(582f, 124f), 5f, StrokeCap.Round)
+    for (cx in listOf(150f, 470f)) {
+        val c = Offset(cx, 224f)
+        drawCircle(Color(0xFF07090C), 48f, c)
         drawCircle(
-            Brush.radialGradient(0.55f to Color(0xFF2A313C), 0.8f to Color(0xFF9CA6B4), 1f to Color(0xFF0B0E13), center = Offset(cx, 242f), radius = 48f),
-            48f, Offset(cx, 242f),
+            Brush.radialGradient(0.5f to Color(0xFF2A313C), 0.8f to Color(0xFFA8B1BE), 1f to Color(0xFF0B0E13), center = c, radius = 36f),
+            36f, c,
         )
         for (i in 0 until 5) {
             val a = Math.toRadians(i * 72.0 - 90.0)
-            drawLine(
-                Color(0xFF1A1F27), Offset(cx, 242f),
-                Offset(cx + (Math.cos(a) * 42).toFloat(), 242f + (Math.sin(a) * 42).toFloat()), 7f, StrokeCap.Round,
-            )
+            drawLine(Color(0xFF1A1F27), c, Offset(cx + (Math.cos(a) * 31).toFloat(), 224f + (Math.sin(a) * 31).toFloat()), 5f, StrokeCap.Round)
         }
-        drawCircle(Color(0xFF0B0E13), 10f, Offset(cx, 242f))
+        drawCircle(Color(0xFF0B0E13), 7f, c)
     }
 }

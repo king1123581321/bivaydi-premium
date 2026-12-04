@@ -56,7 +56,12 @@ fun VehicleState.trustedPowerKw(): Float? = snapshot.powerKw?.takeIf { !isDemo }
  * Tasarım ölçeği: tasarımlar sabit bir çizim alanında (ör. 1920×720) piksel ölçüleriyle yazılır,
  * bu kapsam onları ekrana orantılı sığdırır. Böylece gösterge ve önizleme birebir aynı görünür.
  */
-class DesignScope(val k: Float, private val fontScale: Float, boxScope: BoxScope) : BoxScope by boxScope {
+// Not: BoxScope'u miras almaz; Compose'un @LayoutScopeMarker'ı iç içe Row/Column içinde
+// dış alıcıya erişimi engelleyeceği için kutu hizalaması [align] ile ayrıca sağlanır.
+class DesignScope(val k: Float, private val fontScale: Float, private val box: BoxScope) {
+    /** Çizim alanı kutusunda hizalama. */
+    fun Modifier.align(alignment: Alignment): Modifier = with(box) { this@align.align(alignment) }
+
     val Number.u: Dp get() = (toFloat() * k).dp
     val Number.su: TextUnit get() = (toFloat() * k / fontScale).sp
 
