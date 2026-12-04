@@ -1,4 +1,4 @@
-name: Build APK
+name: Build signed release APK
 
 on:
   push:
@@ -12,6 +12,12 @@ jobs:
     permissions:
       contents: write
     timeout-minutes: 45
+    env:
+      # İsteğe bağlı: Settings → Secrets → Actions altında tanımlanırsa kendi anahtarınız kullanılır.
+      BIVAYDI_KEYSTORE_B64: ${{ secrets.BIVAYDI_KEYSTORE_B64 }}
+      BIVAYDI_KEYSTORE_PASSWORD: ${{ secrets.BIVAYDI_KEYSTORE_PASSWORD }}
+      BIVAYDI_KEY_ALIAS: ${{ secrets.BIVAYDI_KEY_ALIAS }}
+      BIVAYDI_KEY_PASSWORD: ${{ secrets.BIVAYDI_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,29 +33,55 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Birim testleri
+      - name: Gizli anahtar deposu (varsa)
+        if: env.BIVAYDI_KEYSTORE_B64 != ''
+        run: |
+          echo "$BIVAYDI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "BIVAYDI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Birim testleri (JUnit)
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Debug APK derle
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: İmzalı release APK derle
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: İmza ve DiLink 5.0 uyumluluğunu doğrula
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee verify.txt
+          grep -q "Verified using v1 scheme (JAR signing): true" verify.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt
+          grep -q "key size (bits): 2048" verify.txt
+          "$BT/aapt2" dump badging "$APK" > badging.txt
+          grep -E "^package:|targetSdkVersion|sdkVersion|native-code" badging.txt
+          grep -q "targetSdkVersion:'31'" badging.txt
+          if grep -q "application-debuggable" badging.txt; then echo "HATA: APK debuggable"; exit 1; fi
+          if "$BT/aapt2" dump permissions "$APK" | grep -E "FOREGROUND_SERVICE_|NEARBY_WIFI_DEVICES|POST_NOTIFICATIONS"; then
+            echo "HATA: Android 13/14'e özel izin bulundu"; exit 1
+          fi
+          mkdir -p out
+          cp "$APK" out/bivaydi-premium-release.apk
+          sha256sum out/bivaydi-premium-release.apk | tee out/SHA256.txt
+          cp verify.txt badging.txt out/
 
       - name: APK yükle
         uses: actions/upload-artifact@v4
         with:
-          name: bivaydi-premium-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: bivaydi-premium-release-apk
+          path: out/
           if-no-files-found: error
 
       - name: APK'yı apk-builds dalına koy (doğrudan indirme için)
         if: github.event_name != 'pull_request'
         run: |
-          mkdir out
-          cp app/build/outputs/apk/debug/app-debug.apk out/bivaydi-premium-debug.apk
           cd out
           git init -q
           git checkout -q -b apk-builds
           git add .
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK ${GITHUB_SHA}"
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "release APK ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk-builds
 
       - name: Test raporları

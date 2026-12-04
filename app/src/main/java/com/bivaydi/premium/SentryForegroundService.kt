@@ -6,8 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -18,7 +16,8 @@ import java.util.Locale
 
 /**
  * Ekran kapalıyken de ivmeölçer darbe izlemesini sürdüren ön plan servisi.
- * Android 14+ için `specialUse` türü bildirilir; DiLink (Android 12) bu türü zorunlu tutmaz.
+ * targetSdk 31 (DiLink 5.0 / Android 12): ön plan servis türü gerekmez, Android 13/14'e özel
+ * `FOREGROUND_SERVICE_*` izinleri bilinçli olarak manifestte yoktur.
  */
 class SentryForegroundService : LifecycleService() {
 
@@ -45,11 +44,7 @@ class SentryForegroundService : LifecycleService() {
             NotificationChannel(CHANNEL, getString(R.string.sentry_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
         val notification = build(getString(R.string.sentry_running), ongoing = true)
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(ID_RUNNING, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(ID_RUNNING, notification)
-        }
+        startForeground(ID_RUNNING, notification)
         if (!container.sentry.armed.value) container.sentry.arm()
 
         lifecycleScope.launch {

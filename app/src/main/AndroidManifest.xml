@@ -12,9 +12,7 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.external" android:required="false" />
@@ -22,6 +20,7 @@
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.accessory" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -33,6 +32,13 @@
         </intent>
         <!-- HUD yayın alıcısı (com.byd.cluster.spi) -->
         <package android:name="com.byd.clusterdebug" />
+        <!-- GMS / microG varsa Google Haritalar'a devretmek için -->
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.google.android.apps.maps" />
+        <!-- TextToSpeech motorları -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application
@@ -69,6 +75,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="byddilink" android:host="route" />
             </intent-filter>
+            <!-- iPhone (Apple VID 0x05AC) USB ile takılınca CarPlay köprü ekranını aç -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_apple_filter" />
             <!-- geo:41.0,29.0 paylaşımları -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -79,11 +92,6 @@
 
         <service
             android:name=".SentryForegroundService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Parked-vehicle impact monitoring with the accelerometer while the screen is off" />
-        </service>
+            android:exported="false" />
     </application>
 </manifest>
