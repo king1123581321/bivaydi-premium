@@ -32,3 +32,7 @@ Anahtarı değiştirirseniz araçtaki eski sürümü bir kez kaldırmanız gerek
 ## Güvenlik
 Direksiyon, fren, gaz, vites, ADAS veya CAN'a **hiçbir yazma komutu yoktur**. HV batarya/TPMS gibi doğrulanmamış
 OEM verileri `DEMO` rozetiyle gösterilir; HUD yayını, extra anahtarları doğrulanmadıkça hiçbir şey göndermez.
+
+## Oracle Cloud derleme sunucusu + Claude Code
+Ücretli **x86_64** Oracle sunucusu (Ubuntu 22.04/24.04; ARM/Ampere uygun değil) her zaman açık derleme makinesi,
+GitHub Actions runner'ı ve Claude Code çalışma alanı olur. Kurulum: aşağıdaki "Kurulum" adımları ve `tools/oracle/setup.sh`.
