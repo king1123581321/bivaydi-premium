@@ -7,7 +7,7 @@
 # ============================================================================
 set -uo pipefail
 exec 9>/tmp/bivaydi-agents.lock; flock -n 9 || exit 0
-source ~/.config/bivaydi/agents.env          # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CLAUDE_CODE_OAUTH_TOKEN, [ANTHROPIC_API_KEY, DAILY_API_BUDGET_USD]
+set -a; source ~/.config/bivaydi/agents.env; set +a          # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CLAUDE_CODE_OAUTH_TOKEN, [ANTHROPIC_API_KEY, DAILY_API_BUDGET_USD]
 source ~/.bashrc >/dev/null 2>&1 || true
 export PATH="$HOME/.local/bin:$PATH"
 REPO_DIR=~/bivaydi-premium; BRANCH=claude/bivaydi-ultra; STATE=~/.local/state/bivaydi; mkdir -p "$STATE"

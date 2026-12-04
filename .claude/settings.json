@@ -1,7 +1,7 @@
 {
   "permissions": {
     "allow": [
-      "Read", "Edit", "Write", "Glob", "Grep", "WebSearch", "WebFetch", "Task",
+      "Read", "Edit", "Write", "Glob", "Grep", "WebSearch", "WebFetch", "Task", "Agent", "TodoWrite",
       "Bash(gradle:*)", "Bash(./gradlew:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)",
       "Bash(git add:*)", "Bash(git commit:*)", "Bash(git show:*)", "Bash(git restore:*)", "Bash(git checkout -- :*)",
       "Bash(bash agents/verify.sh:*)", "Bash(bash agents/shot.sh:*)", "Bash(bash tools/screens.sh:*)",
