@@ -1,0 +1,4 @@
+3D araç modeli: "Byd Song Plus" — MattDoesBlender
+https://sketchfab.com/3d-models/byd-song-plus-6cf3e9a4c5b0421ba98777973395f2c2
+Lisans: Creative Commons Attribution 4.0 (CC BY 4.0) — http://creativecommons.org/licenses/by/4.0/
+Değişiklikler: GLB'ye dönüştürüldü, poligon sayısı azaltıldı, ağ nicelemesi uygulandı, boya rengi uygulama içinde değiştirilebilir.

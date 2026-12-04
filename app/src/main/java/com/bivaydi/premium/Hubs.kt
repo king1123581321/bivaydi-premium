@@ -267,6 +267,11 @@ fun VehicleHubScreen(
                     repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
+            Text(
+                "3D model: “Byd Song Plus” — MattDoesBlender (Sketchfab), CC BY 4.0. Uygulama için sadeleştirildi.",
+                style = textStyle(12.sp, FontWeight.Normal, p.tertiaryLabel),
+                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+            )
         }
     }
 }
