@@ -71,10 +71,13 @@ jobs:
             *) cp "$SRC" "$RUNNER_TEMP/raw.glb" ;;
           esac
           mkdir -p app/src/main/assets/models
+          echo "---- kaynak malzemeler ----"
+          npx -y @gltf-transform/cli@4 inspect "$RUNNER_TEMP/raw.glb" --format md 2>/dev/null | sed -n '/MATERIALS/,/TEXTURES/p' | head -80
           # Araç ekranında akıcılık: sadeleştirme + 2K doku + KHR_mesh_quantization (Filament destekli)
           npx -y @gltf-transform/cli@4 optimize "$RUNNER_TEMP/raw.glb" app/src/main/assets/models/seal.glb \
             --compress quantize --texture-compress false --texture-size 2048 \
-            --simplify true --simplify-ratio 0.28 --simplify-error 0.0006
+            --simplify true --simplify-ratio 0.28 --simplify-error 0.0006 \\
+            --palette false --join false --flatten false
           npx -y @gltf-transform/cli@4 inspect app/src/main/assets/models/seal.glb | head -120
           ls -la app/src/main/assets/models/
 
