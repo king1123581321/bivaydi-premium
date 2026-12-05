@@ -36,7 +36,12 @@
   var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([41.015, 28.979], 12);
   var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları &copy; <a href="https://carto.com/attributions">CARTO</a>';
   function tiles(style) {
-    return L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: ATTR });
+    var t = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: ATTR });
+    // Tanı: ilk yüklenen ve hatalı karoları günlüğe yaz (ekranda siyah harita = ağ mı, çizim mi?)
+    var ok = 0, bad = 0;
+    t.on('tileload', function () { if (++ok === 1 || ok % 50 === 0) console.log('karo yüklendi: ' + ok + ' (' + style + ')'); });
+    t.on('tileerror', function (e) { if (++bad <= 3) console.log('karo hatası: ' + (e.tile && e.tile.src)); });
+    return t;
   }
   var tileLayer = tiles('dark_all').addTo(map);
   var dayMode = false;
