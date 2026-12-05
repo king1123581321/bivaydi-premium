@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
             if (i.hasExtra("cluster_design")) st.setClusterDesign(i.getIntExtra("cluster_design", 0))
             if (i.hasExtra("layout_park")) st.setLayout(0, i.getIntExtra("layout_park", 0))
             if (i.hasExtra("center_map")) st.setRingsCenterMap(i.getBooleanExtra("center_map", false))
+            if (i.hasExtra("debug_3d")) com.bivaydi.premium.feature.launcher.CarStageDebug.redBackdrop = i.getBooleanExtra("debug_3d", false)
             i.getStringExtra("tab")?.let { TabRequests.pending.value = it }
         }
     }

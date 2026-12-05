@@ -64,6 +64,11 @@ object CarModelSource {
 
 private const val TAG = "BivaydiCar"
 
+/** Yalnız tanı için (ekran görüntüsü testleri): 3D alanını opak kırmızıyla temizler; Filament'in ekrana basıp basmadığı görülür. */
+object CarStageDebug {
+    @Volatile var redBackdrop = false
+}
+
 private object FilamentInit {
     val ok: Boolean by lazy { runCatching { Utils.init(); true }.getOrDefault(false) }
 }
@@ -128,7 +133,11 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
                 mv.view.ambientOcclusionOptions = mv.view.ambientOcclusionOptions.apply { enabled = false }
                 mv.view.dithering = View.Dithering.NONE
                 mv.view.dynamicResolutionOptions = mv.view.dynamicResolutionOptions.apply { enabled = false }
-                mv.renderer.clearOptions = mv.renderer.clearOptions.apply { clear = true }
+                mv.renderer.clearOptions = mv.renderer.clearOptions.apply {
+                    clear = true
+                    if (CarStageDebug.redBackdrop) clearColor = floatArrayOf(1f, 0f, 0f, 1f)
+                }
+                if (CarStageDebug.redBackdrop) mv.view.blendMode = View.BlendMode.OPAQUE
                 mv.scene.skybox = null
                 // Stüdyo ışığı: SH dolgu ışığı + üstten yumuşak anahtar + yandan kenar ışığı.
                 mv.scene.indirectLight = IndirectLight.Builder()
