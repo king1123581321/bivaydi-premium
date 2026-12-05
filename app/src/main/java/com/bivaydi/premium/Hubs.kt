@@ -63,6 +63,7 @@ import com.bivaydi.premium.core.vehicle.model.VehicleState
 import com.bivaydi.premium.feature.launcher.CarStage
 import com.bivaydi.premium.feature.launcher.MapSlot
 import com.bivaydi.premium.feature.launcher.NavSummary
+import com.bivaydi.premium.feature.launcher.PersonalRange
 import com.bivaydi.premium.feature.launcher.TurnGlyph
 import com.bivaydi.premium.feature.launcher.distanceText
 import com.bivaydi.premium.feature.media.NowPlayingCard
@@ -251,6 +252,8 @@ fun VehicleHubScreen(
     onOpen: (String) -> Unit,
     onEditHome: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Kişisel menzil (km); demo / 20 km'den az gerçek sürüş → null. */
+    personalRangeKm: Double? = null,
 ) {
     val p = LocalApplePalette.current
     val tiles = listOf(
@@ -272,13 +275,19 @@ fun VehicleHubScreen(
                 val range = state.snapshot.rangeKm?.takeIf { !state.isDemo }
                 if (range != null) {
                     Text("${range.toInt()} km", style = displayNumber(72.sp, FontWeight.Light, p.label), maxLines = 1)
+                    // Kişisel menzil OEM değerinin hemen altında, ikincil satırın başında: "Kişisel ≈ 388 km · 80% batarya".
                     Text(
                         listOfNotNull(
+                            personalRangeKm?.let { PersonalRange.value(it) },
                             state.snapshot.socPercent?.let { "${it.toInt()}% batarya" } ?: "Batarya verisi yok",
                             if (state.snapshot.source == DataSourceKind.OVERDRIVE) "OverDrive" else null,
                         ).joinToString(" · "),
-                        style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1,
+                        style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel),
+                        maxLines = if (wide) 1 else 2, overflow = TextOverflow.Ellipsis,
                     )
+                    if (personalRangeKm == null) {
+                        Text(PersonalRange.PENDING, style = textStyle(14.sp, FontWeight.Medium, p.tertiaryLabel), maxLines = if (wide) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    }
                 } else {
                     // Boş/demo durum: dev "—" yerine açık bir yer tutucu; demo verisi gerçek gibi görünmez.
                     if (state.isDemo) StatusBadge("Demo", p.orange)
@@ -312,8 +321,7 @@ fun VehicleHubScreen(
 
     val attribution: @Composable () -> Unit = {
         Text(
-            "3D model: “Byd Song Plus” — MattDoesBlender (Sketchfab), CC BY 4.0. Uygulama için sadeleştirildi. " +
-                "Araç verisi: OverDrive (yash-srivastava, MIT) yerel API'si, yalnızca okuma.",
+            "Araç verisi: OverDrive (yash-srivastava, MIT) yerel API'si, yalnızca okuma.",
             style = textStyle(12.sp, FontWeight.Normal, p.tertiaryLabel),
             modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
         )

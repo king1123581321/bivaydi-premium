@@ -270,7 +270,7 @@ private fun DesignScope.RingsDesign(
     if (centerMap) {
         Box(Modifier.at(720, 140, 480, 400).clip(RoundedCornerShape(40.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
     } else {
-        VectorSeal(paintArgb, p.dark, Modifier.at(700, 190, 520, 210))
+        Box(Modifier.at(720, 140, 480, 270).clip(RoundedCornerShape(40.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
         Row(Modifier.at(700, 420, 520, 90), horizontalArrangement = Arrangement.SpaceAround) {
             Stat(p, "KALAN", nav.remainingKm?.let { "%.1f km".format(it).replace('.', ',') } ?: "—")
             Stat(p, "VARIŞ", nav.eta ?: "—")

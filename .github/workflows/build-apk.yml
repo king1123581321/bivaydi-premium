@@ -20,9 +20,7 @@ jobs:
       BIVAYDI_KEY_ALIAS: ${{ secrets.BIVAYDI_KEY_ALIAS }}
       BIVAYDI_KEY_PASSWORD: ${{ secrets.BIVAYDI_KEY_PASSWORD }}
       # Ücretsiz Sketchfab hesabı → Ayarlar → Password & API → API Token
-      SKETCHFAB_TOKEN: ${{ secrets.SKETCHFAB_TOKEN }}
       # "Byd Song Plus" (Seal U EV'nin ikizi) — MattDoesBlender, CC BY 4.0
-      SKETCHFAB_MODEL_UID: 6cf3e9a4c5b0421ba98777973395f2c2
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,45 +41,6 @@ jobs:
         run: |
           echo "$BIVAYDI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "BIVAYDI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-
-      - name: 3D modeli Sketchfab'dan indir (CC BY 4.0)
-        if: env.SKETCHFAB_TOKEN != ''
-        run: |
-          if ls models-src/*.glb models-src/*.gltf models-src/*.blend models-src/*.fbx 2>/dev/null | grep -q .; then echo "models-src dolu, indirme atlandı"; exit 0; fi
-          RESP=$(curl -sf -H "Authorization: Token $SKETCHFAB_TOKEN" "https://api.sketchfab.com/v3/models/$SKETCHFAB_MODEL_UID/download") || { echo "Sketchfab yanıt vermedi (token?)"; exit 0; }
-          GLB=$(echo "$RESP" | jq -r '.glb.url // empty')
-          if [ -n "$GLB" ]; then
-            curl -sfL "$GLB" -o models-src/seal-u.glb
-          else
-            URL=$(echo "$RESP" | jq -r '.gltf.url // empty')
-            [ -z "$URL" ] && { echo "İndirme bağlantısı yok"; exit 0; }
-            curl -sfL "$URL" -o "$RUNNER_TEMP/m.zip" && mkdir -p "$RUNNER_TEMP/m" && unzip -q "$RUNNER_TEMP/m.zip" -d "$RUNNER_TEMP/m"
-            npx -y @gltf-transform/cli@4 copy "$(find "$RUNNER_TEMP/m" -name '*.gltf' | head -1)" models-src/seal-u.glb
-          fi
-          ls -la models-src/
-
-      - name: 3D araç modelini hazırla (models-src varsa)
-        run: |
-          SRC=$(ls models-src/*.glb models-src/*.gltf models-src/*.blend models-src/*.fbx models-src/*.obj 2>/dev/null | head -1 || true)
-          if [ -z "$SRC" ]; then echo "3D model yok: uygulama vektör Seal U çizimini kullanacak."; exit 0; fi
-          echo "Kaynak model: $SRC"
-          case "$SRC" in
-            *.blend|*.fbx|*.obj)
-              sudo apt-get update -qq && sudo apt-get install -y -qq blender >/dev/null
-              blender -b --python tools/export_glb.py -- "$SRC" "$RUNNER_TEMP/raw.glb" ;;
-            *) cp "$SRC" "$RUNNER_TEMP/raw.glb" ;;
-          esac
-          mkdir -p app/src/main/assets/models
-          echo "---- kaynak malzemeler ----"
-          npx -y @gltf-transform/cli@4 inspect "$RUNNER_TEMP/raw.glb" --format md 2>/dev/null | sed -n '/MATERIALS/,/TEXTURES/p' | head -80
-          # Araç ekranında akıcılık: sadeleştirme + 2K doku. Kuantizasyon YOK: Filament kutuyu ham int16 birimde
-          # bildiriyor, çizim normalize koordinatta; ölçekleme yanlış çıkıp araç görünmez oluyordu.
-          npx -y @gltf-transform/cli@4 optimize "$RUNNER_TEMP/raw.glb" app/src/main/assets/models/seal.glb \
-            --compress false --texture-compress false --texture-size 2048 \
-            --simplify true --simplify-ratio 0.28 --simplify-error 0.0006 \
-            --palette false --join false --flatten false
-          npx -y @gltf-transform/cli@4 inspect app/src/main/assets/models/seal.glb | head -120
-          ls -la app/src/main/assets/models/
 
       - name: Leaflet'i uygulamaya göm (BSD-2)
         run: |

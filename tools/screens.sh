@@ -58,11 +58,6 @@ go --es tab media
 shot 14-medya 8
 go --es tab vehicle
 shot 15-arac 10
-go --es tab media
-sleep 4
-go --ez debug_3d true --es tab vehicle
-shot 15b-arac-3d-tani 10
-go --ez debug_3d false --es tab media
 sleep 3
 go --ez debug_visual true --es tab navigation
 shot 17b-harita-tani 14

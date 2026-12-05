@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -158,23 +160,91 @@ fun CupertinoSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Bool
     )
 }
 
+/**
+ * Segmented control. [large] = araç içi boyut: toplam yükseklik [TouchTarget] (64dp, eldivenli parmak),
+ * 17sp etiket; ekranın ana kaynak/sekme seçicisi için.
+ */
 @Composable
-fun CupertinoSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun CupertinoSegmented(
+    options: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+) {
     val p = LocalApplePalette.current
-    Row(modifier.clip(RoundedCornerShape(12.dp)).background(p.fill).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    val inset = 3.dp
+    val outer = if (large) 16.dp else 12.dp
+    Row(
+        modifier.clip(RoundedCornerShape(outer)).background(p.fill).padding(inset),
+        horizontalArrangement = Arrangement.spacedBy(inset),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         options.forEachIndexed { i, label ->
             val on = i == selected
-            Text(
-                label,
-                style = textStyle(14.sp, FontWeight.SemiBold, if (on) p.label else p.secondaryLabel),
-                maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(9.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(outer - inset))
                     .background(if (on) (if (p.dark) Color(0xFF636366) else Color.White) else Color.Transparent)
                     .clickable { onSelect(i) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
+                    .then(if (large) Modifier.height(TouchTarget - inset * 2).padding(horizontal = 28.dp) else Modifier.padding(horizontal = 14.dp, vertical = 8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = textStyle(if (large) 17.sp else 14.sp, FontWeight.SemiBold, if (on) p.label else p.secondaryLabel),
+                    maxLines = 1,
+                )
+            }
         }
     }
+}
+
+/**
+ * Yuvarlak simge düğmesi; varsayılan boyut [TouchTarget] (64dp).
+ * [filled] = birincil eylem (ör. Oynat): ters renkli dolu daire (gece beyaz, gündüz siyah).
+ * Diğerleri yalnız simge; dokunma alanı yine tam daire.
+ */
+@Composable
+fun RoundIconButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = TouchTarget,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val p = LocalApplePalette.current
+    val bg = when {
+        filled && enabled -> p.label
+        filled -> p.fill
+        else -> Color.Transparent
+    }
+    val fg = when {
+        !enabled -> p.tertiaryLabel
+        filled -> p.background
+        else -> p.label
+    }
+    Box(
+        modifier.size(size).clip(CircleShape).background(bg)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription, tint = fg, modifier = Modifier.size(size * (if (filled) 0.5f else 0.56f))) }
+}
+
+/** Boş / kilitli durum simgesi: anlam renginin %16'lık dairesi içinde simge (yer tutucu ekranlar için). */
+@Composable
+fun StatusGlyph(tint: Color, size: Dp = 88.dp, content: @Composable BoxScope.() -> Unit) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+@Composable
+fun StatusGlyph(icon: ImageVector, tint: Color, size: Dp = 88.dp) {
+    StatusGlyph(tint, size) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f)) }
 }
 
 /**

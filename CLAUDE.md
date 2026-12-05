@@ -13,11 +13,11 @@ Sahibi Türkçe konuşur: yanıtlar Türkçe.
   HUD ok/mesafe/sokak adı paketleri (`BydHudPackets`) `com.byd.clusterdebug` alıcısına gider (alıcı bunları CAN'a yazar).
   Başka hiçbir özellik kimliği, başka hiçbir alıcı eklenemez; gösterge projeksiyon modu komutları (autoservice) eklenmez.
 - CarPlay görüntüsünü DiPlay alır (Apple MFi); bu uygulama onunla birlikte çalışır, iPhone USB olayını üstlenmez.
-- 3D model: Sketchfab "Byd Song Plus" (MattDoesBlender, CC BY 4.0) — atıf Araç sekmesinde ve `assets/licenses/` içinde kalmalı. CI `SKETCHFAB_TOKEN` ile indirir, `gltf-transform` ile sadeleştirir (`--palette false --join false`: boya malzemeleri ayrı kalmalı).
+- 3D araç görünümü kullanıcı isteğiyle kaldırıldı (2026-12-05): Filament ve model indirme yok. Geri eklenmeden önce sahibine sorulmalı.
 
 ## Modüller
 `core:ui` (Apple dili: `AppleDesign.kt`, `CupertinoKit.kt`, Inter fontları), `core:vehicle` (GPS, kamera, sensör, ayarlar, HUD),
-`feature:launcher` (ana ekran düzenleri, 4 gösterge tasarımı, `CarStage` Filament 3D), `feature:navigation` (Leaflet/CARTO harita, OSRM, AR, TTS),
+`feature:launcher` (ana ekran düzenleri, 4 gösterge tasarımı, `BydClusterWindow` aracın göstergesi), `feature:navigation` (Leaflet/CARTO harita, OSRM, AR, TTS),
 `feature:media` (Şimdi Çalınıyor), `feature:telemetry`, `feature:sentry`, `app` (kök, dock, CarPlay/Araç merkezleri).
 
 ## Komutlar (Oracle sunucusunda)

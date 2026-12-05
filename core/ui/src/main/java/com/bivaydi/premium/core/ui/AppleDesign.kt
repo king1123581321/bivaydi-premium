@@ -1,5 +1,8 @@
 package com.bivaydi.premium.core.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,6 +102,12 @@ val LocalApplePalette = staticCompositionLocalOf { ApplePalette.Dark }
 
 /** Araç içi asgari dokunma hedefi (eldivenli parmak). */
 val TouchTarget: Dp = 64.dp
+
+/**
+ * Apple yay hareketi: kritik sönümlemeye yakın, ~250–350 ms'de oturur (sekme, Park→Sürüş, gece→gündüz).
+ * Taşma/zıplama yok; sürüşte dikkat dağıtmaz.
+ */
+fun <T> appleSpring(): SpringSpec<T> = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMediumLow)
 
 /** Büyük, ince rakamlar (hız, menzil): Inter Display + tabular. */
 fun displayNumber(size: TextUnit, weight: FontWeight = FontWeight.Light, color: Color = Color.Unspecified) = TextStyle(

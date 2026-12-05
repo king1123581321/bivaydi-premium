@@ -111,6 +111,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val state by container.vehicle.state.collectAsStateWithLifecycle()
     val history by container.vehicle.history.collectAsStateWithLifecycle()
     val trip by container.vehicle.trip.collectAsStateWithLifecycle()
+    val personalRangeKm by container.vehicle.personalRangeKm.collectAsStateWithLifecycle()
     val sentryArmed by container.sentry.armed.collectAsStateWithLifecycle()
     val sentryEvents by container.sentry.events.collectAsStateWithLifecycle()
     val preferHevc by container.settings.preferHevc.collectAsStateWithLifecycle()
@@ -271,10 +272,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val projected: @Composable () -> Unit = {
         val s by container.vehicle.state.collectAsStateWithLifecycle()
         val h = rememberHour()
-        ClusterDesignView(
-            clusterDesign, paletteFor(appearance, h), s, navSummary, paint, ringsCenterMap, mapSlot,
-            Modifier.fillMaxSize(),
-        )
+        // Aracın göstergesi (BYD harita penceresi): hız/batarya BYD'de zaten var → yalnız harita + yönlendirme.
+        com.bivaydi.premium.feature.launcher.BydClusterWindow(paletteFor(appearance, h), navSummary, mapSlot, Modifier.fillMaxSize())
     }
 
     fun handClusterToCarPlay() {
@@ -371,6 +370,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             "vehicle" -> VehicleHubScreen(
                 state = state, paintArgb = paint, sentryArmed = sentryArmed, sentryEvents = sentryEvents.size,
                 tripKm = trip.distanceKm, onOpen = { selected = it }, onEditHome = { editing = true }, modifier = m,
+                personalRangeKm = personalRangeKm,
             )
             "home" -> {
                 val mode = resolveDriveMode(state)
@@ -379,7 +379,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 val cost = if (trusted) trip.energyKwh * elecPrice else null
                 val savings = cost?.let { trip.distanceKm * iceL100 / 100.0 * fuelPrice - it }
                 HomeHost(
-                    data = HomeData(state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint),
+                    data = HomeData(
+                        state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint,
+                        personalRangeKm = personalRangeKm,
+                    ),
                     style = LauncherStyle.entries.getOrElse(styleIdx) { LauncherStyle.STUDIO },
                     mode = mode, palette = palette, mapSlot = mapSlot,
                     onOpen = { selected = it }, onEdit = { editing = true }, modifier = m,
@@ -419,10 +422,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 },
                 modifier = sm,
             ) }
-            "media" -> Column(m, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                NowPlayingCard(Modifier.fillMaxWidth().height(180.dp))
-                MediaScreen(state, Modifier.fillMaxWidth().weight(1f))
-            }
+            // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
+            "media" -> MediaScreen(state, m)
             "bridge" -> subPage { sm ->
                 CarPlayBridgeScreen(
                     container.connectivity, container.mdns, container.settings, hevcAvailable,
@@ -433,10 +434,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 ClusterHudControlScreen(
                     manager = cluster, settings = container.settings, hud = container.hud,
                     liveInstruction = nav.liveInstruction, projectedContent = projected, modifier = sm,
+                    cameras = container.cameras,
                 )
             }
         }
         UpdateBanner(container.updater)
+        // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
+        com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
     }
     }
 }

@@ -79,6 +79,7 @@ class OverDriveDataSource(
             val battery = root.optJSONObject("battery")
             val tyres = root.optJSONObject("tyres")
             val power = root.optJSONObject("power")
+            val blindSpot = root.optJSONObject("blindSpot") // JSON null / yok → null
 
             val soc = battery.num("socPct") ?: range.num("socPct")
             val rangeKm = range.num("elecKm") ?: range.num("totalKm")
@@ -87,6 +88,8 @@ class OverDriveDataSource(
                 state?.optStringOrNull("gear")?.let { put("gear", it) }
                 battery.num("tempC")?.let { put("pack_temp_c", it.toString()) }
                 range.num("totalKm")?.let { put("range_total_km", it.toString()) }
+                // Taraf belirtmeyen kör nokta uyarısı yalnız tanılama için saklanır (kamera bunu kullanmaz).
+                blindSpot.num("any")?.let { put("blind_spot_any", it.toInt().toString()) }
             }
             return VehicleSnapshot(
                 source = DataSourceKind.OVERDRIVE,
@@ -103,7 +106,19 @@ class OverDriveDataSource(
                 timestampMs = nowMs,
                 rawReadings = raw,
                 usableKwh = battery.num("usableKwh")?.takeIf { it in 10f..200f },
+                blindSpotLeft = blindSpot.flag("left"),
+                blindSpotRight = blindSpot.flag("right"),
             )
+        }
+
+        /**
+         * OverDrive `blindSpot` seviyesi: 1 = uyarı (kısa tutma penceresi içinde), 0 = yok.
+         * Blok/alan yoksa, null ya da sayı değilse veya negatifse null (bilinmiyor; tahmin edilmez).
+         */
+        private fun JSONObject?.flag(key: String): Boolean? {
+            if (this != null && has(key) && opt(key) is Boolean) return optBoolean(key)
+            val v = num(key) ?: return null
+            return if (v < 0f) null else v > 0f
         }
 
         internal fun gearOf(s: String?): Gear = when (s) {

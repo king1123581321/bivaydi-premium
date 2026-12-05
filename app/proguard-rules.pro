@@ -23,9 +23,6 @@
 -keep class com.bivaydi.premium.feature.navigation.ChargingStation { *; }
 -keepclassmembers enum * { public static **[] values(); public static ** valueOf(java.lang.String); }
 
-# Google Filament (JNI: yerel kod Java alanlarına/metotlarına adla erişir)
--keep class com.google.android.filament.** { *; }
--dontwarn com.google.android.filament.**
 
 # TensorFlow Lite (JNI; GPU temsilcisi bilerek eklenmedi → eksik sınıf uyarıları susturulur)
 -keep class org.tensorflow.lite.** { *; }

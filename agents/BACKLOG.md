@@ -55,3 +55,7 @@
 - [x] Takip mesafesi uyarısı (zaman aralığı < 1 sn, ≥ 30 km/s).
 - [ ] Öndeki araç kalktı bildirimi (dururken).
 - [ ] Kör nokta uyarısı (blindspot-camera ile).
+
+## Arayüz (ui-designer) — 3D kaldırıldı
+- [ ] Araç görseli yerine bilgi: ana ekran düzenlerindeki ve Araç sekmesindeki boşalan alanları Apple tarzı bilgi kartlarıyla doldur (menzil/kişisel menzil, sonraki dönüş, hava, şarj). 3D geri eklenmez.
+- [ ] Gösterge (BYD penceresi) görünümünü araç fotoğraflarına göre iyileştir: güvenli orta alan (genişlik %35–64, yükseklik %16–75).

@@ -67,6 +67,7 @@ import com.bivaydi.premium.core.vehicle.hud.HudBroadcaster
 import com.bivaydi.premium.core.vehicle.hud.HudInstruction
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.settings.AppSettings
+import com.bivaydi.premium.core.vehicle.camera.CameraRepository
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,7 +78,12 @@ fun ClusterHudControlScreen(
     liveInstruction: HudInstruction?,
     projectedContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    cameras: CameraRepository? = null,
 ) {
+    val blindSpotCameras = cameras ?: run {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        remember { CameraRepository(ctx.applicationContext) }
+    }
     val layoutIdx by settings.clusterLayout.collectAsState()
     val profileIdx by settings.clusterProfile.collectAsState()
     val fps by settings.projectionFps.collectAsState()
@@ -195,6 +201,7 @@ fun ClusterHudControlScreen(
                 GroupedRow("Takip mesafesi uyarısı", subtitle = "≈ 1 sn'den yakın takipte ton + sesli uyarı", divider = false,
                     trailing = { CupertinoSwitch(assistHeadway, settings::setAssistHeadwayWarning) })
             }
+            BlindSpotCameraSettings(settings, blindSpotCameras)
         }
     }
 

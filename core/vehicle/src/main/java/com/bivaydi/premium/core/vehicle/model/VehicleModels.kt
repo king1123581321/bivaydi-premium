@@ -38,6 +38,12 @@ data class VehicleSnapshot(
     val rawReadings: Map<String, String> = emptyMap(),
     /** Bataryanın kullanılabilir toplam kapasitesi (kWh), yalnızca gerçek kaynaktan (OverDrive `battery.usableKwh`). */
     val usableKwh: Float? = null,
+    /**
+     * Aracın kendi kör nokta radarı (OverDrive `blindSpot.left/right`): true = araç o tarafta taşıt bildiriyor.
+     * null = kaynak bu bilgiyi vermiyor (MOCK/ADB ya da OverDrive bloğu yok). Yalnız okunur.
+     */
+    val blindSpotLeft: Boolean? = null,
+    val blindSpotRight: Boolean? = null,
 )
 
 /** Gerçek `LocationManager` örneği. */

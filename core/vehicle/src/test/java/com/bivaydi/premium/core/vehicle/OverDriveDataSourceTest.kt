@@ -45,6 +45,36 @@ class OverDriveDataSourceTest {
         assertEquals(Gear.UNKNOWN, s.gear)
     }
 
+    @Test fun blindSpotSidesAreParsed() {
+        val s = OverDriveDataSource.parse(
+            """{"state":{"gear":"D"},"blindSpot":{"left":1,"right":0,"any":1}}""", 0L,
+        )!!
+        assertEquals(true, s.blindSpotLeft)
+        assertEquals(false, s.blindSpotRight)
+        assertEquals("1", s.rawReadings["blind_spot_any"])
+        val r = OverDriveDataSource.parse("""{"state":{},"blindSpot":{"left":0,"right":1,"any":0}}""", 0L)!!
+        assertEquals(false, r.blindSpotLeft)
+        assertEquals(true, r.blindSpotRight)
+    }
+
+    @Test fun blindSpotMissingOrNullStaysNull() {
+        // Blok hiç yok (eski OverDrive) → bilinmiyor, "boş" sayılmaz.
+        val missing = OverDriveDataSource.parse(full, 0L)!!
+        assertNull(missing.blindSpotLeft)
+        assertNull(missing.blindSpotRight)
+        // OverDrive okuyamayınca bloğu JSON null döndürür.
+        val nul = OverDriveDataSource.parse("""{"state":{},"blindSpot":null}""", 0L)!!
+        assertNull(nul.blindSpotLeft)
+        assertNull(nul.blindSpotRight)
+        // Alan null / sayı değil / negatif → null.
+        val odd = OverDriveDataSource.parse("""{"state":{},"blindSpot":{"left":null,"right":"x"}}""", 0L)!!
+        assertNull(odd.blindSpotLeft)
+        assertNull(odd.blindSpotRight)
+        val neg = OverDriveDataSource.parse("""{"state":{},"blindSpot":{"left":-1,"right":true}}""", 0L)!!
+        assertNull(neg.blindSpotLeft)
+        assertEquals(true, neg.blindSpotRight)
+    }
+
     @Test fun errorEnvelopeIsRejected() {
         assertNull(OverDriveDataSource.parse("""{"ok":false,"error":"internal error"}""", 0L))
         assertNull(OverDriveDataSource.parse("not json", 0L))

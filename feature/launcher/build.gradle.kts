@@ -25,9 +25,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
-    // 3D araç sahnesi (glTF/GLB, PBR) — Google Filament
-    implementation(libs.filament.android)
-    implementation(libs.filament.gltfio)
-    implementation(libs.filament.utils)
     testImplementation(libs.junit)
 }

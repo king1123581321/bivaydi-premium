@@ -103,4 +103,26 @@ class AppSettings(context: Context) {
     private val _assistHeadwayWarning = boolFlow("assist_headway_warning", true)
     val assistHeadwayWarning: StateFlow<Boolean> = _assistHeadwayWarning.asStateFlow()
     fun setAssistHeadwayWarning(v: Boolean) { prefs.edit().putBoolean("assist_headway_warning", v).apply(); _assistHeadwayWarning.value = v }
+
+    // ---- Kör nokta kamerası (aracın kendi radarı uyarınca; yalnız görüntü, araca komut yok) ----
+    private fun stringFlow(key: String, def: String) = MutableStateFlow(prefs.getString(key, def) ?: def)
+
+    private val _blindSpotCameraEnabled = boolFlow("blind_spot_camera", true)
+    val blindSpotCameraEnabled: StateFlow<Boolean> = _blindSpotCameraEnabled.asStateFlow()
+    fun setBlindSpotCameraEnabled(v: Boolean) { prefs.edit().putBoolean("blind_spot_camera", v).apply(); _blindSpotCameraEnabled.value = v }
+
+    /** Sol kör nokta için Camera2 kimliği; "" = seçilmedi (eşleme doğrulanmadığı için kullanıcı seçer). */
+    private val _blindSpotLeftCameraId = stringFlow("blind_spot_left_cam", "")
+    val blindSpotLeftCameraId: StateFlow<String> = _blindSpotLeftCameraId.asStateFlow()
+    fun setBlindSpotLeftCameraId(v: String) { prefs.edit().putString("blind_spot_left_cam", v).apply(); _blindSpotLeftCameraId.value = v }
+
+    /** Sağ kör nokta için Camera2 kimliği; "" = seçilmedi. */
+    private val _blindSpotRightCameraId = stringFlow("blind_spot_right_cam", "")
+    val blindSpotRightCameraId: StateFlow<String> = _blindSpotRightCameraId.asStateFlow()
+    fun setBlindSpotRightCameraId(v: String) { prefs.edit().putString("blind_spot_right_cam", v).apply(); _blindSpotRightCameraId.value = v }
+
+    /** Kör nokta penceresinin yeri: 0 = sağ üst köşe, 1 = sol üst köşe. */
+    private val _blindSpotPosition = intFlow("blind_spot_position", 0)
+    val blindSpotPosition: StateFlow<Int> = _blindSpotPosition.asStateFlow()
+    fun setBlindSpotPosition(v: Int) { prefs.edit().putInt("blind_spot_position", v).apply(); _blindSpotPosition.value = v }
 }

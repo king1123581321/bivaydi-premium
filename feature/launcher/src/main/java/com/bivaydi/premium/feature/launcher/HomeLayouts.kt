@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.ApplePalette
@@ -70,7 +71,26 @@ data class HomeData(
     val weather: WeatherNow?,
     val paintArgb: Int,
     val greetingName: String = "Yasir",
+    /** Kişisel menzil (km, son gerçek sürüşlerin tüketimiyle); demo / yetersiz veri → null. */
+    val personalRangeKm: Double? = null,
 )
+
+/**
+ * Kişisel menzil metinleri (Araç merkezi + ana ekran ortak kullanır).
+ * Demo verisinde hiçbir şey gösterilmez; gerçek veri varken değer, yoksa ne zaman geleceği söylenir.
+ */
+object PersonalRange {
+    const val PENDING = "Kişisel menzil: 20 km gerçek sürüşten sonra"
+
+    fun value(km: Double): String = "Kişisel ≈ ${km.toInt()} km"
+
+    /** Gösterilecek satır ve bunun gerçek bir değer olup olmadığı; demo ise null. */
+    fun line(isDemo: Boolean, km: Double?): Pair<String, Boolean>? = when {
+        isDemo -> null
+        km != null -> value(km) to true
+        else -> PENDING to false
+    }
+}
 
 private const val HW = 1720f
 private const val HH = 1040f
@@ -265,6 +285,13 @@ private fun DesignScope.EnergyCard(p: ApplePalette, data: HomeData, modifier: Mo
             Text(if (data.state.isCharging()) "ŞARJ OLUYOR" else "ENERJİ", style = eyebrow(15.su, p.secondaryLabel))
             Text(soc?.let { "${it.toInt()}%" } ?: "—", style = displayNumber(56.su, FontWeight.SemiBold, p.label), modifier = Modifier.padding(top = 12.u))
             Text("${data.state.rangeText()} km menzil", style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel))
+            PersonalRange.line(data.state.isDemo, data.personalRangeKm)?.let { (text, real) ->
+                Text(
+                    text,
+                    style = textStyle(if (real) 20.su else 16.su, FontWeight.Medium, if (real) p.secondaryLabel else p.tertiaryLabel),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -285,6 +312,14 @@ private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize:
             soc?.let { "${it.toInt()}% batarya" } ?: if (data.state.isDemo) "Demo · gerçek veri için OverDrive" else "Batarya verisi yok",
             style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(top = 12.u),
         )
+        // Kişisel menzil: OEM menzilinin yanında ikincil değer (yalnız gerçek veri); yoksa ne zaman geleceği.
+        PersonalRange.line(data.state.isDemo, data.personalRangeKm)?.let { (text, real) ->
+            Text(
+                text,
+                style = textStyle(if (real) 20.su else 16.su, FontWeight.Medium, if (real) p.secondaryLabel else p.tertiaryLabel),
+                maxLines = 1, modifier = Modifier.padding(top = 4.u),
+            )
+        }
     }
 }
 
@@ -362,7 +397,15 @@ private fun DesignScope.SplitHome(data: HomeData, mode: DriveMode, p: ApplePalet
     Column(Modifier.at(1084, 0, 636, 1040), verticalArrangement = Arrangement.spacedBy(20.u)) {
         Box(Modifier.fillMaxWidth().height(340.u).appleMaterial(p, 40.u).clickable { onOpen("cluster") }) {
             CarStage(data.paintArgb, p.dark, Modifier.fillMaxSize().padding(top = 60.u, start = 20.u, end = 20.u))
-            Text("${data.state.rangeText()} km", style = displayNumber(46.su, FontWeight.SemiBold, p.label), modifier = Modifier.padding(28.u))
+            Column(Modifier.padding(28.u)) {
+                Text("${data.state.rangeText()} km", style = displayNumber(46.su, FontWeight.SemiBold, p.label))
+                PersonalRange.line(data.state.isDemo, data.personalRangeKm)?.let { (text, real) ->
+                    Text(
+                        text, style = textStyle(if (real) 20.su else 16.su, FontWeight.Medium, if (real) p.secondaryLabel else p.tertiaryLabel),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             data.state.socOrNull()?.let {
                 Text("${it.toInt()}%", style = textStyle(24.su, FontWeight.SemiBold, p.green), modifier = Modifier.align(Alignment.TopEnd).padding(34.u))
             }
