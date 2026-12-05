@@ -125,7 +125,8 @@ class DashcamLoopController(
         val tex = map.getOutputSizes(SurfaceTexture::class.java)?.toSet().orEmpty()
         val candidates = rec.filter { it in tex && it.width <= 1920 && it.height <= 1080 }
             .ifEmpty { rec }.ifEmpty { tex.toList() }
-        return candidates.filter { it.width <= 1280 }.maxByOrNull { it.width * it.height }
+        // Önizleme kalitesi: 1920x1080'e kadar en yüksek çözünürlük (eskiden 1280 ile sınırlıydı → bulanık görüntü).
+        return candidates.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height }
             ?: candidates.minBy { it.width * it.height }
     }
 
