@@ -282,7 +282,7 @@ private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize:
             if (soc != null) Box(Modifier.width((330 * soc / 100f).u).height(8.u).clip(RoundedCornerShape(4.u)).background(if (soc < 20) p.red else p.green))
         }
         Text(
-            soc?.let { "${it.toInt()}% batarya" } ?: if (data.state.isDemo) "Araç verisi bağlı değil (DEMO)" else "Batarya verisi yok",
+            soc?.let { "${it.toInt()}% batarya" } ?: if (data.state.isDemo) "Demo · gerçek veri için OverDrive" else "Batarya verisi yok",
             style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(top = 12.u),
         )
     }

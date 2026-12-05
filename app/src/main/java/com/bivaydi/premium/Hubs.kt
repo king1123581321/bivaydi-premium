@@ -1,5 +1,6 @@
 package com.bivaydi.premium
 
+import com.bivaydi.premium.core.vehicle.model.DataSourceKind
 import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -244,8 +245,13 @@ fun VehicleHubScreen(
                         style = displayNumber(64.sp, FontWeight.Light, p.label),
                     )
                     Text(
-                        state.snapshot.socPercent?.takeIf { !state.isDemo }?.let { "${it.toInt()}% batarya" }
-                            ?: "Araç verisi bağlı değil (DEMO)",
+                        when {
+                            state.isDemo -> "Demo · gerçek veri için araca OverDrive kurun"
+                            else -> listOfNotNull(
+                                state.snapshot.socPercent?.let { "${it.toInt()}% batarya" } ?: "Batarya verisi yok",
+                                if (state.snapshot.source == DataSourceKind.OVERDRIVE) "OverDrive" else null,
+                            ).joinToString(" · ")
+                        },
                         style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel),
                     )
                 }
@@ -269,7 +275,8 @@ fun VehicleHubScreen(
                 }
             }
             Text(
-                "3D model: “Byd Song Plus” — MattDoesBlender (Sketchfab), CC BY 4.0. Uygulama için sadeleştirildi.",
+                "3D model: “Byd Song Plus” — MattDoesBlender (Sketchfab), CC BY 4.0. Uygulama için sadeleştirildi. " +
+                    "Araç verisi: OverDrive (yash-srivastava, MIT) yerel API'si, yalnızca okuma.",
                 style = textStyle(12.sp, FontWeight.Normal, p.tertiaryLabel),
                 modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
             )

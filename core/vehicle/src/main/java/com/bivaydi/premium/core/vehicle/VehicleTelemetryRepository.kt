@@ -3,6 +3,7 @@ package com.bivaydi.premium.core.vehicle
 import android.os.SystemClock
 import com.bivaydi.premium.core.vehicle.data.AdbBridgeDataSource
 import com.bivaydi.premium.core.vehicle.data.MockVehicleDataSource
+import com.bivaydi.premium.core.vehicle.data.OverDriveDataSource
 import com.bivaydi.premium.core.vehicle.data.VehicleDataSource
 import com.bivaydi.premium.core.vehicle.model.DataSourceKind
 import com.bivaydi.premium.core.vehicle.model.GpsSample
@@ -13,6 +14,8 @@ import com.bivaydi.premium.core.vehicle.model.VehicleState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +31,7 @@ class VehicleTelemetryRepository(
     private val gps: GpsTelemetryTracker,
     val mock: MockVehicleDataSource = MockVehicleDataSource(),
     private val adb: AdbBridgeDataSource = AdbBridgeDataSource(),
+    private val overDrive: OverDriveDataSource = OverDriveDataSource(),
 ) {
     private val _state = MutableStateFlow(VehicleState(mock.snapshotAt(0), null, null))
     val state: StateFlow<VehicleState> = _state.asStateFlow()
@@ -53,9 +57,22 @@ class VehicleTelemetryRepository(
     fun start() {
         if (vehicleJob == null) {
             vehicleJob = scope.launch {
-                val source: VehicleDataSource = if (adb.isAvailable()) adb else mock
-                _activeSource.value = source.kind
-                source.snapshots().collect { snap -> onSnapshot(snap) }
+                // Öncelik: OverDrive (gerçek araç verisi) > ADB köprüsü > demo.
+                // Demo'dayken 30 sn'de bir gerçek kaynak yeniden aranır (OverDrive açılıştan geç başlayabilir);
+                // OverDrive akışı art arda hatada biter ve kaynak yeniden seçilir.
+                while (isActive) {
+                    val source: VehicleDataSource = when {
+                        overDrive.isAvailable() -> overDrive
+                        adb.isAvailable() -> adb
+                        else -> mock
+                    }
+                    _activeSource.value = source.kind
+                    if (source === mock) {
+                        withTimeoutOrNull(30_000) { source.snapshots().collect { snap -> onSnapshot(snap) } }
+                    } else {
+                        source.snapshots().collect { snap -> onSnapshot(snap) }
+                    }
+                }
             }
         }
         if (tickerJob == null) {

@@ -5,7 +5,7 @@ enum class Gear { P, R, N, D, UNKNOWN }
 enum class TurnSignal { NONE, LEFT, RIGHT }
 
 /** Verinin nereden geldiği. UI, MOCK verisini her zaman "DEMO" olarak işaretler. */
-enum class DataSourceKind { MOCK, ADB_BRIDGE }
+enum class DataSourceKind { MOCK, ADB_BRIDGE, OVERDRIVE }
 
 data class Tire(val pressureKpa: Float, val temperatureC: Float?) {
     val pressureBar: Float get() = pressureKpa / 100f
