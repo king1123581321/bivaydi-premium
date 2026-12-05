@@ -162,18 +162,21 @@ fun ClusterHudControlScreen(
             }
             GroupedSection(
                 header = "Ön cam HUD",
-                footer = if (hud.extraKeys == null) "BYD HUD extra anahtarları doğrulanmadığı için gönderim kapalı; uydurma anahtar kullanılmaz." else null,
+                footer = "Deneysel: talimatlar BYD'nin gösterge alıcısı üzerinden aracın iç ağına (CAN) yazılır. Yalnız ok, mesafe ve " +
+                    "sokak adı gönderilir; araç kontrolü yoktur. Yalnız DiLink 5.1 / Android 13'ün bir sürümünde doğrulandı; " +
+                    "sizin yazılımınızda denenmedi. Sorun görürseniz kapatın. " + hud.diagnostics(),
             ) {
                 GroupedRow("Ayna (Mirror-X)", subtitle = "Cam yansımasını düzeltir", icon = Icons.Rounded.Flip, iconTint = pal.teal,
                     trailing = { CupertinoSwitch(mirror, settings::setHudMirror) })
-                GroupedRow("BYD HUD yayını", subtitle = "Alıcı ${HudBroadcaster.TARGET_PACKAGE}: " + if (hud.isReceiverInstalled()) "kurulu" else "bulunamadı",
+                GroupedRow("Aracın HUD'una gönder (deneysel)", subtitle = "Alıcı ${HudBroadcaster.TARGET_PACKAGE}: " + if (hud.isReceiverInstalled()) "kurulu" else "bulunamadı",
                     icon = Icons.Rounded.Navigation, iconTint = pal.orange,
                     trailing = { CupertinoSwitch(broadcast, settings::setHudBroadcastEnabled) })
                 GroupedRow(
                     "Test talimatı gönder", subtitle = sendStatus, icon = Icons.Rounded.Send, iconTint = pal.blue, divider = false,
                     onClick = if (!broadcast) null else ({
-                        sendStatus = when (val r = hud.send(preview)) {
-                            HudBroadcaster.SendResult.Sent -> "Gönderildi"
+                        sendStatus = when (val r = hud.send(preview, force = true)) {
+                            HudBroadcaster.SendResult.Sent -> "Gönderildi — HUD'da ok görünüyor mu?"
+                            HudBroadcaster.SendResult.Skipped -> "Az önce gönderildi"
                             HudBroadcaster.SendResult.NotConfigured -> "Yapılandırılmamış"
                             HudBroadcaster.SendResult.ReceiverMissing -> "Alıcı yok"
                             is HudBroadcaster.SendResult.Failed -> "Hata: ${r.message}"

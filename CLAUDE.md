@@ -8,7 +8,10 @@ Sahibi Türkçe konuşur: yanıtlar Türkçe.
 - Release APK: `debuggable=false`, **v1 + v2** imza (CI apksigner ile yeniden imzalar), 2048-bit RSA, yalnız `arm64-v8a`, **< 15 MB**.
 - Manifestte `HOME` kategorisi yok, `usesCleartextTraffic="true"` var, Android 13/14'e özel izin (`FOREGROUND_SERVICE_*`, `NEARBY_WIFI_DEVICES`, `POST_NOTIFICATIONS`) yok.
 - Araca **hiçbir yazma komutu yok** (direksiyon, fren, gaz, vites, ADAS, CAN). Doğrulanmamış OEM verisi (SoC, menzil, güç, TPMS) `isDemo` iken gerçek gibi gösterilmez.
-- Video yalnızca P'de. HUD yayını, BYD extra anahtarları doğrulanmadıkça gönderilmez.
+- Video yalnızca P'de.
+- **Kullanıcı onaylı tek istisna (2026-12-05, Yasir):** "Aracın HUD'una gönder (deneysel)" — varsayılan KAPALI; açılırsa yalnız
+  HUD ok/mesafe/sokak adı paketleri (`BydHudPackets`) `com.byd.clusterdebug` alıcısına gider (alıcı bunları CAN'a yazar).
+  Başka hiçbir özellik kimliği, başka hiçbir alıcı eklenemez; gösterge projeksiyon modu komutları (autoservice) eklenmez.
 - CarPlay görüntüsünü DiPlay alır (Apple MFi); bu uygulama onunla birlikte çalışır, iPhone USB olayını üstlenmez.
 - 3D model: Sketchfab "Byd Song Plus" (MattDoesBlender, CC BY 4.0) — atıf Araç sekmesinde ve `assets/licenses/` içinde kalmalı. CI `SKETCHFAB_TOKEN` ile indirir, `gltf-transform` ile sadeleştirir (`--palette false --join false`: boya malzemeleri ayrı kalmalı).
 

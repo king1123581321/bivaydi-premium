@@ -246,17 +246,15 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         }
     }
 
-    // HUD yayını: yalnızca talimat anlamlı biçimde değişince gönder (≥10 m ya da manevra/sokak değişimi).
-    var lastSent by remember { mutableStateOf<HudInstruction?>(null) }
-    LaunchedEffect(nav.liveInstruction, hudBroadcast) {
-        val ins = nav.liveInstruction ?: return@LaunchedEffect
-        if (!hudBroadcast) return@LaunchedEffect
-        val prev = lastSent
-        val changed = prev == null || prev.maneuver != ins.maneuver || prev.street != ins.street ||
-            kotlin.math.abs(prev.distanceMeters - ins.distanceMeters) >= 10
-        if (changed) {
-            container.hud.send(ins)
-            lastSent = ins
+    // HUD yayını (deneysel, varsayılan kapalı): her saniye güncel talimat; aynı paket saniyede bir canlı tutulur,
+    // rota yoksa / kapatılınca HUD temizlenir. Önceki oturumdan kalan HUD açılışta temizlenir.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { container.hud.clear(force = true) } }
+    LaunchedEffect(hudBroadcast) {
+        if (!hudBroadcast) { withContext(Dispatchers.IO) { container.hud.clear(force = true) }; return@LaunchedEffect }
+        while (true) {
+            val ins = nav.liveInstruction
+            withContext(Dispatchers.IO) { if (ins != null && !nav.arrived) container.hud.send(ins) else container.hud.clear() }
+            delay(1_000)
         }
     }
 
