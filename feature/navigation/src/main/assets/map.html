@@ -17,6 +17,8 @@
   #map{position:fixed;left:0;top:0;right:0;bottom:0;background:#05070B}
   /* Karolar: CARTO (OSM verisi) — gece "dark_all", gündüz "voyager"; CSS ters çevirme yok. */
   body.day,body.day #map{background:#F2F2F7}
+  /* Gece: OSM karolarını koyu, düşük parlaklıklı Apple Haritalar gece görünümüne yaklaştır */
+  body:not(.day) .leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brightness(.82) contrast(.88) saturate(.55)}
   body.panel .leaflet-control-attribution{font-size:9px;opacity:.6}
   .leaflet-control-attribution{background:rgba(17,23,34,.8)!important;color:#8E96A3!important}
   .leaflet-control-attribution a{color:#0A84FF!important}
@@ -41,16 +43,18 @@
   if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('map'));
   window.addEventListener('resize', refit);
   [150, 600, 1500, 3000].forEach(function (t) { setTimeout(refit, t); });
-  var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları';
   function tiles(style) {
-    var t = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: ATTR });
+    // CARTO artık API anahtarı istiyor ("API KEY REQUIRED" karoları). Anahtarsız OpenStreetMap standart karoları;
+    // gece görünümü CSS filtresiyle (body:not(.day) .leaflet-tile-pane) koyulaştırılır.
+    var t = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: ATTR });
     // Tanı: ilk yüklenen ve hatalı karoları günlüğe yaz (ekranda siyah harita = ağ mı, çizim mi?)
     var ok = 0, bad = 0;
     t.on('tileload', function () { if (++ok === 1 || ok % 50 === 0) console.log('karo yüklendi: ' + ok + ' (' + style + ')'); });
     t.on('tileerror', function (e) { if (++bad <= 3) console.log('karo hatası: ' + (e.tile && e.tile.src)); });
     return t;
   }
-  var tileLayer = tiles('dark_all').addTo(map);
+  var tileLayer = tiles('night').addTo(map);
   var dayMode = false;
   console.log('bivaydi map ready, leaflet ' + L.version);
   // Tanı: 5 sn sonra görünüm/harita boyutu ve yüklü karo sayısı; ?debug=1 ise zemin kırmızı (WebView çiziliyor mu?)
@@ -112,7 +116,7 @@
     // Panel modu (launcher / gösterge): yalnız izleme, rota çizgisi, gece/gündüz.
     setDay: function (d) {
       d = !!d; document.body.classList.toggle('day', d);
-      if (d !== dayMode) { dayMode = d; map.removeLayer(tileLayer); tileLayer = tiles(d ? 'rastertiles/voyager' : 'dark_all').addTo(map); }
+      if (d !== dayMode) { dayMode = d; map.removeLayer(tileLayer); tileLayer = tiles(d ? 'day' : 'night').addTo(map); }
     },
     setPanel: function (z) {
       document.body.classList.add('panel');
