@@ -1,0 +1,40 @@
+name: Emsal uygulama incelemesi (emülatör)
+on:
+  push:
+    branches: [emsal-inceleme]
+jobs:
+  run:
+    runs-on: ${{ fromJSON(vars.BUILD_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: APK parçalarını birleştir
+        run: |
+          cat apk/sealnav.apk.part* > apk/sealnav.apk
+          cat apk/yoldas.apk.part* > apk/yoldas.apk
+          (cd apk && sha256sum -c SHA256SUMS)
+      - name: KVM
+        if: runner.environment == 'github-hosted'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde aç ve görüntüle
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: pixel_c
+          ram-size: 4096M
+          cores: 4
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash emsal.sh emsal-out
+      - name: Sonuçları yayımla
+        if: always()
+        run: |
+          [ -d emsal-out ] || exit 0
+          cd emsal-out
+          git init -q && git checkout -q -b emsal-sonuc && git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "emsal ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" emsal-sonuc
