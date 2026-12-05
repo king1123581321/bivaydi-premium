@@ -13,7 +13,8 @@
   }
 </script>
 <style>
-  html,body,#map{margin:0;height:100%;background:#05070B}
+  html,body{margin:0;height:100%;background:#05070B}
+  #map{position:fixed;left:0;top:0;right:0;bottom:0;background:#05070B}
   /* Karolar: CARTO (OSM verisi) — gece "dark_all", gündüz "voyager"; CSS ters çevirme yok. */
   body.day,body.day #map{background:#F2F2F7}
   body.panel .leaflet-control-attribution{font-size:9px;opacity:.6}
@@ -34,6 +35,12 @@
   if (typeof L === 'undefined') { document.getElementById('err').style.display = 'flex'; return; }
 
   var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([41.015, 28.979], 12);
+  // WebView ilk anda 0 yükseklikte açılıyor; Leaflet boyutu bir kez ölçüp saklıyordu (harita 1140x0 → siyah ekran).
+  // Kutunun boyutu her değiştiğinde haritayı yeniden ölçtür.
+  function refit() { map.invalidateSize(false); }
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('map'));
+  window.addEventListener('resize', refit);
+  [150, 600, 1500, 3000].forEach(function (t) { setTimeout(refit, t); });
   var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları &copy; <a href="https://carto.com/attributions">CARTO</a>';
   function tiles(style) {
     var t = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', attribution: ATTR });
