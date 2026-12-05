@@ -1,6 +1,7 @@
 package com.bivaydi.premium.feature.launcher
 
 import android.content.Context
+import android.util.Log
 import android.view.Choreographer
 import android.view.TextureView
 import androidx.compose.foundation.Canvas
@@ -61,6 +62,8 @@ object CarModelSource {
     }
 }
 
+private const val TAG = "BivaydiCar"
+
 private object FilamentInit {
     val ok: Boolean by lazy { runCatching { Utils.init(); true }.getOrDefault(false) }
 }
@@ -71,22 +74,29 @@ fun CarStage(paintArgb: Int, dark: Boolean, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val model by produceState<ByteArray?>(null) { value = withContext(Dispatchers.IO) { CarModelSource.load(ctx) } }
     val bytes = model
-    if (bytes != null && FilamentInit.ok) {
-        Filament3DCar(bytes, paintArgb, modifier)
+    var failed by remember { mutableStateOf(false) }
+    if (bytes != null && FilamentInit.ok && !failed) {
+        Filament3DCar(bytes, paintArgb, modifier, onFailed = { failed = true })
     } else {
         VectorSeal(paintArgb, dark, modifier)
     }
 }
 
 @Composable
-private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier) {
+private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, onFailed: () -> Unit) {
     var viewer by remember { mutableStateOf<ModelViewer?>(null) }
     DisposableEffect(Unit) {
         val choreographer = Choreographer.getInstance()
+        var frames = 0
         val cb = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 choreographer.postFrameCallback(this)
-                runCatching { viewer?.render(frameTimeNanos) }
+                val mv = viewer ?: return
+                runCatching { mv.render(frameTimeNanos) }.onFailure { Log.e(TAG, "render", it) }
+                if (++frames == 90) {
+                    val vp = mv.view.viewport
+                    Log.i(TAG, "90 kare: sahnede ${mv.scene.renderableCount} çizilebilir, görünüm ${vp.width}x${vp.height}")
+                }
             }
         }
         choreographer.postFrameCallback(cb)
@@ -136,11 +146,22 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier) {
                 val buf = ByteBuffer.allocateDirect(glb.size).order(ByteOrder.nativeOrder())
                 buf.put(glb)
                 buf.rewind()
-                runCatching {
+                val loaded = runCatching {
                     mv.loadModelGlb(buf)
                     mv.transformToUnitCube(Float3(0f, 0f, 0f))
+                    mv.asset != null
+                }.onFailure { Log.e(TAG, "GLB yüklenemedi", it) }.getOrDefault(false)
+                val a = mv.asset
+                Log.i(
+                    TAG,
+                    "GLB ${glb.size / 1024} KB: yüklendi=$loaded varlık=${a?.entities?.size} " +
+                        "çizilebilir=${a?.renderableEntities?.size} kutu=${a?.boundingBox?.halfExtent?.joinToString()}",
+                )
+                if (!loaded || a == null || a.renderableEntities.isEmpty()) {
+                    tv.post { onFailed() }
+                } else {
+                    viewer = mv
                 }
-                viewer = mv
             }
         },
     )
