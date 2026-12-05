@@ -60,12 +60,19 @@ fun VehicleState.trustedPowerKw(): Float? = snapshot.powerKw?.takeIf { !isDemo }
  */
 // Not: BoxScope'u miras almaz; Compose'un @LayoutScopeMarker'ı iç içe Row/Column içinde
 // dış alıcıya erişimi engelleyeceği için kutu hizalaması [align] ile ayrıca sağlanır.
-class DesignScope(val k: Float, private val fontScale: Float, private val box: BoxScope) {
+class DesignScope(
+    val k: Float,
+    private val fontScale: Float,
+    private val box: BoxScope,
+    /** Yazı alt sınırı (sp); 0 = yalnız orantılı ölçek. Ana ekranda 14sp (spec: etiketler ≥14sp). */
+    private val minTextSp: Float = 0f,
+) {
     /** Çizim alanı kutusunda hizalama. */
     fun Modifier.align(alignment: Alignment): Modifier = with(box) { this@align.align(alignment) }
 
     val Number.u: Dp get() = (toFloat() * k).dp
-    val Number.su: TextUnit get() = (toFloat() * k / fontScale).sp
+    /** Orantılı yazı boyutu; [minTextSp] verilmişse küçük etiketler bu sınırın altına inmez. */
+    val Number.su: TextUnit get() = maxOf(toFloat() * k / fontScale, minTextSp).sp
 
     /** Çizim alanında mutlak konum + boyut. */
     fun Modifier.at(x: Number, y: Number, w: Number, h: Number): Modifier =
@@ -77,13 +84,14 @@ fun DesignCanvas(
     designW: Float,
     designH: Float,
     modifier: Modifier = Modifier,
+    minTextSp: Float = 0f,
     content: @Composable DesignScope.() -> Unit,
 ) {
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val k = minOf(maxWidth.value / designW, maxHeight.value / designH)
         Box(Modifier.size((designW * k).dp, (designH * k).dp)) {
-            DesignScope(k, fontScale, this).content()
+            DesignScope(k, fontScale, this, minTextSp).content()
         }
     }
 }

@@ -106,12 +106,12 @@ fun ClusterHudControlScreen(
 
     val previewPane: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("GÖSTERGE ÖNİZLEME", style = eyebrow(13.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
+            Text("GÖSTERGE ÖNİZLEME", style = eyebrow(14.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
             Box(
                 Modifier.fillMaxWidth().aspectRatio(1920f / 720f).clip(RoundedCornerShape(28.dp))
                     .background(Color.Black).border(1.dp, pal.separator, RoundedCornerShape(28.dp)),
             ) { projectedContent() }
-            Text("ÖN CAM HUD", style = eyebrow(13.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
+            Text("ÖN CAM HUD", style = eyebrow(14.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
             HudPreview(preview, mirror, Modifier.fillMaxWidth().aspectRatio(3.2f))
             if (liveInstruction == null) {
                 CupertinoSegmented(

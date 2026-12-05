@@ -97,7 +97,7 @@ fun ClusterDialScreen(
             design, p, state, nav, paintArgb, centerMap, mapSlot,
             Modifier.fillMaxWidth().aspectRatio(1920f / 720f).clip(RoundedCornerShape(28.dp)).border(1.dp, p.separator, RoundedCornerShape(28.dp)),
         )
-        Text("GÖSTERGE TASARIMI", style = eyebrow(13.sp, p.secondaryLabel))
+        Text("GÖSTERGE TASARIMI", style = eyebrow(14.sp, p.secondaryLabel))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ClusterDesign.entries.forEach { d ->
                 val on = d == design
@@ -106,7 +106,7 @@ fun ClusterDialScreen(
                         .clickable { onDesign(d) }.padding(16.dp),
                 ) {
                     Text(d.title, style = textStyle(18.sp, FontWeight.SemiBold, p.label))
-                    Text(d.subtitle, style = textStyle(13.sp, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.widthIn(max = 240.dp))
+                    Text(d.subtitle, style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.widthIn(max = 260.dp))
                 }
             }
         }
@@ -125,7 +125,7 @@ fun ClusterDialScreen(
         Text(
             "CarPlay haritasını göstergeye DiPlay taşır; bu uygulama o sırada göstergeyi boş bırakır. " +
                 "Tam Ekran Harita tasarımında hız ve menzil her zaman köşelerde görünür.",
-            style = textStyle(13.sp, FontWeight.Medium, p.tertiaryLabel),
+            style = textStyle(14.sp, FontWeight.Medium, p.tertiaryLabel),
         )
     }
 }

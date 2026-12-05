@@ -1,16 +1,13 @@
 package com.bivaydi.premium.core.ui
 
 import android.content.res.Configuration
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,11 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,16 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -69,8 +61,11 @@ fun rememberClockText(pattern: String = "HH:mm"): String {
 }
 
 /**
- * Yatay (16:9): solda dikey cam dock. Dikey (9:16): altta cam dock.
+ * Yatay (16:9): solda 88dp sabit dock (spec: saat üstte, bağlantı noktaları, gezinme ortada, birincil eylem altta).
+ * Dikey (9:16): altta dock. Ölçüler pencere yüksekliğinden [CarLayoutMetrics] ile hesaplanır ve
+ * [LocalCarMetrics] ile içeriğe aktarılır (≤520dp → kompakt).
  * `MainActivity` configChanges ile yeniden oluşturulmadığı için yön değişiminde durum korunur.
+ * Dock gece/gündüz her zaman katmanlı koyu sistemdedir (zemin de koyu; bkz. [OledBackdrop]).
  */
 @Composable
 fun AdaptiveDiLinkScaffold(
@@ -84,162 +79,152 @@ fun AdaptiveDiLinkScaffold(
 ) {
     val tokens = LocalDiLinkTokens.current
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    Box(Modifier.fillMaxSize().background(tokens.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(tokens.background)) {
+        val m = remember(maxHeight) { CarLayoutMetrics.fromHeight(maxHeight) }
         OledBackdrop(Modifier.fillMaxSize())
-        if (landscape) {
-            Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassDock(
-                    vertical = true, items = items, selectedId = selectedId, onSelect = onSelect,
-                    onHome = onHome, networkLabel = networkLabel, socPercent = socPercent,
-                    modifier = Modifier.width(104.dp).fillMaxHeight(),
-                )
-                content(Modifier.weight(1f).fillMaxHeight())
-            }
-        } else {
-            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                content(Modifier.weight(1f).fillMaxWidth())
-                GlassDock(
-                    vertical = false, items = items, selectedId = selectedId, onSelect = onSelect,
-                    onHome = onHome, networkLabel = networkLabel, socPercent = socPercent,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+        CompositionLocalProvider(LocalCarMetrics provides m) {
+            if (landscape) {
+                Row(Modifier.fillMaxSize().padding(m.gutter), horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
+                    SideDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
+                        Modifier.width(m.dockWidth).fillMaxHeight())
+                    content(Modifier.weight(1f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.fillMaxSize().padding(m.gutter), verticalArrangement = Arrangement.spacedBy(m.gutter)) {
+                    content(Modifier.weight(1f).fillMaxWidth())
+                    BottomDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, m, Modifier.fillMaxWidth())
+                }
             }
         }
     }
 }
 
+private const val HOME_ID = "home"
+
+/** Dock zemini: SurfaceCard + 1dp BorderSubtle (gölge yok). */
+private fun Modifier.dockSurface(m: CarLayoutMetrics): Modifier {
+    val shape = RoundedCornerShape(m.cardCorner)
+    return this.clip(shape).background(CarTokens.SurfaceCard).border(1.dp, CarTokens.BorderSubtle, shape)
+}
+
+private fun networkConnected(label: String) = label.isNotBlank() && label != "—" && label != "Bağlantı yok"
+
 @Composable
-private fun GlassDock(
-    vertical: Boolean,
+private fun SideDock(
     items: List<DockItem>,
     selectedId: String,
     onSelect: (String) -> Unit,
     onHome: () -> Unit,
+    homeSelected: Boolean,
     networkLabel: String,
     socPercent: Int?,
+    m: CarLayoutMetrics,
     modifier: Modifier,
 ) {
-    val t = LocalDiLinkTokens.current
     val clock = rememberClockText()
-    val base = modifier
-        .liquidGlass(t.corner, t.card, t.cardAlpha)
-        .padding(10.dp)
-
-    val status: @Composable () -> Unit = {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(clock, style = TabularDigits, fontSize = 24.sp, color = DiLinkColors.TextPrimary)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(networkLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextSecondary)
-                if (socPercent != null) BatteryGlyph(socPercent)
+    Column(
+        modifier.dockSurface(m).padding(vertical = m.dockPadding, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        // Üst: saat (eşit genişlikli rakam, titremez) + bağlantı noktaları
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
+            ConnectionDots(networkLabel, socPercent)
+        }
+        // Orta: gezinme (≥56dp hedef); kompakt yükseklikte etiketsiz, gerekirse kaydırılır
+        Column(
+            Modifier.weight(1f, fill = false).padding(vertical = 8.dp).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(if (m.compact) 6.dp else 10.dp),
+        ) {
+            items.forEach { item ->
+                DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m) { onSelect(item.id) }
             }
         }
+        // Alt: birincil eylem (64dp, AccentPrimary)
+        HomeAction(homeSelected, onHome)
     }
-    val icons: @Composable () -> Unit = {
-        items.forEach { item ->
-            DockIcon(item, item.id == selectedId) { onSelect(item.id) }
-        }
-    }
-    val home: @Composable () -> Unit = {
-        Box(
-            Modifier.size(56.dp).liquidGlass(18.dp, DiLinkColors.Track, 0.9f).clickable(onClick = onHome),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Apps, contentDescription = "Ana ekran", tint = DiLinkColors.TextPrimary) }
-    }
+}
 
-    if (vertical) {
-        Column(base, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            status()
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { icons() }
-            home()
+@Composable
+private fun BottomDock(
+    items: List<DockItem>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    onHome: () -> Unit,
+    homeSelected: Boolean,
+    m: CarLayoutMetrics,
+    modifier: Modifier,
+) {
+    val clock = rememberClockText()
+    Row(
+        modifier.dockSurface(m).padding(horizontal = m.dockPadding, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(m.gutter),
+    ) {
+        HomeAction(homeSelected, onHome)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
+            items.forEach { item -> DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m) { onSelect(item.id) } }
         }
-    } else {
-        Row(base, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            home()
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) { icons() }
-            // Dikey ekranda kompakt durum: yalnız saat (dock'u kalabalıklaştırmaz)
-            Text(clock, style = TabularDigits, fontSize = 20.sp, color = DiLinkColors.TextPrimary, modifier = Modifier.padding(horizontal = 6.dp))
+        // Dikey ekranda kompakt durum: yalnız saat (dock'u kalabalıklaştırmaz)
+        Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
+    }
+}
+
+/** Ağ noktası (yeşil = bağlı, gri = yok) + batarya yüzdesi (yalnız doğrulanmış veri). */
+@Composable
+private fun ConnectionDots(networkLabel: String, socPercent: Int?) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StatusDot(if (networkConnected(networkLabel)) CarTokens.AccentSuccess else CarTokens.TextSecondary.copy(alpha = 0.4f), 8.dp)
+        if (socPercent != null) {
+            val pct = socPercent.coerceIn(0, 100)
+            val c = when {
+                pct <= 10 -> DiLinkColors.Red
+                pct <= 20 -> CarTokens.AccentWarning
+                else -> CarTokens.TextSecondary
+            }
+            Text("$pct%", style = textStyle(MinLabelSize, FontWeight.Medium, c), maxLines = 1)
         }
     }
 }
 
-/** Küçük pil simgesi + yüzde (CarPlay durum çubuğu gibi). */
+/** Ana ekran: dock'un birincil eylemi (64dp, mavi = etkileşim). */
 @Composable
-private fun BatteryGlyph(percent: Int) {
-    val p = percent.coerceIn(0, 100)
-    val fill = when {
-        p <= 15 -> DiLinkColors.Red
-        p <= 30 -> DiLinkColors.Orange
-        else -> DiLinkColors.Green
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text("$p%", style = TabularDigits, fontSize = 11.sp, color = DiLinkColors.TextSecondary)
-        Canvas(Modifier.size(width = 20.dp, height = 10.dp)) {
-            val body = Size(size.width - 2.dp.toPx(), size.height)
-            drawRoundRect(
-                color = DiLinkColors.TextSecondary, size = body,
-                cornerRadius = CornerRadius(2.5.dp.toPx()), style = Stroke(1.dp.toPx()),
-            )
-            val inset = 1.8.dp.toPx()
-            drawRoundRect(
-                color = fill, topLeft = Offset(inset, inset),
-                size = Size((body.width - inset * 2) * p / 100f, body.height - inset * 2),
-                cornerRadius = CornerRadius(1.5.dp.toPx()),
-            )
-            drawRect(
-                DiLinkColors.TextSecondary,
-                topLeft = Offset(body.width + 0.5.dp.toPx(), size.height * 0.3f),
-                size = Size(1.5.dp.toPx(), size.height * 0.4f),
-            )
-        }
-    }
+private fun HomeAction(selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        if (selected) CarTokens.AccentPrimary else CarTokens.SurfaceElevated, appleSpring(), label = "homeBg",
+    )
+    val fg by animateColorAsState(if (selected) Color.White else CarTokens.AccentPrimary, appleSpring(), label = "homeFg")
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier.size(TouchTarget).clip(shape).background(bg).border(1.dp, CarTokens.BorderSubtle, shape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Rounded.Home, contentDescription = "Ana ekran", tint = fg, modifier = Modifier.size(30.dp)) }
 }
 
-/** Squircle ikon; aktif uygulama mavi cam + dış parlama + alt nokta ile gösterilir. */
+/** Dock simgesi: 56dp hedef; etkin sekme SurfaceElevated + ince kenar + mavi simge (yay geçişi). */
 @Composable
-private fun DockIcon(item: DockItem, selected: Boolean, onClick: () -> Unit) {
-    val t = LocalDiLinkTokens.current
-    val glow by animateFloatAsState(if (selected) 1f else 0f, tween(320), label = "dockGlow")
+private fun DockIcon(item: DockItem, selected: Boolean, showLabel: Boolean, m: CarLayoutMetrics, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) CarTokens.SurfaceElevated else Color.Transparent, appleSpring(), label = "dockBg")
+    val edge by animateColorAsState(if (selected) CarTokens.BorderSubtle else Color.Transparent, appleSpring(), label = "dockEdge")
+    val fg by animateColorAsState(if (selected) CarTokens.AccentPrimary else CarTokens.TextSecondary, appleSpring(), label = "dockFg")
+    val shape = RoundedCornerShape(m.innerCorner)
     Column(
-        Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(4.dp),
+        Modifier.width(72.dp).clip(RoundedCornerShape(m.innerCorner)).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier
-                .size(54.dp)
-                .drawBehind {
-                    if (glow > 0f) {
-                        drawCircle(
-                            Brush.radialGradient(
-                                listOf(t.accent.copy(alpha = 0.55f * glow), Color.Transparent),
-                                center = center, radius = size.minDimension * 0.95f,
-                            ),
-                            radius = size.minDimension * 0.95f,
-                        )
-                    }
-                }
-                .clip(RoundedCornerShape(17.dp))
-                .background(
-                    Brush.verticalGradient(
-                        if (selected) listOf(t.accent.copy(alpha = 0.95f), DiLinkColors.Indigo.copy(alpha = 0.85f))
-                        else listOf(Color(0xFF263044), Color(0xFF161D2B)),
-                    ),
-                )
-                .border(BorderStroke(1.dp, GlassEdgeBrush), RoundedCornerShape(17.dp)),
+            Modifier.size(m.secondaryTarget).clip(shape).background(bg).border(1.dp, edge, shape),
             contentAlignment = Alignment.Center,
-        ) { Icon(item.icon, contentDescription = item.label, tint = DiLinkColors.TextPrimary) }
-        Text(
-            item.label, fontSize = 10.sp, maxLines = 1,
-            color = if (selected) DiLinkColors.TextPrimary else DiLinkColors.TextSecondary,
-            style = MaterialTheme.typography.labelMedium,
-        )
-        Box(
-            Modifier.padding(top = 2.dp).size(width = 14.dp, height = 3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(t.accent.copy(alpha = glow)),
-        )
+        ) { Icon(item.icon, contentDescription = item.label, tint = fg, modifier = Modifier.size(28.dp)) }
+        if (showLabel) {
+            Text(
+                item.label,
+                style = textStyle(m.labelSize, FontWeight.Medium, if (selected) CarTokens.TextPrimary else CarTokens.TextSecondary),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }

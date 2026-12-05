@@ -69,6 +69,11 @@ class MainActivity : ComponentActivity() {
             if (i.hasExtra("layout_park")) st.setLayout(0, i.getIntExtra("layout_park", 0))
             if (i.hasExtra("center_map")) st.setRingsCenterMap(i.getBooleanExtra("center_map", false))
             if (i.hasExtra("debug_visual")) com.bivaydi.premium.core.ui.VisualDebug.enabled = i.getBooleanExtra("debug_visual", false)
+            // AR ekran modu (0 Kamera, 1 3D Harita, 2 Hibrit) — ArNavigationScreen'in kalıcı tercihi; ekran açılırken okunur.
+            if (i.hasExtra("ar_mode")) {
+                getSharedPreferences("bivaydi_ar", MODE_PRIVATE).edit()
+                    .putInt("ar_mode", i.getIntExtra("ar_mode", 0).coerceIn(0, 2)).apply()
+            }
             i.getStringExtra("tab")?.let { TabRequests.pending.value = it }
         }
     }

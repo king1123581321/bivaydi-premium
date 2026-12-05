@@ -54,6 +54,11 @@ go --ei appearance 1 --es tab ar
 shot 12-ar-navigasyon 12
 go --es tab carplay
 shot 13-carplay 12
+# AR 3D Harita modu: tercih AR sekmesi kapalıyken yazılır, sekme yeniden açılınca okunur
+go --ei ar_mode 1 --es tab ar
+shot 12b-ar-navigasyon-3d 14
+go --ei ar_mode 0 --es tab carplay
+sleep 2
 go --es tab media
 shot 14-medya 8
 go --es tab vehicle

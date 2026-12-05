@@ -149,7 +149,7 @@ fun CarPlayHomeScreen(
         ) {
             VoiceOrb(Modifier.size(56.dp), listening)
             Column {
-                Text("SES", style = eyebrow(12.sp, p.secondaryLabel), maxLines = 1)
+                Text("SES", style = eyebrow(14.sp, p.secondaryLabel), maxLines = 1)
                 Text(
                     if (listening) "Dinliyor…" else "Konuşun",
                     style = textStyle(17.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -168,7 +168,7 @@ fun CarPlayHomeScreen(
         Column(m.appleMaterial(p, 36.dp, if (iPhoneUsb && diPlayInstalled) p.green else null).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatusDot(statusColor)
-                Text("CARPLAY", style = eyebrow(13.sp, p.secondaryLabel))
+                Text("CARPLAY", style = eyebrow(14.sp, p.secondaryLabel))
             }
             Text(
                 when {
@@ -204,7 +204,7 @@ fun CarPlayHomeScreen(
             IconTile(Icons.Rounded.Cable, p.indigo, 40.dp)
             Column(Modifier.weight(1f)) {
                 Text("Bağlantı", style = textStyle(17.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Wi-Fi · USB", style = textStyle(13.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Wi-Fi · USB", style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel)
         }
@@ -322,7 +322,7 @@ fun VehicleHubScreen(
     val attribution: @Composable () -> Unit = {
         Text(
             "Araç verisi: OverDrive (yash-srivastava, MIT) yerel API'si, yalnızca okuma.",
-            style = textStyle(12.sp, FontWeight.Normal, p.tertiaryLabel),
+            style = textStyle(14.sp, FontWeight.Normal, p.tertiaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
         )
     }

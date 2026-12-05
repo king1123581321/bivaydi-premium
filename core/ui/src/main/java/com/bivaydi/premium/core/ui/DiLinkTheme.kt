@@ -30,20 +30,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Gece (koyu) renkleri; değerler [CarTokens] katmanlı sisteminden gelir. */
 object DiLinkColors {
-    val Background = Color(0xFF030508)
-    val Card = Color(0xFF0F1624)
-    val Hairline = Color(0x2EFFFFFF)
+    val Background = CarTokens.BackgroundPrimary
+    val Card = CarTokens.SurfaceCard
+    val SurfaceElevated = CarTokens.SurfaceElevated
+    val Hairline = CarTokens.BorderSubtle
+    val BorderSubtle = CarTokens.BorderSubtle
     val Cyan = Color(0xFF64D2FF)
     val Indigo = Color(0xFF5E5CE6)
-    val Glow = Color(0xFF0A84FF)
-    val Blue = Color(0xFF0A84FF)
-    val Green = Color(0xFF30D158)
-    val Orange = Color(0xFFFF9F0A)
+    val Glow = CarTokens.AccentPrimary
+    val Blue = CarTokens.AccentPrimary
+    val Green = CarTokens.AccentSuccess
+    val Orange = CarTokens.AccentWarning
     val Red = Color(0xFFFF453A)
-    val Track = Color(0xFF1C2433)
-    val TextPrimary = Color(0xFFF5F7FA)
-    val TextSecondary = Color(0xFF8E96A3)
+    val Track = CarTokens.SurfaceElevated
+    val TextPrimary = CarTokens.TextPrimary
+    val TextSecondary = CarTokens.TextSecondary
 }
 
 data class DiLinkTokens(
@@ -57,7 +60,7 @@ data class DiLinkTokens(
 
 val LocalDiLinkTokens = staticCompositionLocalOf {
     DiLinkTokens(
-        DiLinkColors.Background, DiLinkColors.Card, 0.82f, 28.dp, DiLinkColors.Blue, DiLinkColors.Green,
+        DiLinkColors.Background, DiLinkColors.Card, 0.96f, 24.dp, DiLinkColors.Blue, DiLinkColors.Green,
     )
 }
 
@@ -68,10 +71,10 @@ private val DiLinkTypography = Typography(
     titleMedium = TextStyle(fontFamily = InterText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontFamily = InterText, fontSize = 17.sp),
     bodyMedium = TextStyle(fontFamily = InterText, fontSize = 15.sp),
-    bodySmall = TextStyle(fontFamily = InterText, fontSize = 13.sp),
+    bodySmall = TextStyle(fontFamily = InterText, fontSize = 14.sp),
     labelLarge = TextStyle(fontFamily = InterText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontFamily = InterText, fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
-    labelSmall = TextStyle(fontFamily = InterText, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontFamily = InterText, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp, fontFeatureSettings = "tnum"),
+    labelSmall = TextStyle(fontFamily = InterText, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
 )
 
 @Composable
@@ -117,16 +120,15 @@ val GlassSheenBrush: Brush = Brush.verticalGradient(
 )
 
 /**
- * Liquid Glass yüzey: `#0F1624` %82 opak buzlu cam + üst ışık süzmesi + üstten alta solan
- * 1dp kenar + 28dp squircle köşe. Tüm paneller bunu kullanır (düz Material kart yok).
+ * Cam yüzey (kamera/harita üstü katmanlar): SurfaceCard %82 + 1dp BorderSubtle + squircle köşe.
+ * Gölge ve parlama yok; katman ayrımı yalnız parlaklık farkıyla (CarPlay katmanlı sistem).
  */
 fun Modifier.liquidGlass(corner: Dp = 28.dp, tint: Color = DiLinkColors.Card, alpha: Float = 0.82f): Modifier {
     val shape = RoundedCornerShape(corner)
     return this
         .clip(shape)
         .background(tint.copy(alpha = alpha))
-        .background(GlassSheenBrush)
-        .border(BorderStroke(1.dp, GlassEdgeBrush), shape)
+        .border(BorderStroke(1.dp, DiLinkColors.BorderSubtle), shape)
 }
 
 /** CarPlay Ultra tarzı cam panel. */
@@ -148,7 +150,11 @@ fun GlassCard(
     )
 }
 
-/** Çok katmanlı OLED zemin: siyah + derinde mavi/mor yumuşak ışık havuzları. */
+/**
+ * Uygulama zemini: BackgroundPrimary (#0F1115) + derinde çok hafif mavi/mor ışık (katman hissi, gölge yok).
+ * Not: alt sayfaların bir kısmı (telemetri, nöbetçi…) koyu zemine göre çizildiği için zemin gündüz de koyu kalır;
+ * gündüz görünümü kartların kendi açık yüzeyleriyle gelir.
+ */
 @Composable
 fun OledBackdrop(modifier: Modifier = Modifier) {
     val base = LocalDiLinkTokens.current.background
@@ -156,14 +162,14 @@ fun OledBackdrop(modifier: Modifier = Modifier) {
         drawRect(base)
         drawRect(
             Brush.radialGradient(
-                listOf(DiLinkColors.Glow.copy(alpha = 0.16f), Color.Transparent),
+                listOf(DiLinkColors.Glow.copy(alpha = 0.07f), Color.Transparent),
                 center = Offset(size.width * 0.18f, size.height * 0.05f),
                 radius = size.maxDimension * 0.55f,
             ),
         )
         drawRect(
             Brush.radialGradient(
-                listOf(DiLinkColors.Indigo.copy(alpha = 0.12f), Color.Transparent),
+                listOf(DiLinkColors.Indigo.copy(alpha = 0.05f), Color.Transparent),
                 center = Offset(size.width * 0.92f, size.height * 1.0f),
                 radius = size.maxDimension * 0.6f,
             ),

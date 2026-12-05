@@ -41,6 +41,7 @@ import com.bivaydi.premium.core.ui.DiLinkColors
 import com.bivaydi.premium.core.ui.GlassCard
 import com.bivaydi.premium.core.ui.LocalDiLinkTokens
 import com.bivaydi.premium.core.ui.SectionTitle
+import com.bivaydi.premium.core.ui.TabularDigits
 import com.bivaydi.premium.core.vehicle.model.Gear
 import com.bivaydi.premium.core.vehicle.model.TireSet
 import com.bivaydi.premium.core.vehicle.model.VehicleState
@@ -169,10 +170,10 @@ fun TpmsStrip(tires: TireSet?, modifier: Modifier = Modifier) {
                     .padding(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(label, fontSize = 11.sp, color = DiLinkColors.TextSecondary, textAlign = TextAlign.Center)
-                Text("%.1f bar".format(t.pressureBar), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                Text(label, fontSize = 14.sp, color = DiLinkColors.TextSecondary, textAlign = TextAlign.Center, maxLines = 1)
+                Text("%.1f bar".format(t.pressureBar), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = TabularDigits,
                     color = if (warn) DiLinkColors.Red else DiLinkColors.TextPrimary)
-                t.temperatureC?.let { Text("%.0f°C".format(it), fontSize = 11.sp, color = DiLinkColors.TextSecondary) }
+                t.temperatureC?.let { Text("%.0f°C".format(it), fontSize = 14.sp, color = DiLinkColors.TextSecondary, style = TabularDigits) }
             }
         }
     }

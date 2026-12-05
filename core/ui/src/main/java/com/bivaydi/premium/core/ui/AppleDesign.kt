@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -65,21 +66,35 @@ data class ApplePalette(
     val pink: Color,
     /** systemGray: kapalı/pasif durumlar (anlam taşımayan nötr). */
     val gray: Color = Color(0xFF8E8E93),
+    /** Kart / dock zemini (CarPlay katmanlı sistem: SurfaceCard). */
+    val surface: Color = material,
+    /** Kartın üstündeki katman: aktif düğme, kapak, kısayol kutusu (SurfaceElevated). */
+    val surfaceElevated: Color = fill,
+    /** 1dp kart / dock kenarı (BorderSubtle). */
+    val border: Color = separator,
 ) {
     companion object {
+        /**
+         * Gece: katmanlı koyu sistem (docs/design/carplay-ui-spec.md) —
+         * BackgroundPrimary #0F1115 → SurfaceCard #181B22 → SurfaceElevated #222630, kenar %10 beyaz.
+         * Gölge yok; derinlik yalnız katman parlaklığıyla.
+         */
         val Dark = ApplePalette(
             dark = true,
-            background = Color(0xFF000000),
-            label = Color.White,
-            secondaryLabel = Color(0x9EEBEBF5),
-            tertiaryLabel = Color(0x52EBEBF5),
-            separator = Color(0x1AFFFFFF),
-            fill = Color(0x1FFFFFFF),
-            material = Color(0x941C1C20),
-            materialEdge = Color(0x17FFFFFF),
-            blue = Color(0xFF0A84FF), green = Color(0xFF30D158), orange = Color(0xFFFF9F0A),
+            background = CarTokens.BackgroundPrimary,
+            label = CarTokens.TextPrimary,
+            secondaryLabel = CarTokens.TextSecondary,
+            tertiaryLabel = Color(0xFF6B7280),
+            separator = CarTokens.BorderSubtle,
+            fill = Color(0x14FFFFFF),
+            material = CarTokens.SurfaceCard.copy(alpha = 0.96f),
+            materialEdge = CarTokens.BorderSubtle,
+            blue = CarTokens.AccentPrimary, green = CarTokens.AccentSuccess, orange = CarTokens.AccentWarning,
             red = Color(0xFFFF453A), indigo = Color(0xFF5E5CE6), purple = Color(0xFFBF5AF2),
             teal = Color(0xFF64D2FF), pink = Color(0xFFFF375F),
+            surface = CarTokens.SurfaceCard,
+            surfaceElevated = CarTokens.SurfaceElevated,
+            border = CarTokens.BorderSubtle,
         )
         val Light = ApplePalette(
             dark = false,
@@ -94,14 +109,121 @@ data class ApplePalette(
             blue = Color(0xFF007AFF), green = Color(0xFF34C759), orange = Color(0xFFFF9500),
             red = Color(0xFFFF3B30), indigo = Color(0xFF5856D6), purple = Color(0xFFAF52DE),
             teal = Color(0xFF32ADE6), pink = Color(0xFFFF2D55),
+            surface = Color(0xFFFFFFFF),
+            surfaceElevated = Color(0xFFE9E9EE),
+            border = Color(0x14000000),
         )
     }
 }
 
 val LocalApplePalette = staticCompositionLocalOf { ApplePalette.Dark }
 
-/** Araç içi asgari dokunma hedefi (eldivenli parmak). */
+/**
+ * CarPlay katmanlı koyu sistem belirteçleri (docs/design/carplay-ui-spec.md). Gece paleti ([ApplePalette.Dark])
+ * ve [DiLinkColors] bu değerlerden beslenir; ekranlarda doğrudan HEX yazılmaz.
+ */
+object CarTokens {
+    /** Ana zemin: OLED/LCD yansımasını azaltan derin antrasit. */
+    val BackgroundPrimary = Color(0xFF0F1115)
+    /** Kartlar ve dock zemini. */
+    val SurfaceCard = Color(0xFF181B22)
+    /** Aktif düğme, kapak/kontrol zemini, kısayol kutusu. */
+    val SurfaceElevated = Color(0xFF222630)
+    /** 1dp yarı saydam kart/dock kenarı (%10 beyaz). */
+    val BorderSubtle = Color(0x1AFFFFFF)
+    val TextPrimary = Color(0xFFF5F7FA)
+    val TextSecondary = Color(0xFF9CA3AF)
+    /** CarPlay mavisi: etkin navigasyon, birincil eylem, sayfa göstergesi. */
+    val AccentPrimary = Color(0xFF0A84FF)
+    /** Bağlı / şarj / hazır. */
+    val AccentSuccess = Color(0xFF30D158)
+    /** Düşük menzil, hız kamerası, dikkat isteyen telemetri. */
+    val AccentWarning = Color(0xFFFF9F0A)
+}
+
+/** Araç içi asgari dokunma hedefi (eldivenli parmak) — birincil eylemler. */
 val TouchTarget: Dp = 64.dp
+
+/** İkincil eylemler (dock gezinmesi, medya ileri/geri, kısayollar) için alt sınır. */
+val SecondaryTouchTarget: Dp = 56.dp
+
+/** Etiketler için yazı alt sınırı (sürüşte okunurluk). */
+val MinLabelSize: TextUnit = 14.sp
+
+/**
+ * Adaptif ölçüler (spec: yükseklik ≤ 520dp → kompakt). Tüm ana ekran kartları, dock ve medya kontrolleri
+ * buradan beslenir; ekranlara tek tek boşluk/köşe sabiti serpiştirilmez.
+ */
+@Immutable
+data class CarLayoutMetrics(
+    val compact: Boolean,
+    /** Kartlar arası ve dış boşluk. */
+    val gutter: Dp,
+    /** Kart iç boşluğu. */
+    val cardPadding: Dp,
+    /** Kart köşe yarıçapı. */
+    val cardCorner: Dp,
+    /** Kart içi düğme / kapak köşe yarıçapı. */
+    val innerCorner: Dp,
+    /** Kart başlığı (SemiBold). */
+    val titleSize: TextUnit,
+    /** İkincil bilgi: sanatçı, mesafe, durum (Medium). */
+    val secondarySize: TextUnit,
+    /** Düğme / kısayol etiketi (alt sınır 14sp). */
+    val labelSize: TextUnit,
+    /** Birincil eylem: Oynat/Duraklat, ana rota eylemi (64–72dp). */
+    val primaryTarget: Dp,
+    /** İkincil eylem: ileri/geri, dock, kısayol (≥56dp). */
+    val secondaryTarget: Dp,
+    /** Dock genişliği (yatay ekranda sol sabit dock). */
+    val dockWidth: Dp,
+    /** Dock dikey iç boşluğu. */
+    val dockPadding: Dp,
+) {
+    companion object {
+        val CompactBreakpoint: Dp = 520.dp
+
+        fun fromHeight(maxHeight: Dp): CarLayoutMetrics {
+            val c = maxHeight <= CompactBreakpoint
+            return CarLayoutMetrics(
+                compact = c,
+                gutter = if (c) 10.dp else 16.dp,
+                cardPadding = if (c) 12.dp else 20.dp,
+                cardCorner = if (c) 18.dp else 24.dp,
+                innerCorner = 16.dp,
+                titleSize = if (c) 18.sp else 20.sp,
+                secondarySize = if (c) 14.sp else 15.sp,
+                labelSize = MinLabelSize,
+                primaryTarget = if (c) 64.dp else 72.dp,
+                secondaryTarget = SecondaryTouchTarget,
+                dockWidth = 88.dp,
+                dockPadding = if (c) 10.dp else 16.dp,
+            )
+        }
+
+        val Standard = fromHeight(720.dp)
+    }
+}
+
+/** Çağıranın verdiği ölçüler (ör. [AdaptiveDiLinkScaffold] pencere yüksekliğinden hesaplar). */
+val LocalCarMetrics = staticCompositionLocalOf { CarLayoutMetrics.Standard }
+
+/** Kart başlığı: 20/18sp SemiBold, tabular rakam. Tek satır + üç nokta ile kullanılır. */
+fun CarLayoutMetrics.titleStyle(color: Color) = textStyle(titleSize, FontWeight.SemiBold, color)
+
+/** İkincil bilgi: 15/14sp Medium, tabular rakam. */
+fun CarLayoutMetrics.secondaryStyle(color: Color) = textStyle(secondarySize, FontWeight.Medium, color)
+
+/** Düğme / kısayol etiketi: 14sp Medium, tabular rakam. */
+fun CarLayoutMetrics.labelStyle(color: Color) = textStyle(labelSize, FontWeight.Medium, color)
+
+/** CarPlay kartı: SurfaceCard zemin + 1dp BorderSubtle + adaptif köşe. Gölge yok. */
+fun Modifier.carCard(palette: ApplePalette, metrics: CarLayoutMetrics, elevated: Boolean = false): Modifier {
+    val shape = RoundedCornerShape(metrics.cardCorner)
+    return this.clip(shape)
+        .background(if (elevated) palette.surfaceElevated else palette.surface)
+        .border(1.dp, palette.border, shape)
+}
 
 /**
  * Apple yay hareketi: kritik sönümlemeye yakın, ~250–350 ms'de oturur (sekme, Park→Sürüş, gece→gündüz).
@@ -125,12 +247,12 @@ fun eyebrow(size: TextUnit, color: Color) = TextStyle(
     fontFamily = InterText, fontWeight = FontWeight.SemiBold, fontSize = size, color = color, letterSpacing = (size.value * 0.06f).sp,
 )
 
-/** Apple "material" katmanı: yarı saydam dolgu + üst iç parlama + ince kenar. */
+/** Apple "material" katmanı: (gece neredeyse opak SurfaceCard) dolgu + ince kenar. */
 fun Modifier.appleMaterial(palette: ApplePalette, corner: Dp = 36.dp, tint: Color? = null): Modifier {
     val shape = RoundedCornerShape(corner)
-    val edge = Brush.verticalGradient(
-        listOf(palette.materialEdge.copy(alpha = if (palette.dark) 0.22f else 0.9f), palette.materialEdge.copy(alpha = 0.04f)),
-    )
+    // Gece: spec'teki düz 1dp BorderSubtle. Gündüz: üstten aydınlanan beyaz kenar (açık gri zeminde katman ayrımı).
+    val edge: Brush = if (palette.dark) SolidColor(palette.border)
+    else Brush.verticalGradient(listOf(palette.materialEdge.copy(alpha = 0.9f), palette.materialEdge.copy(alpha = 0.04f)))
     return this.clip(shape)
         .background(palette.material)
         .then(if (tint != null) Modifier.background(Brush.linearGradient(listOf(tint.copy(alpha = 0.38f), Color.Transparent))) else Modifier)

@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.bivaydi.premium.core.ui.ApplePalette
 import com.bivaydi.premium.core.ui.appleMaterial
@@ -180,6 +181,15 @@ fun TurnGlyph(m: Maneuver, color: Color, modifier: Modifier) {
     }
 }
 
+/** Düşük batarya eşiği (%): altında halka/menzil AccentWarning (turuncu). */
+private const val LOW_SOC = 20f
+
+/** Batarya halkası rengi: iyi = yeşil, düşük = turuncu (spec renk anlamı). */
+private fun socTint(p: ApplePalette, soc: Float?): Color = if (soc != null && soc < LOW_SOC) p.orange else p.green
+
+/** Menzil metni rengi: düşükse turuncu, değilse verilen renk. */
+private fun rangeTint(p: ApplePalette, soc: Float?, normal: Color): Color = if (soc != null && soc < LOW_SOC) p.orange else normal
+
 fun distanceText(m: Int): String = if (m >= 1000) "%.1f km".format(m / 1000f).replace('.', ',') else "${(m + 5) / 10 * 10} m"
 
 @Composable
@@ -232,7 +242,7 @@ private fun DesignScope.RingsDesign(
         Text("${speed.toInt()}", style = displayNumber(168.su, FontWeight.Light, p.label))
         Text("KM/S", style = eyebrow(22.su, p.secondaryLabel))
         nav.speedLimit?.let { Text("Sınır $it", style = textStyle(20.su, FontWeight.SemiBold, if (speed > it * 1.05f) p.red else p.secondaryLabel)) }
-        nav.cameraAheadM?.let { Text("HIZ KAMERASI · $it m", style = eyebrow(18.su, p.orange)) }
+        nav.cameraAheadM?.let { Text("HIZ KAMERASI · $it m", style = eyebrow(20.su, p.orange), maxLines = 1) }
     }
     // Sağ: güç + batarya
     Canvas(Modifier.at(1230, 70, 580, 580)) {
@@ -246,11 +256,11 @@ private fun DesignScope.RingsDesign(
         }
         val r2 = r - 54f * k
         track(r2, 12f * k, p.fill, 0f, 360f)
-        if (soc != null) ring(r2, 12f * k, Brush.linearGradient(listOf(p.green, p.green)), -90f, 360f * soc / 100f)
+        if (soc != null) ring(r2, 12f * k, Brush.linearGradient(listOf(socTint(p, soc), socTint(p, soc))), -90f, 360f * soc / 100f)
     }
     Column(Modifier.at(1230, 220, 580, 260), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(soc?.let { "${it.toInt()}%" } ?: "—", style = displayNumber(92.su, FontWeight.SemiBold, p.label))
-        Text(state.snapshot.rangeKm?.takeIf { !state.isDemo }?.let { "${it.toInt()} km menzil" } ?: "Menzil verisi yok", style = textStyle(26.su, FontWeight.Medium, p.secondaryLabel))
+        Text(state.snapshot.rangeKm?.takeIf { !state.isDemo }?.let { "${it.toInt()} km menzil" } ?: "Menzil verisi yok", style = textStyle(26.su, FontWeight.Medium, rangeTint(p, soc, p.secondaryLabel)), maxLines = 1)
         Text(trusted?.let { "%.0f kW".format(it) } ?: "— kW", style = textStyle(24.su, FontWeight.SemiBold, if ((trusted ?: 0f) < 0) p.green else p.purple), modifier = Modifier.padding(top = 14.u))
     }
     // Üst orta: navigasyon kapsülü
@@ -259,10 +269,14 @@ private fun DesignScope.RingsDesign(
             Modifier.at(740, 40, 440, 82).appleMaterial(p, 41.u).padding(horizontal = 24.u),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.u),
         ) {
-            TurnGlyph(ins.maneuver, p.teal, Modifier.size(44.u))
+            Box(Modifier.size(58.u).clip(RoundedCornerShape(16.u)).background(p.blue), contentAlignment = Alignment.Center) {
+                TurnGlyph(ins.maneuver, Color.White, Modifier.size(40.u))
+            }
             Column {
-                Text(distanceText(ins.distanceMeters), style = textStyle(30.su, FontWeight.SemiBold, p.label))
-                Text(ins.street.ifBlank { "—" }, style = textStyle(18.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+                Text(distanceText(ins.distanceMeters), style = textStyle(30.su, FontWeight.SemiBold, p.label), maxLines = 1)
+                if (ins.street.isNotBlank()) {
+                    Text(ins.street, style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -284,8 +298,8 @@ private fun DesignScope.RingsDesign(
 @Composable
 private fun DesignScope.Stat(p: ApplePalette, label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = eyebrow(13.su, p.secondaryLabel))
-        Text(value, style = textStyle(30.su, FontWeight.SemiBold, p.label))
+        Text(label, style = eyebrow(20.su, p.secondaryLabel), maxLines = 1)
+        Text(value, style = textStyle(30.su, FontWeight.SemiBold, p.label), maxLines = 1)
     }
 }
 
@@ -300,7 +314,7 @@ private fun DesignScope.HorizonDesign(p: ApplePalette, state: VehicleState, nav:
         if (nav.eta != null) {
             Text(
                 "Varış ${nav.eta} · ${nav.remainingKm?.let { "%.0f km".format(it) } ?: ""}",
-                style = textStyle(18.su, FontWeight.SemiBold, p.label),
+                style = textStyle(20.su, FontWeight.SemiBold, p.label), maxLines = 1,
                 modifier = Modifier.align(Alignment.BottomStart).padding(20.u).appleMaterial(p, 22.u).padding(horizontal = 18.u, vertical = 10.u),
             )
         }
@@ -325,16 +339,18 @@ private fun DesignScope.HorizonDesign(p: ApplePalette, state: VehicleState, nav:
         }
     }
     Row(Modifier.at(660, 524, 600, 26), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf(0, 40, 80, 120, 160, 200).forEach { Text("$it", style = textStyle(15.su, FontWeight.Medium, p.tertiaryLabel)) }
+        listOf(0, 40, 80, 120, 160, 200).forEach { Text("$it", style = textStyle(18.su, FontWeight.Medium, p.secondaryLabel)) }
     }
     Prnd(p, state, 660, 600, 600, 30)
     // sağ üst: manevra
     Column(Modifier.at(1310, 60, 550, 340).appleMaterial(p, 40.u).padding(horizontal = 40.u, vertical = 32.u)) {
         val ins = nav.instruction
         if (ins != null) {
-            TurnGlyph(ins.maneuver, p.label, Modifier.size(110.u))
+            Box(Modifier.size(110.u).clip(RoundedCornerShape(28.u)).background(p.blue), contentAlignment = Alignment.Center) {
+                TurnGlyph(ins.maneuver, Color.White, Modifier.size(76.u))
+            }
             Text(distanceText(ins.distanceMeters), style = displayNumber(78.su, FontWeight.SemiBold, p.label))
-            Text(ins.street.ifBlank { "—" }, style = textStyle(28.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+            Text(ins.street.ifBlank { " " }, style = textStyle(28.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
             Text("Rota yok", style = displayNumber(56.su, FontWeight.SemiBold, p.label))
             Text("Hedefi haritadan ya da telefondan gönderin", style = textStyle(24.su, FontWeight.Medium, p.secondaryLabel))
@@ -348,13 +364,13 @@ private fun DesignScope.HorizonDesign(p: ApplePalette, state: VehicleState, nav:
         Canvas(Modifier.size(150.u)) {
             val r = size.minDimension / 2f - 10f * k
             track(r, 16f * k, p.fill, 0f, 360f)
-            if (soc != null) ring(r, 16f * k, Brush.linearGradient(listOf(p.green, p.green)), -90f, 360f * soc / 100f)
+            if (soc != null) ring(r, 16f * k, Brush.linearGradient(listOf(socTint(p, soc), socTint(p, soc))), -90f, 360f * soc / 100f)
         }
         Column {
             Text(soc?.let { "${it.toInt()}%" } ?: "—", style = displayNumber(64.su, FontWeight.SemiBold, p.label))
             Text(
                 state.snapshot.rangeKm?.takeIf { !state.isDemo }?.let { "${it.toInt()} km menzil" } ?: "Menzil verisi yok",
-                style = textStyle(24.su, FontWeight.Medium, p.secondaryLabel),
+                style = textStyle(24.su, FontWeight.Medium, rangeTint(p, soc, p.secondaryLabel)), maxLines = 1,
             )
         }
     }
@@ -370,16 +386,21 @@ private fun DesignScope.FocusDesign(p: ApplePalette, state: VehicleState, nav: N
     val soc = state.snapshot.socPercent?.takeIf { !state.isDemo }
     if (p.dark) Box(Modifier.at(0, 0, 1920, 720).background(Brush.radialGradient(listOf(p.indigo.copy(alpha = 0.14f), Color.Transparent), center = Offset(960f * k, 360f * k), radius = 700f * k)))
     Column(Modifier.at(120, 140, 600, 460)) {
-        Text("SONRAKİ", style = eyebrow(15.su, p.secondaryLabel))
+        Text("SONRAKİ", style = eyebrow(20.su, p.secondaryLabel))
         val ins = nav.instruction
         Row(Modifier.padding(top = 20.u), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.u)) {
             Box(
-                Modifier.size(120.u).clip(RoundedCornerShape(32.u)).background(Brush.linearGradient(listOf(p.blue, p.indigo))),
+                Modifier.size(120.u).clip(RoundedCornerShape(32.u)).background(if (ins != null) p.blue else p.surfaceElevated),
                 contentAlignment = Alignment.Center,
-            ) { TurnGlyph(ins?.maneuver ?: Maneuver.STRAIGHT, Color.White, Modifier.size(78.u)) }
+            ) { TurnGlyph(ins?.maneuver ?: Maneuver.STRAIGHT, if (ins != null) Color.White else p.tertiaryLabel, Modifier.size(78.u)) }
             Column {
-                Text(ins?.let { distanceText(it.distanceMeters) } ?: "—", style = displayNumber(68.su, FontWeight.SemiBold, p.label))
-                Text(ins?.street?.ifBlank { "—" } ?: "Rota yok", style = textStyle(26.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+                if (ins != null) {
+                    Text(distanceText(ins.distanceMeters), style = displayNumber(68.su, FontWeight.SemiBold, p.label), maxLines = 1)
+                    Text(ins.street.ifBlank { " " }, style = textStyle(26.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Text("Rota yok", style = textStyle(40.su, FontWeight.SemiBold, p.label), maxLines = 1)
+                    Text("Hedefi haritadan seçin", style = textStyle(26.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+                }
             }
         }
         if (nav.eta != null) {
@@ -399,8 +420,9 @@ private fun DesignScope.FocusDesign(p: ApplePalette, state: VehicleState, nav: N
         Text(trusted?.let { "%.0f kW".format(it) } ?: "— kW", style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(top = 12.u))
     }
     Canvas(Modifier.at(1390, 130, 300, 300)) {
-        track(130f * k, 30f * k, p.green.copy(alpha = 0.16f), 0f, 360f)
-        if (soc != null) ring(130f * k, 30f * k, Brush.linearGradient(listOf(p.green, p.green)), -90f, 360f * soc / 100f)
+        val st = socTint(p, soc)
+        track(130f * k, 30f * k, st.copy(alpha = 0.16f), 0f, 360f)
+        if (soc != null) ring(130f * k, 30f * k, Brush.linearGradient(listOf(st, st)), -90f, 360f * soc / 100f)
         track(92f * k, 30f * k, p.teal.copy(alpha = 0.16f), 0f, 360f)
         val speedFrac = (speed / MAX_SPEED).coerceIn(0f, 1f)
         ring(92f * k, 30f * k, Brush.linearGradient(listOf(p.teal, p.teal)), -90f, 360f * speedFrac)
@@ -408,7 +430,7 @@ private fun DesignScope.FocusDesign(p: ApplePalette, state: VehicleState, nav: N
     Column(Modifier.at(1340, 460, 400, 120), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             listOfNotNull(soc?.let { "${it.toInt()}%" }, state.snapshot.rangeKm?.takeIf { !state.isDemo }?.let { "${it.toInt()} km" }).joinToString(" · ").ifBlank { "—" },
-            style = textStyle(40.su, FontWeight.SemiBold, p.label),
+            style = textStyle(40.su, FontWeight.SemiBold, rangeTint(p, soc, p.label)), maxLines = 1,
         )
         Text("Batarya · Hız", style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel))
     }
@@ -429,8 +451,8 @@ private fun DesignScope.FullMapDesign(p: ApplePalette, state: VehicleState, nav:
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${speed.toInt()}", style = displayNumber(110.su, FontWeight.Light, p.label))
-            Text("KM/S", style = eyebrow(18.su, p.secondaryLabel))
-            nav.cameraAheadM?.let { Text("KAMERA $it m", style = eyebrow(16.su, p.orange)) }
+            Text("KM/S", style = eyebrow(20.su, p.secondaryLabel))
+            nav.cameraAheadM?.let { Text("KAMERA $it m", style = eyebrow(20.su, p.orange), maxLines = 1) }
         }
         nav.speedLimit?.let { lim ->
             Box(Modifier.size(84.u).clip(RoundedCornerShape(42.u)).background(Color.White), contentAlignment = Alignment.Center) {
@@ -447,12 +469,12 @@ private fun DesignScope.FullMapDesign(p: ApplePalette, state: VehicleState, nav:
         Canvas(Modifier.size(96.u)) {
             val r = size.minDimension / 2f - 8f * k
             track(r, 12f * k, p.fill, 0f, 360f)
-            if (soc != null) ring(r, 12f * k, Brush.linearGradient(listOf(p.green, p.green)), -90f, 360f * soc / 100f)
+            if (soc != null) ring(r, 12f * k, Brush.linearGradient(listOf(socTint(p, soc), socTint(p, soc))), -90f, 360f * soc / 100f)
         }
         Column {
             Text(
                 state.snapshot.rangeKm?.takeIf { !state.isDemo }?.let { "${it.toInt()} km" } ?: "— km",
-                style = displayNumber(58.su, FontWeight.SemiBold, p.label),
+                style = displayNumber(58.su, FontWeight.SemiBold, rangeTint(p, soc, p.label)), maxLines = 1,
             )
             Text(soc?.let { "${it.toInt()}% batarya" } ?: "Batarya verisi yok", style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel))
         }
@@ -463,16 +485,20 @@ private fun DesignScope.FullMapDesign(p: ApplePalette, state: VehicleState, nav:
             Modifier.align(Alignment.BottomCenter).offset(y = (-36).u).appleMaterial(p, 44.u).padding(horizontal = 30.u, vertical = 18.u),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.u),
         ) {
-            TurnGlyph(ins.maneuver, p.blue, Modifier.size(64.u))
+            Box(Modifier.size(76.u).clip(RoundedCornerShape(20.u)).background(p.blue), contentAlignment = Alignment.Center) {
+                TurnGlyph(ins.maneuver, Color.White, Modifier.size(52.u))
+            }
             Column {
                 Text(distanceText(ins.distanceMeters), style = displayNumber(46.su, FontWeight.SemiBold, p.label))
-                Text(ins.street.ifBlank { "—" }, style = textStyle(20.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+                if (ins.street.isNotBlank()) {
+                    Text(ins.street, style = textStyle(22.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (nav.eta != null) {
                 Box(Modifier.width(1.u).height(70.u).background(p.separator))
                 Column {
                     Text(nav.eta, style = textStyle(34.su, FontWeight.SemiBold, p.label))
-                    Text("${nav.remainingKm?.let { "%.0f km".format(it) } ?: "—"} · ${nav.remainingMin ?: "—"} dk", style = textStyle(18.su, FontWeight.Medium, p.secondaryLabel))
+                    Text("${nav.remainingKm?.let { "%.0f km".format(it) } ?: "—"} · ${nav.remainingMin ?: "—"} dk", style = textStyle(22.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
                 }
             }
         }

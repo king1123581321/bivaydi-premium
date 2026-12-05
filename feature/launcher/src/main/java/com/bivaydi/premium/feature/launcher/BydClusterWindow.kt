@@ -1,6 +1,7 @@
 package com.bivaydi.premium.feature.launcher
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,9 +24,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.ApplePalette
+import com.bivaydi.premium.core.ui.CarTokens
+import com.bivaydi.premium.core.ui.MinLabelSize
 import com.bivaydi.premium.core.ui.textStyle
 
 /**
@@ -58,28 +62,34 @@ fun BydClusterWindow(p: ApplePalette, nav: NavSummary, mapSlot: MapSlot, modifie
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (ins != null) {
+                // Manevra kapsülü: SurfaceCard + 1dp BorderSubtle, AccentPrimary manevra kutusu, tabular rakam
                 Row(
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xE60B111C))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.clusterPill(18.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(p.blue), contentAlignment = Alignment.Center) {
-                        TurnGlyph(ins.maneuver, Color.White, Modifier.size(24.dp))
-                    }
+                    Box(
+                        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(CarTokens.AccentPrimary),
+                        contentAlignment = Alignment.Center,
+                    ) { TurnGlyph(ins.maneuver, Color.White, Modifier.size(28.dp)) }
                     Column {
-                        Text(distanceText(ins.distanceMeters), style = textStyle(22.sp, FontWeight.SemiBold, Color.White), maxLines = 1)
+                        Text(distanceText(ins.distanceMeters), style = textStyle(22.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
                         if (ins.street.isNotBlank()) {
-                            Text(ins.street, style = textStyle(12.sp, FontWeight.Medium, Color(0xFFB8C0CC)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                ins.street, style = textStyle(MinLabelSize, FontWeight.Medium, CarTokens.TextSecondary),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
             nav.cameraAheadM?.let {
+                // Dikkat: hız kamerası (AccentWarning)
                 Text(
                     "HIZ KAMERASI · $it m",
-                    style = textStyle(12.sp, FontWeight.Bold, Color.White),
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(p.orange).padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = textStyle(MinLabelSize, FontWeight.Bold, Color.Black), maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(CarTokens.AccentWarning)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                 )
             }
         }
@@ -97,11 +107,17 @@ fun BydClusterWindow(p: ApplePalette, nav: NavSummary, mapSlot: MapSlot, modifie
                 ).joinToString("  ·  ")
                 Text(
                     parts,
-                    style = textStyle(14.sp, FontWeight.SemiBold, Color.White),
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xCC0B111C)).padding(horizontal = 12.dp, vertical = 4.dp),
-                    maxLines = 1,
+                    style = textStyle(MinLabelSize, FontWeight.SemiBold, CarTokens.TextPrimary),
+                    modifier = Modifier.clusterPill(14.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
+}
+
+/** Gösterge kapsülü: harita üstünde okunur SurfaceCard (%92) + 1dp BorderSubtle; gece/gündüz aynı (BYD göstergesi koyu). */
+private fun Modifier.clusterPill(corner: Dp): Modifier {
+    val shape = RoundedCornerShape(corner)
+    return this.clip(shape).background(CarTokens.SurfaceCard.copy(alpha = 0.92f)).border(1.dp, CarTokens.BorderSubtle, shape)
 }

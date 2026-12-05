@@ -95,11 +95,11 @@ fun GroupedSection(
     val p = LocalApplePalette.current
     Column(modifier) {
         if (header != null) {
-            Text(header.uppercase(), style = eyebrow(13.sp, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
+            Text(header.uppercase(), style = eyebrow(MinLabelSize, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
         }
         Column(Modifier.fillMaxWidth().appleMaterial(p, 22.dp), content = content)
         if (footer != null) {
-            Text(footer, style = textStyle(13.sp, FontWeight.Normal, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
+            Text(footer, style = textStyle(MinLabelSize, FontWeight.Normal, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
         }
     }
 }
@@ -201,8 +201,8 @@ fun CupertinoSegmented(
 
 /**
  * Yuvarlak simge düğmesi; varsayılan boyut [TouchTarget] (64dp).
- * [filled] = birincil eylem (ör. Oynat): ters renkli dolu daire (gece beyaz, gündüz siyah).
- * Diğerleri yalnız simge; dokunma alanı yine tam daire.
+ * [filled] = birincil eylem (ör. Oynat): AccentPrimary (mavi = etkileşim) dolu daire, beyaz simge; spec 64–72dp.
+ * Diğerleri = ikincil eylem: SurfaceElevated daire (spec ≥56dp, bkz. [SecondaryTouchTarget]).
  */
 @Composable
 fun RoundIconButton(
@@ -216,20 +216,20 @@ fun RoundIconButton(
 ) {
     val p = LocalApplePalette.current
     val bg = when {
-        filled && enabled -> p.label
+        filled && enabled -> p.blue
         filled -> p.fill
-        else -> Color.Transparent
+        else -> p.surfaceElevated
     }
     val fg = when {
         !enabled -> p.tertiaryLabel
-        filled -> p.background
+        filled -> Color.White
         else -> p.label
     }
     Box(
         modifier.size(size).clip(CircleShape).background(bg)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription, tint = fg, modifier = Modifier.size(size * (if (filled) 0.5f else 0.56f))) }
+    ) { Icon(icon, contentDescription, tint = fg, modifier = Modifier.size(size * 0.5f)) }
 }
 
 /** Boş / kilitli durum simgesi: anlam renginin %16'lık dairesi içinde simge (yer tutucu ekranlar için). */
@@ -291,7 +291,7 @@ fun StatusDot(color: Color, size: Dp = 10.dp) {
 fun StatusBadge(label: String, color: Color) {
     Text(
         label.uppercase(),
-        style = eyebrow(12.sp, color),
+        style = eyebrow(MinLabelSize, color),
         maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f))
             .padding(horizontal = 12.dp, vertical = 5.dp),

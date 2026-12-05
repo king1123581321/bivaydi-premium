@@ -56,6 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.LocalCarMetrics
+import com.bivaydi.premium.core.ui.MinLabelSize
+import com.bivaydi.premium.core.ui.carCard
+import com.bivaydi.premium.core.ui.secondaryStyle
+import com.bivaydi.premium.core.ui.titleStyle
 import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.TouchTarget
@@ -200,7 +205,7 @@ fun NowPlayingCard(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = n
             if (!hasAccess) {
                 PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true, modifier = Modifier.height(TouchTarget))
             } else {
-                TransportControls(s, if (wide) 80.dp else TouchTarget)
+                TransportControls(s, if (wide) LocalCarMetrics.current.primaryTarget else TouchTarget)
             }
         }
         if (wide) {
@@ -246,13 +251,13 @@ private fun Artwork(s: NowPlayingState?, modifier: Modifier) {
     }
 }
 
-/** Etiket → başlık → ikincil satır (3 boyut: 13 / 28 / 17sp). */
+/** Etiket → başlık → ikincil satır (3 boyut: 14 / 28 / 17sp). */
 @Composable
 private fun Info(s: NowPlayingState?, hasAccess: Boolean, bodyLines: Int) {
     val p = LocalApplePalette.current
     Text(
         (s?.appLabel ?: "Şimdi çalınıyor").uppercase(),
-        style = eyebrow(13.sp, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = eyebrow(MinLabelSize, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
     val (title, body) = when {
         s != null -> s.title to s.artist
@@ -271,31 +276,92 @@ private fun Progress(posMs: Long, durationMs: Long, modifier: Modifier) {
     val p = LocalApplePalette.current
     val f = (posMs.toFloat() / durationMs).coerceIn(0f, 1f)
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.fill)) {
-            Box(Modifier.fillMaxWidth(f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.label))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.surfaceElevated)) {
+            Box(Modifier.fillMaxWidth(f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.blue))
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            Text(clockOf(posMs), style = textStyle(13.sp, FontWeight.Medium, p.tertiaryLabel), maxLines = 1)
+            Text(clockOf(posMs), style = textStyle(MinLabelSize, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
             Box(Modifier.weight(1f))
-            Text("−" + clockOf(durationMs - posMs), style = textStyle(13.sp, FontWeight.Medium, p.tertiaryLabel), maxLines = 1)
+            Text("−" + clockOf(durationMs - posMs), style = textStyle(MinLabelSize, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
         }
     }
 }
 
-/** Önceki / Oynat-Duraklat / Sonraki; çalan yoksa pasif (gri) görünür. */
+/**
+ * Önceki / Oynat-Duraklat / Sonraki; çalan yoksa pasif (gri) görünür.
+ * Spec: ileri/geri ikincil (56dp, SurfaceElevated), oynat birincil (64–72dp, AccentPrimary).
+ */
 @Composable
-private fun TransportControls(s: NowPlayingState?, playSize: Dp) {
+private fun TransportControls(s: NowPlayingState?, playSize: Dp, modifier: Modifier = Modifier, spread: Boolean = false) {
     val enabled = s != null
     val playing = s?.playing == true
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, enabled = enabled)
+    val secondary = LocalCarMetrics.current.secondaryTarget
+    Row(
+        modifier,
+        horizontalArrangement = if (spread) Arrangement.SpaceEvenly else Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = secondary, enabled = enabled)
         RoundIconButton(
             if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (playing) "Duraklat" else "Oynat",
             { NowPlaying.playPause() },
             size = playSize, filled = true, enabled = enabled,
         )
-        RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, enabled = enabled)
+        RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = secondary, enabled = enabled)
+    }
+}
+
+/**
+ * Dikey "Şimdi Çalınıyor" kartı (ana ekranın %35 sütunu): kapak üstte, başlık/sanatçı, ilerleme, kontroller altta.
+ * Ölçüler [LocalCarMetrics]'ten (kart köşesi/iç boşluk, 20/15sp başlık/ikincil, 56/72dp kontroller).
+ * Durumlar: çalıyor / erişim yok (açıklama + "Erişim ver") / çalan yok (zarif yer tutucu, pasif kontroller).
+ */
+@Composable
+fun NowPlayingPanel(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = null) {
+    val p = LocalApplePalette.current
+    val m = LocalCarMetrics.current
+    val ctx = LocalContext.current
+    val np by NowPlaying.state.collectAsState()
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(np?.playing) {
+        while (np?.playing == true) { now = android.os.SystemClock.elapsedRealtime(); delay(500) }
+    }
+    val s = np?.takeIf { it.title.isNotBlank() }
+    val hasAccess = s != null || NowPlaying.hasAccess(ctx)
+    val pos = s?.takeIf { it.durationMs > 0 }?.let {
+        (if (it.playing) it.positionMs + ((now - it.positionAtMs) * it.speed).toLong() else it.positionMs).coerceIn(0L, it.durationMs)
+    }
+    Column(
+        modifier.carCard(p, m).then(if (onOpenMedia != null) Modifier.clickable(onClick = onOpenMedia) else Modifier)
+            .padding(m.cardPadding),
+        verticalArrangement = Arrangement.spacedBy(m.gutter),
+    ) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Artwork(s, Modifier.aspectRatio(1f))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                (s?.appLabel ?: "Şimdi çalınıyor").uppercase(),
+                style = eyebrow(m.labelSize, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            val (title, body) = when {
+                s != null -> s.title to s.artist
+                !hasAccess -> "Müziği buradan yönetin" to "Bildirim erişimi verin; kapak ve kontroller burada görünür."
+                else -> "Çalan bir şey yok" to "Müzik başlatınca burada görünür."
+            }
+            Text(title, style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(body.ifBlank { " " }, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (s != null && pos != null) Progress(pos, s.durationMs, Modifier.fillMaxWidth())
+        if (!hasAccess) {
+            PillButton(
+                "Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true,
+                modifier = Modifier.fillMaxWidth().height(TouchTarget),
+            )
+        } else {
+            TransportControls(s, m.primaryTarget, Modifier.fillMaxWidth(), spread = true)
+        }
     }
 }
 

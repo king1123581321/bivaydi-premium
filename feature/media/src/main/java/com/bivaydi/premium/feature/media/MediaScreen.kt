@@ -58,6 +58,7 @@ import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.StatusBadge
 import com.bivaydi.premium.core.ui.StatusGlyph
 import com.bivaydi.premium.core.ui.TouchTarget
+import com.bivaydi.premium.core.ui.LocalCarMetrics
 import com.bivaydi.premium.core.ui.appleMaterial
 import com.bivaydi.premium.core.ui.appleSpring
 import com.bivaydi.premium.core.ui.textStyle
@@ -102,7 +103,8 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     BackHandler(enabled = canGoBack) { webView?.goBack() }
     DisposableEffect(Unit) { onDispose { webView?.destroy(); webView = null } }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val metrics = LocalCarMetrics.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(metrics.gutter)) {
         // Park: kahraman kart üstte, altında video. Sürüş: kart kilit panelinin içine geçer (tek kontrol seti).
         AnimatedVisibility(
             visible = allowed,
@@ -119,7 +121,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
             if (allowed) StatusBadge("Park · video açık", p.green) else StatusBadge("Sürüş · yalnız ses", p.orange)
         }
 
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(36.dp)).background(Color.Black)) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(metrics.cardCorner)).background(Color.Black)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -180,7 +182,7 @@ private fun DrivingLockPanel(state: VehicleState, videoTab: Boolean, modifier: M
             NowPlayingCard(Modifier.padding(top = 24.dp).widthIn(max = 960.dp).fillMaxWidth().height(184.dp))
             Text(
                 "Kilit, doğrulanmış P vitesinde ya da taze GPS ile ≤ ${DrivingSafetyPolicy.PARKED_MAX_SPEED_KMH.toInt()} km/s'de açılır.",
-                style = textStyle(13.sp, FontWeight.Medium, p.tertiaryLabel), textAlign = TextAlign.Center,
+                style = textStyle(14.sp, FontWeight.Medium, p.tertiaryLabel), textAlign = TextAlign.Center,
                 maxLines = 2, modifier = Modifier.padding(top = 16.dp),
             )
         }

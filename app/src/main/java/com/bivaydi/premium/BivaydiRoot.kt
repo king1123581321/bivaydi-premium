@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.bivaydi.premium.core.ui.SubPage
 import com.bivaydi.premium.feature.media.NowPlayingCard
+import com.bivaydi.premium.feature.media.NowPlayingPanel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
@@ -383,6 +384,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     style = LauncherStyle.entries.getOrElse(styleIdx) { LauncherStyle.STUDIO },
                     mode = mode, palette = palette, mapSlot = mapSlot,
                     onOpen = { selected = it }, onEdit = { editing = true }, modifier = m,
+                    mediaSlot = { mod -> NowPlayingPanel(mod, onOpenMedia = { selected = "media" }) },
                 )
             }
             "cluster" -> ClusterDialScreen(

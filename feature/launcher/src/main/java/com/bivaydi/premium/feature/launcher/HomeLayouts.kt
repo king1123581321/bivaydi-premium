@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -22,6 +25,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Grain
@@ -47,6 +55,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.ApplePalette
+import com.bivaydi.premium.core.ui.CarLayoutMetrics
+import com.bivaydi.premium.core.ui.IconTile
+import com.bivaydi.premium.core.ui.LocalCarMetrics
+import com.bivaydi.premium.core.ui.MinLabelSize
+import com.bivaydi.premium.core.ui.TouchTarget
+import com.bivaydi.premium.core.ui.carCard
+import com.bivaydi.premium.core.ui.labelStyle
+import com.bivaydi.premium.core.ui.secondaryStyle
+import com.bivaydi.premium.core.ui.titleStyle
 import com.bivaydi.premium.core.ui.appleMaterial
 import com.bivaydi.premium.core.ui.displayNumber
 import com.bivaydi.premium.core.ui.eyebrow
@@ -106,16 +123,21 @@ fun HomeHost(
     onOpen: (String) -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** "Şimdi Çalınıyor" dikey kartı (media modülü); verilmezse launcher'ın kendi medya kartı. */
+    mediaSlot: (@Composable (Modifier) -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier) {
         if (maxHeight > maxWidth) {
             PortraitHome(data, mode, palette, mapSlot, onOpen, onEdit)
+        } else if (style == LauncherStyle.SPLIT) {
+            // Bölünmüş düzen gerçek dp ile (spec oranları + CarLayoutMetrics): %40 harita/araç · %35 medya · %25 kısayol
+            SplitHome(data, mode, palette, mapSlot, mediaSlot, onOpen, onEdit, Modifier.fillMaxSize())
         } else {
-            DesignCanvas(HW, HH, Modifier.fillMaxSize()) {
+            DesignCanvas(HW, HH, Modifier.fillMaxSize(), minTextSp = MinLabelSize.value) {
                 when (style) {
                     LauncherStyle.STUDIO -> StudioHome(data, mode, palette, mapSlot, onOpen, onEdit)
-                    LauncherStyle.SPLIT -> SplitHome(data, mode, palette, mapSlot, onOpen, onEdit)
                     LauncherStyle.GRID -> GridHome(data, mode, palette, mapSlot, onOpen, onEdit)
+                    LauncherStyle.SPLIT -> Unit
                 }
             }
         }
@@ -173,7 +195,8 @@ private fun DesignScope.TopRight(p: ApplePalette, data: HomeData, mode: DriveMod
             modifier = Modifier.appleMaterial(p, 999.u).padding(horizontal = 20.u, vertical = 13.u),
         )
         Box(
-            Modifier.size(52.u).appleMaterial(p, 26.u).clickable(onClick = onEdit),
+            // ≥64dp dokunma hedefi (ölçekli tasarımda da)
+            Modifier.size(maxOf(52.u, TouchTarget)).appleMaterial(p, 999.u).clickable(onClick = onEdit),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.Edit, "Düzenle", tint = p.label, modifier = Modifier.size(24.u)) }
     }
@@ -306,7 +329,7 @@ private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize:
             Text("km", style = textStyle((numberSize * 0.24f).su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(bottom = (numberSize * 0.16f).u))
         }
         Box(Modifier.width(330.u).height(8.u).clip(RoundedCornerShape(4.u)).background(p.fill)) {
-            if (soc != null) Box(Modifier.width((330 * soc / 100f).u).height(8.u).clip(RoundedCornerShape(4.u)).background(if (soc < 20) p.red else p.green))
+            if (soc != null) Box(Modifier.width((330 * soc / 100f).u).height(8.u).clip(RoundedCornerShape(4.u)).background(if (soc < LOW_SOC) p.orange else p.green))
         }
         Text(
             soc?.let { "${it.toInt()}% batarya" } ?: if (data.state.isDemo) "Demo · gerçek veri için OverDrive" else "Batarya verisi yok",
@@ -355,69 +378,182 @@ private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePale
     }
 }
 
-// ---------------------------------------------------------------- L2 · Bölünmüş
+// ---------------------------------------------------------------- L2 · Bölünmüş (spec 40 / 35 / 25)
+
+/** Kısayol tanımı: hedef sekme (ya da düzenleyici), simge, renkli kare zemin. */
+private data class HomeShortcut(val id: String, val label: String, val icon: ImageVector, val tint: Color)
 
 @Composable
-private fun DesignScope.SplitHome(data: HomeData, mode: DriveMode, p: ApplePalette, mapSlot: MapSlot, onOpen: (String) -> Unit, onEdit: () -> Unit) {
-    Box(Modifier.at(0, 0, 1060, 1040).clip(RoundedCornerShape(40.u)).clickable { onOpen("navigation") }) {
-        mapSlot(Modifier.fillMaxSize(), !p.dark)
-        data.nav.instruction?.let { ins ->
-            Row(
-                Modifier.padding(28.u).appleMaterial(p, 32.u).padding(horizontal = 28.u, vertical = 22.u),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.u),
-            ) {
-                Box(Modifier.size(92.u).clip(RoundedCornerShape(26.u)).background(Brush.linearGradient(listOf(p.blue, p.indigo))), contentAlignment = Alignment.Center) {
-                    TurnGlyph(ins.maneuver, Color.White, Modifier.size(58.u))
-                }
-                Column {
-                    Text(distanceText(ins.distanceMeters), style = displayNumber(50.su, FontWeight.SemiBold, p.label))
-                    Text(ins.street.ifBlank { "—" }, style = textStyle(22.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
-                }
+private fun SplitHome(
+    data: HomeData, mode: DriveMode, p: ApplePalette, mapSlot: MapSlot,
+    mediaSlot: (@Composable (Modifier) -> Unit)?,
+    onOpen: (String) -> Unit, onEdit: () -> Unit, modifier: Modifier,
+) {
+    val m = LocalCarMetrics.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
+        NavVehicleCard(data, mode, p, m, mapSlot, onOpen, Modifier.weight(0.40f).fillMaxHeight())
+        if (mediaSlot != null) {
+            mediaSlot(Modifier.weight(0.35f).fillMaxHeight())
+        } else {
+            DesignCanvas(636f, 1040f, Modifier.weight(0.35f).fillMaxHeight(), minTextSp = MinLabelSize.value) {
+                MediaCard(p, Modifier.fillMaxSize(), onOpen)
             }
         }
-        if (data.nav.eta != null) {
-            Row(
-                Modifier.align(Alignment.BottomStart).padding(28.u).appleMaterial(p, 999.u).padding(horizontal = 30.u, vertical = 16.u),
-                horizontalArrangement = Arrangement.spacedBy(30.u),
-            ) {
-                Text(data.nav.eta, style = textStyle(26.su, FontWeight.SemiBold, p.label))
-                Text("${data.nav.remainingKm?.let { "%.0f km".format(it) } ?: "—"}", style = textStyle(26.su, FontWeight.SemiBold, p.secondaryLabel))
-                Text("${data.nav.remainingMin ?: "—"} dk", style = textStyle(26.su, FontWeight.SemiBold, p.secondaryLabel))
-            }
-        }
-        // hız (sürüşte her zaman görünür)
-        Column(
-            Modifier.align(Alignment.BottomEnd).padding(28.u).appleMaterial(p, 32.u).padding(horizontal = 26.u, vertical = 14.u),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("${data.state.displaySpeedKmh.toInt()}", style = displayNumber(58.su, FontWeight.Light, p.label))
-            Text("KM/S", style = eyebrow(14.su, p.secondaryLabel))
-        }
+        val shortcuts = listOf(
+            HomeShortcut("navigation", "Harita", Icons.Rounded.Map, p.blue),
+            HomeShortcut("carplay", "CarPlay", Icons.Rounded.CastConnected, p.indigo),
+            HomeShortcut("cluster", "Kadran", Icons.Rounded.Speed, p.teal),
+            HomeShortcut("sentry", if (data.sentryArmed) "İzliyor" else "Nöbetçi", Icons.Rounded.Shield, if (data.sentryArmed) p.green else p.gray),
+            HomeShortcut("telemetry", "Enerji", Icons.Rounded.Bolt, p.green),
+            HomeShortcut(EDIT_ID, "Düzen", Icons.Rounded.Edit, p.gray),
+        )
+        ShortcutGrid(shortcuts, p, m, { id -> if (id == EDIT_ID) onEdit() else onOpen(id) }, Modifier.weight(0.25f).fillMaxHeight())
     }
-    Column(Modifier.at(1084, 0, 636, 1040), verticalArrangement = Arrangement.spacedBy(20.u)) {
-        Box(Modifier.fillMaxWidth().height(340.u).appleMaterial(p, 40.u).clickable { onOpen("cluster") }) {
-            Box(Modifier.fillMaxSize().padding(top = 60.u, start = 20.u, end = 20.u).clip(RoundedCornerShape(36.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
-            Column(Modifier.padding(28.u)) {
-                Text("${data.state.rangeText()} km", style = displayNumber(46.su, FontWeight.SemiBold, p.label))
-                PersonalRange.line(data.state.isDemo, data.personalRangeKm)?.let { (text, real) ->
+}
+
+private const val EDIT_ID = "__edit"
+
+/** %40: harita (rota varken manevra kartı) + menzil + ana rota eylemi (64dp). */
+@Composable
+private fun NavVehicleCard(
+    data: HomeData, mode: DriveMode, p: ApplePalette, m: CarLayoutMetrics, mapSlot: MapSlot,
+    onOpen: (String) -> Unit, modifier: Modifier,
+) {
+    val ins = data.nav.instruction
+    val routeActive = ins != null || data.nav.eta != null
+    Column(modifier.carCard(p, m).padding(m.cardPadding), verticalArrangement = Arrangement.spacedBy(m.gutter)) {
+        // Başlık satırı: bağlam (eyebrow) · sağda varış özeti ya da hava + mod
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                if (routeActive) "NAVİGASYON" else "SEAL U EV",
+                style = eyebrow(m.labelSize, p.secondaryLabel), maxLines = 1, modifier = Modifier.weight(1f),
+            )
+            val right = if (routeActive) {
+                listOfNotNull(
+                    data.nav.eta?.let { "Varış $it" },
+                    data.nav.remainingKm?.let { "%.0f km".format(it) },
+                    data.nav.remainingMin?.let { "$it dk" },
+                ).joinToString(" · ")
+            } else {
+                listOfNotNull(data.weather?.let { "${it.tempC}°" }, mode.title).joinToString(" · ")
+            }
+            Text(right, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // Harita (kartın en büyük alanı); dokununca tam harita
+        Box(
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(m.innerCorner)).clickable { onOpen("navigation") },
+        ) {
+            mapSlot(Modifier.fillMaxSize(), !p.dark)
+            if (ins != null) {
+                Row(
+                    Modifier.padding(12.dp).appleMaterial(p, m.innerCorner + 4.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
+                        Modifier.size(m.secondaryTarget).clip(RoundedCornerShape(m.innerCorner)).background(p.blue),
+                        contentAlignment = Alignment.Center,
+                    ) { TurnGlyph(ins.maneuver, Color.White, Modifier.size(34.dp)) }
+                    Column {
+                        Text(distanceText(ins.distanceMeters), style = displayNumber(32.sp, FontWeight.SemiBold, p.label), maxLines = 1)
+                        if (ins.street.isNotBlank()) {
+                            Text(ins.street, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            data.nav.cameraAheadM?.let { dist ->
+                Text(
+                    "HIZ KAMERASI · $dist m",
+                    style = eyebrow(m.labelSize, Color.White), maxLines = 1,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                        .clip(RoundedCornerShape(50)).background(p.orange).padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            // Sürüşte hız her zaman görünür
+            if (mode == DriveMode.DRIVE) {
+                Column(
+                    Modifier.align(Alignment.BottomEnd).padding(12.dp).appleMaterial(p, m.innerCorner + 4.dp)
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val limit = data.nav.speedLimit
+                    val speed = data.state.displaySpeedKmh
+                    Text("${speed.toInt()}", style = displayNumber(32.sp, FontWeight.Medium, if (limit != null && speed > limit * 1.05f) p.red else p.label))
+                    Text("KM/S", style = eyebrow(m.labelSize, p.secondaryLabel))
+                }
+            }
+        }
+        // Menzil: doğrulanmış veri varsa dev rakam; yoksa zarif yer tutucu (demo veri gerçek gibi gösterilmez)
+        val range = data.state.snapshot.rangeKm?.takeIf { !data.state.isDemo }
+        val soc = data.state.socOrNull()
+        val low = soc != null && soc < LOW_SOC
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (range != null) {
+                Text("${range.toInt()}", style = displayNumber(40.sp, FontWeight.SemiBold, if (low) p.orange else p.label), maxLines = 1)
+                Text("km menzil", style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, modifier = Modifier.padding(bottom = 6.dp).weight(1f))
+                soc?.let {
+                    Text("${it.toInt()}%", style = m.titleStyle(if (low) p.orange else p.green), maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+                }
+            } else {
+                Column(Modifier.weight(1f)) {
+                    Text("Menzil", style = m.titleStyle(p.label), maxLines = 1)
                     Text(
-                        text, style = textStyle(if (real) 20.su else 16.su, FontWeight.Medium, if (real) p.secondaryLabel else p.tertiaryLabel),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        if (data.state.isDemo) "Gerçek değer OverDrive bağlanınca görünür" else "Araç verisi bekleniyor",
+                        style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            data.state.socOrNull()?.let {
-                Text("${it.toInt()}%", style = textStyle(24.su, FontWeight.SemiBold, p.green), modifier = Modifier.align(Alignment.TopEnd).padding(34.u))
-            }
         }
-        MediaCard(p, Modifier.fillMaxWidth().height(200.u), onOpen)
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(20.u)) {
-            SentryCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)
-            TodayCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)
+        PersonalRange.line(data.state.isDemo, data.personalRangeKm)?.let { (text, real) ->
+            if (real) Text(text, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TopRight(p, data, mode, onEdit, Modifier.align(Alignment.End))
+        // Ana rota eylemi (64dp, kart içi düğme köşesi 16dp)
+        val btn = RoundedCornerShape(m.innerCorner)
+        Row(
+            Modifier.fillMaxWidth().height(TouchTarget).clip(btn).background(p.surfaceElevated).border(1.dp, p.border, btn)
+                .clickable { onOpen(if (routeActive) "ar" else "navigation") },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(Icons.Rounded.Navigation, null, tint = p.blue, modifier = Modifier.size(24.dp))
+            Text(
+                if (routeActive) "Rotayı yönet" else "Nereye gidiyoruz?",
+                style = textStyle(m.secondarySize, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
     }
 }
+
+/** %25: 2 sütunlu kısayol ızgarası (4–6 kutu), her kutu ≥56dp hedef, renkli kare simge + 14sp etiket. */
+@Composable
+private fun ShortcutGrid(
+    items: List<HomeShortcut>, p: ApplePalette, m: CarLayoutMetrics, onClick: (String) -> Unit, modifier: Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(m.gutter)) {
+        items.take(6).chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
+                row.forEach { s ->
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = m.secondaryTarget)
+                            .carCard(p, m).clickable { onClick(s.id) }.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        IconTile(s.icon, s.tint, if (m.compact) 40.dp else 48.dp)
+                        Text(
+                            s.label, style = m.labelStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = if (m.compact) 6.dp else 10.dp),
+                        )
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** Düşük menzil eşiği (%); altında menzil ve yüzde turuncu (spec: AccentWarning). */
+private const val LOW_SOC = 20f
 
 // ---------------------------------------------------------------- L3 · Izgara
 

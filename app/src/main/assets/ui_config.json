@@ -1,8 +1,8 @@
 {
-  "background": "#030508",
-  "card": "#0F1624",
-  "cardAlpha": 0.82,
-  "cornerRadius": 28,
+  "background": "#0F1115",
+  "card": "#181B22",
+  "cardAlpha": 0.96,
+  "cornerRadius": 24,
   "accent": "#0A84FF",
   "success": "#30D158",
   "widgets": [

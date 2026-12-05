@@ -30,10 +30,11 @@ data class ThemeConfig(
 
     companion object {
         val Default = ThemeConfig(
-            backgroundArgb = 0xFF030508L,
-            cardArgb = 0xFF0F1624L,
-            cardAlpha = 0.82f,
-            cornerRadiusDp = 28,
+            // CarPlay katmanlı koyu sistem: BackgroundPrimary / SurfaceCard (bkz. CarTokens)
+            backgroundArgb = 0xFF0F1115L,
+            cardArgb = 0xFF181B22L,
+            cardAlpha = 0.96f,
+            cornerRadiusDp = 24,
             accentArgb = 0xFF0A84FFL,
             successArgb = 0xFF30D158L,
             widgets = WidgetIds.ALL.mapIndexed { i, id -> WidgetConfig(id, true, i) },
