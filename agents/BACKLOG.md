@@ -13,7 +13,7 @@
 
 ## Navigasyon / AR (navigation-ar)
 - [ ] Harita panellerinde karoların yüklendiğini ekran görüntüsüyle doğrula (CARTO); yüklenmiyorsa düzelt.
-- [ ] "Rota hesaplanıyor…" durumunun takılı kalması (rota varken) hatası.
+- [x] "Rota hesaplanıyor…" durumunun takılı kalması (rota varken) hatası.
 - [ ] Arama kutusu: Nominatim ile adres arama sonuçları listesi Apple Haritalar tarzında.
 
 ## Gösterge / HUD (cluster-hud)

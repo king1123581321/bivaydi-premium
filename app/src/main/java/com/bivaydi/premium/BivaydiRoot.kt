@@ -163,7 +163,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     // Rotada ilerleme + yeniden rota + hız uyarısı: hangi sekme açık olursa olsun çalışır.
     LaunchedEffect(state.gps) {
         val g = state.gps ?: return@LaunchedEffect
-        if (nav.onGps(g)) nav.destination?.let { nav.requestRoute(g, it) }
+        if (nav.onGps(g)) nav.destination?.let { nav.requestRoute(g, it, reroute = nav.route != null) }
         container.voice.speak(
             container.voice.announcer.speedWarning(state.displaySpeedKmh, nav.speedLimitKmh, System.currentTimeMillis()),
         )

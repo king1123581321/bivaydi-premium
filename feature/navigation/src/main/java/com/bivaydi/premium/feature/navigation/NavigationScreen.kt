@@ -57,7 +57,12 @@ import com.bivaydi.premium.core.vehicle.hud.HudInstruction
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.model.GpsSample
 import com.bivaydi.premium.core.vehicle.model.VehicleState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -93,27 +98,60 @@ class NavigationController {
     fun etaMs(nowMs: Long = System.currentTimeMillis()): Long? =
         if (route == null) null else nowMs + (remainingS * 1000).toLong()
 
-    /** OSRM ile rota ister ve sonucu duruma yazar. Ağ çağrısı IO'da yapılır. */
-    suspend fun requestRoute(from: GpsSample, req: RouteRequest) {
+    /** Test için değiştirilebilir rota sağlayıcı (varsayılan OSRM). */
+    internal var router: (Double, Double, Double, Double) -> RouteResult? = OsrmClient::route
+
+    // Rota isteği kendi kapsamında yaşar: sekme değişimi ya da yeni GPS örneği isteği iptal etmez.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var routeJob: Job? = null
+    private var lastRequestMs = 0L
+
+    /**
+     * OSRM ile rota ister (eşzamansız). Aynı hedef için istek sürüyorsa yenisini açmaz.
+     * Yeniden rotalamada eski rota ekranda kalır; başarısız olursa sessizce eskisiyle devam edilir.
+     */
+    fun requestRoute(from: GpsSample, req: RouteRequest, reroute: Boolean = false) {
+        if (busy && destination == req) return
+        routeJob?.cancel()
         destination = req
         busy = true
-        status = "Rota hesaplanıyor…"
-        val result = runCatching {
-            withContext(Dispatchers.IO) { OsrmClient.route(from.latitude, from.longitude, req.latitude, req.longitude) }
-        }
-        busy = false
-        result.onSuccess { r ->
-            if (r == null) status = "Rota bulunamadı" else {
-                route = r
-                stepIndex = if (r.steps.size > 1) 1 else 0
-                nearestIndex = 0
-                offRouteCount = 0
-                arrived = false
-                remainingM = r.distanceM
-                remainingS = r.durationS
-                status = null
+        lastRequestMs = System.currentTimeMillis()
+        val keepOld = reroute && route != null
+        status = if (keepOld) "Yeniden rota hesaplanıyor…" else "Rota hesaplanıyor…"
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val r = withContext(Dispatchers.IO) { router(from.latitude, from.longitude, req.latitude, req.longitude) }
+                if (r == null) status = if (keepOld) null else "Rota bulunamadı" else applyRoute(r)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status = if (keepOld) null else "Rota alınamadı: ${e.message ?: "ağ hatası"}"
+            } finally {
+                if (routeJob === coroutineContext[Job]) busy = false
             }
-        }.onFailure { status = "Rota hatası: ${it.message}" }
+        }
+        routeJob = job
+        job.start()
+    }
+
+    private fun applyRoute(r: RouteResult) {
+        route = r
+        stepIndex = if (r.steps.size > 1) 1 else 0
+        nearestIndex = 0
+        offRouteCount = 0
+        arrived = false
+        remainingM = r.distanceM
+        remainingS = r.durationS
+        status = null
+    }
+
+    /** Hedef var ama rota yoksa (GPS beklenirken seçildi / önceki istek başarısız) yeniden denemeli mi? */
+    internal fun needsInitialRoute(nowMs: Long = System.currentTimeMillis()): Boolean =
+        destination != null && route == null && !busy && !arrived && nowMs - lastRequestMs > RETRY_MS
+
+    private companion object {
+        const val RETRY_MS = 15_000L
+        const val REROUTE_MIN_GAP_MS = 15_000L
     }
 
     /**
@@ -124,7 +162,7 @@ class NavigationController {
         val r = route
         if (r == null || r.steps.isEmpty()) {
             liveInstruction = null
-            return false
+            return needsInitialRoute()
         }
         var idx = stepIndex.coerceIn(0, r.steps.lastIndex)
         while (idx < r.steps.lastIndex && dist(g, r.steps[idx].latitude, r.steps[idx].longitude) < 30.0) idx++
@@ -145,7 +183,9 @@ class NavigationController {
         }
         val off = r.coordinates.getOrNull(near)?.let { dist(g, it.first, it.second) } ?: 0.0
         offRouteCount = if (off > 80.0) offRouteCount + 1 else 0
-        if (offRouteCount >= 4 && !busy && destination != null) {
+        if (offRouteCount >= 4 && !busy && destination != null &&
+            System.currentTimeMillis() - lastRequestMs > REROUTE_MIN_GAP_MS
+        ) {
             offRouteCount = 0
             return true
         }
@@ -225,7 +265,7 @@ fun NavigationScreen(
             js("bv.setDestination(${req.latitude}, ${req.longitude}, ${JSONObject.quote(req.name ?: "Hedef")})")
             return
         }
-        scope.launch { c.requestRoute(from, req) }
+        c.requestRoute(from, req)
     }
 
     val bridge = remember { NavBridge(Handler(Looper.getMainLooper())) }
