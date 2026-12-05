@@ -21,6 +21,10 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <queries>
+        <!-- DiPlay canlı CarPlay haritası (gömülü harita servisi) -->
+        <intent>
+            <action android:name="com.shihab.diplay.action.EMBED_MAP" />
+        </intent>
         <!-- Harici projeksiyon uygulamalarını (DiPlay/DiAuto vb.) bulmak için -->
         <intent>
             <action android:name="android.intent.action.MAIN" />

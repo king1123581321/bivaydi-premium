@@ -140,7 +140,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     )
     val mapSlot: MapSlot = { mod, day ->
         val s by container.vehicle.state.collectAsStateWithLifecycle()
-        MapPanel(s.gps, nav.route?.coordinates, day, mod)
+        // Gösterge ekranında: DiPlay canlı CarPlay haritasını paylaşıyorsa o, yoksa kendi haritamız.
+        if (com.bivaydi.premium.core.ui.LocalOnCluster.current) {
+            com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m -> MapPanel(s.gps, nav.route?.coordinates, day, m) }
+        } else {
+            MapPanel(s.gps, nav.route?.coordinates, day, mod)
+        }
     }
 
     // Hava durumu (Open-Meteo), 20 dk'da bir.

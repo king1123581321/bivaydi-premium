@@ -26,3 +26,8 @@
 
 ## Kalite (qa-release)
 - [ ] Her turda tüm ekranların görüntüsünü al, bozuk olanları listeye ekle.
+
+## Emsal incelemesi (2026-12-05)
+- [x] OverDrive (MIT): yerel launcher API'si ile gerçek araç verisi (salt okuma) bağlandı.
+- [x] DiPlay (GPL-3, kod kopyalanmaz): belgelenmiş EMBED_MAP protokolüyle canlı CarPlay haritası göstergede.
+- [ ] DiPlay docs/BYD_NAVIGATION.md: doğrulanmış BYD HUD extra anahtarlarını oku; doğrulanmışsa HUD yayınını aç.

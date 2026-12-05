@@ -118,7 +118,7 @@ class ClusterPresentationManager(private val activity: ComponentActivity) {
         val result = try {
             val p = Presentation(activity, display)
             val view = ComposeView(p.context).apply {
-                setContent { DiLinkTheme { ClusterViewport(layout, profile) { content() } } }
+                setContent { DiLinkTheme { androidx.compose.runtime.CompositionLocalProvider(com.bivaydi.premium.core.ui.LocalOnCluster provides true) { ClusterViewport(layout, profile) { content() } } } }
             }
             p.setContentView(view)
             p.window?.let { w ->
@@ -199,7 +199,9 @@ class ClusterMirrorActivity : ComponentActivity() {
                         Text("İçerik yok", color = Color.White)
                     }
                 } else {
-                    ClusterViewport(ClusterContentRegistry.layout, ClusterContentRegistry.profile) { c() }
+                    androidx.compose.runtime.CompositionLocalProvider(com.bivaydi.premium.core.ui.LocalOnCluster provides true) {
+                        ClusterViewport(ClusterContentRegistry.layout, ClusterContentRegistry.profile) { c() }
+                    }
                 }
             }
         }

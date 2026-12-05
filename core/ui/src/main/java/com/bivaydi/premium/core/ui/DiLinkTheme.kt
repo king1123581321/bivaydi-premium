@@ -197,3 +197,6 @@ fun DemoBadge(modifier: Modifier = Modifier, text: String = "DEMO VERİ") {
         style = MaterialTheme.typography.labelMedium,
     )
 }
+
+/** Bu kompozisyon gösterge ekranında (Presentation) mı çiziliyor? Canlı CarPlay haritası yalnız orada istenir. */
+val LocalOnCluster = androidx.compose.runtime.staticCompositionLocalOf { false }
