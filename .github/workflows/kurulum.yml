@@ -1,0 +1,38 @@
+name: Kurulum dosyalarını indir (OverDrive, DiPlay)
+on:
+  push:
+    branches: [kurulum-indir]
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ${{ fromJSON(vars.BUILD_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - name: Son sürümleri indir
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out && cd out
+          get() { # repo, etiket (boşsa en son)
+            url="https://api.github.com/repos/$1/releases${2:+/tags/$2}"; [ -z "$2" ] && url="$url/latest"
+            curl -fsSL "$url" -o rel.json || { echo "$1: sürüm bilgisi alınamadı"; return 0; }
+            python3 - "$1" <<'PY'
+          import json,sys,urllib.request,os
+          r=json.load(open('rel.json'))
+          print(sys.argv[1], r.get('tag_name'))
+          for a in r.get('assets',[]):
+              n=a['name']
+              if n.lower().endswith('.apk'):
+                  print(' ', n, a['size'])
+                  urllib.request.urlretrieve(a['browser_download_url'], n)
+          PY
+          }
+          get yash-srivastava/Overdrive-release alpha
+          get shihabal3amri/DiPlay ""
+          rm -f rel.json; ls -la; sha256sum *.apk > SHA256SUMS || true
+      - name: Yayımla
+        run: |
+          cd out
+          git init -q && git checkout -q -b kurulum-sonuc && git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "kurulum dosyaları"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" kurulum-sonuc
