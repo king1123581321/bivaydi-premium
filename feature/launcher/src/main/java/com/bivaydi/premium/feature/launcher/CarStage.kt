@@ -115,8 +115,8 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
             TextureView(c).also { tv ->
                 val ui = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply { isOpaque = false }
                 val manip = Manipulator.Builder()
-                    .targetPosition(0f, -0.15f, 0f)
-                    .orbitHomePosition(2.9f, 0.85f, 3.3f)
+                    .targetPosition(0f, -0.08f, 0f)
+                    .orbitHomePosition(1.75f, 0.5f, 1.95f)
                     .viewport(1, 1)
                     .zoomSpeed(0.03f)
                     .build(Manipulator.Mode.ORBIT)
