@@ -148,7 +148,7 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
                 buf.rewind()
                 val loaded = runCatching {
                     mv.loadModelGlb(buf)
-                    mv.transformToUnitCube(Float3(0f, 0f, 0f))
+                    fitToUnitCube(mv)
                     mv.asset != null
                 }.onFailure { Log.e(TAG, "GLB yüklenemedi", it) }.getOrDefault(false)
                 val a = mv.asset
@@ -165,6 +165,52 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
             }
         },
     )
+}
+
+/**
+ * Modeli dünya koordinatlarına göre merkezler ve en uzun kenarı 2 birim olacak şekilde ölçekler.
+ * `ModelViewer.transformToUnitCube` KHR_mesh_quantization'lı modelde kuantize (ham int16) kutuyu
+ * kullanıyor; araç ~16.000 kat küçülüp görünmez oluyordu. Burada her parçanın kutusu, düğüm
+ * dönüşümleriyle (kuantizasyon ölçeği dahil) dünyaya taşınarak toplanır.
+ */
+private fun fitToUnitCube(mv: ModelViewer) {
+    val asset = mv.asset ?: return
+    val rm = mv.engine.renderableManager
+    val tm = mv.engine.transformManager
+    val min = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE)
+    val max = floatArrayOf(-Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+    val box = com.google.android.filament.Box()
+    val m = FloatArray(16)
+    for (e in asset.renderableEntities) {
+        val ri = rm.getInstance(e)
+        val ti = tm.getInstance(e)
+        if (ri == 0 || ti == 0) continue
+        rm.getAxisAlignedBoundingBox(ri, box)
+        tm.getWorldTransform(ti, m)
+        val c = box.center
+        val h = box.halfExtent
+        for (sx in -1..1 step 2) for (sy in -1..1 step 2) for (sz in -1..1 step 2) {
+            val x = c[0] + sx * h[0]; val y = c[1] + sy * h[1]; val z = c[2] + sz * h[2]
+            val wx = m[0] * x + m[4] * y + m[8] * z + m[12]
+            val wy = m[1] * x + m[5] * y + m[9] * z + m[13]
+            val wz = m[2] * x + m[6] * y + m[10] * z + m[14]
+            min[0] = minOf(min[0], wx); min[1] = minOf(min[1], wy); min[2] = minOf(min[2], wz)
+            max[0] = maxOf(max[0], wx); max[1] = maxOf(max[1], wy); max[2] = maxOf(max[2], wz)
+        }
+    }
+    if (min[0] > max[0]) { mv.transformToUnitCube(Float3(0f, 0f, 0f)); return }
+    val extent = maxOf(max[0] - min[0], max[1] - min[1], max[2] - min[2]).coerceAtLeast(1e-6f)
+    val scale = 2f / extent
+    val cx = (min[0] + max[0]) / 2f; val cy = (min[1] + max[1]) / 2f; val cz = (min[2] + max[2]) / 2f
+    // Kök dönüşümü: önce merkeze taşı, sonra ölçekle (sütun-öncelikli 4x4).
+    val root = floatArrayOf(
+        scale, 0f, 0f, 0f,
+        0f, scale, 0f, 0f,
+        0f, 0f, scale, 0f,
+        -cx * scale, -cy * scale, -cz * scale, 1f,
+    )
+    tm.setTransform(tm.getInstance(asset.root), root)
+    Log.i(TAG, "dünya boyutu: ${max[0] - min[0]} x ${max[1] - min[1]} x ${max[2] - min[2]} → ölçek $scale")
 }
 
 /** Boya malzemelerini (ad: paint/body/carpaint/exterior…) seçilen renge boyar. */
