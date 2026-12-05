@@ -60,6 +60,8 @@ data class ApplePalette(
     val purple: Color,
     val teal: Color,
     val pink: Color,
+    /** systemGray: kapalı/pasif durumlar (anlam taşımayan nötr). */
+    val gray: Color = Color(0xFF8E8E93),
 ) {
     companion object {
         val Dark = ApplePalette(
@@ -94,6 +96,9 @@ data class ApplePalette(
 }
 
 val LocalApplePalette = staticCompositionLocalOf { ApplePalette.Dark }
+
+/** Araç içi asgari dokunma hedefi (eldivenli parmak). */
+val TouchTarget: Dp = 64.dp
 
 /** Büyük, ince rakamlar (hız, menzil): Inter Display + tabular. */
 fun displayNumber(size: TextUnit, weight: FontWeight = FontWeight.Light, color: Color = Color.Unspecified) = TextStyle(

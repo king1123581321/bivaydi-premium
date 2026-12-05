@@ -31,6 +31,7 @@ class OverDriveDataSourceTest {
         assertEquals(250f, s.tires!!.frontLeft.pressureKpa, 0.5f)
         assertEquals(-12.3f, s.powerKw!!, 0.01f)
         assertNull(s.oemSpeedKmh)
+        assertEquals(71.8f, s.usableKwh!!, 0.01f)
     }
 
     @Test fun nullsStayNull() {
@@ -40,6 +41,7 @@ class OverDriveDataSourceTest {
         assertNull(s.socPercent)
         assertNull(s.rangeKm)
         assertNull(s.tires)
+        assertNull(s.usableKwh)
         assertEquals(Gear.UNKNOWN, s.gear)
     }
 

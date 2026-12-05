@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.callbackFlow
  * GMS'siz konum: doğrudan `LocationManager` (GPS_PROVIDER, varsa NETWORK_PROVIDER).
  * Fused Location kullanılmaz; Google Play Services gerekmez.
  */
-class GpsTelemetryTracker(private val context: Context) {
+class GpsTelemetryTracker(internal val context: Context) {
 
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==

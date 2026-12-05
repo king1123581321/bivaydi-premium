@@ -36,6 +36,8 @@ data class VehicleSnapshot(
     val turnSignal: TurnSignal,
     val timestampMs: Long,
     val rawReadings: Map<String, String> = emptyMap(),
+    /** Bataryanın kullanılabilir toplam kapasitesi (kWh), yalnızca gerçek kaynaktan (OverDrive `battery.usableKwh`). */
+    val usableKwh: Float? = null,
 )
 
 /** Gerçek `LocationManager` örneği. */

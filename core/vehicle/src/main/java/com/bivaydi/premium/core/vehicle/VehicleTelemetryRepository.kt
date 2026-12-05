@@ -32,6 +32,8 @@ class VehicleTelemetryRepository(
     val mock: MockVehicleDataSource = MockVehicleDataSource(),
     private val adb: AdbBridgeDataSource = AdbBridgeDataSource(),
     private val overDrive: OverDriveDataSource = OverDriveDataSource(),
+    /** Son ~300 km gerçek tüketim (kalıcı). Varsayılan: GPS izleyicisinin Context'iyle SharedPreferences. */
+    val consumption: ConsumptionTracker = ConsumptionTracker(SharedPreferencesKeyValueStore(gps.context.applicationContext)),
 ) {
     private val _state = MutableStateFlow(VehicleState(mock.snapshotAt(0), null, null))
     val state: StateFlow<VehicleState> = _state.asStateFlow()
@@ -48,6 +50,13 @@ class VehicleTelemetryRepository(
     private val _gpsSamples = MutableStateFlow<GpsSample?>(null)
     /** Her GPS örneği (0–100 kronometresi gibi yüksek frekans ihtiyaçları için). */
     val gpsSamples: StateFlow<GpsSample?> = _gpsSamples.asStateFlow()
+
+    private val _personalRangeKm = MutableStateFlow<Double?>(null)
+    /**
+     * Kişisel menzil (km): kalan enerji (usableKwh × SoC) / son ~300 km ortalama tüketim.
+     * Demo kaynakta, eksik veride ya da 20 km'den az gerçek sürüşte `null` — UI "—" göstermeli.
+     */
+    val personalRangeKm: StateFlow<Double?> = _personalRangeKm.asStateFlow()
 
     private var vehicleJob: Job? = null
     private var gpsJob: Job? = null
@@ -94,7 +103,7 @@ class VehicleTelemetryRepository(
             gps.samples().collect { sample ->
                 _gpsSamples.value = sample
                 _state.update { it.copy(gps = sample, gpsFixAgeMs = fixAge(sample)) }
-                integrate(sample.speedKmh.toDouble(), _state.value.snapshot.powerKw?.toDouble())
+                integrate(sample.speedKmh.toDouble(), _state.value.snapshot.powerKw?.toDouble(), fromGps = true)
             }
         }
     }
@@ -109,19 +118,35 @@ class VehicleTelemetryRepository(
         val s = _state.value
         val point = TelemetryPoint(snap.timestampMs, s.displaySpeedKmh, snap.powerKw, snap.socPercent)
         _history.update { (it + point).takeLast(600) }
-        if (s.gps == null) integrate(s.displaySpeedKmh.toDouble(), snap.powerKw?.toDouble())
+        if (s.gps == null) integrate(s.displaySpeedKmh.toDouble(), snap.powerKw?.toDouble(), fromGps = false)
+        updatePersonalRange()
     }
 
-    private fun integrate(speedKmh: Double, powerKw: Double?) {
+    private fun updatePersonalRange() {
+        val s = _state.value
+        _personalRangeKm.value = ConsumptionTracker.personalRangeKm(
+            isDemo = s.isDemo,
+            usableKwh = s.snapshot.usableKwh,
+            socPercent = s.snapshot.socPercent,
+            avgKwhPerKm = consumption.avgKwhPerKm(),
+        )
+    }
+
+    private fun integrate(speedKmh: Double, powerKw: Double?, fromGps: Boolean) {
         val now = SystemClock.elapsedRealtime()
         val prev = lastIntegrationMs
         lastIntegrationMs = now
         if (prev == 0L) return
         val dt = (now - prev).coerceAtMost(5_000)
+        val d = TelemetryCalculator.distanceKm(speedKmh, dt)
+        val energy = powerKw?.let { TelemetryCalculator.energyKwh(it, dt) }
+        // Kişisel tüketim yalnızca gerçek (MOCK olmayan) kaynakta ve GPS mesafesiyle birikir
+        // (GPS yokken hız 0 sayılır; enerji mesafesiz birikip ortalamayı şişirmesin).
+        if (fromGps && consumption.add(_state.value.snapshot.source, d, energy)) updatePersonalRange()
         _trip.update { t ->
-            val e = powerKw?.let { TelemetryCalculator.energyKwh(it, dt) } ?: 0.0
+            val e = energy ?: 0.0
             t.copy(
-                distanceKm = t.distanceKm + TelemetryCalculator.distanceKm(speedKmh, dt),
+                distanceKm = t.distanceKm + d,
                 energyKwh = t.energyKwh + e.coerceAtLeast(0.0),
                 regenKwh = t.regenKwh + (-e).coerceAtLeast(0.0),
             )

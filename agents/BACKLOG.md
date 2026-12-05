@@ -38,7 +38,7 @@
 - [ ] Kamera uyarısını AR ekranına ve harita paneline de ekle.
 
 ## Enerji ve menzil (energy-range)
-- [ ] Kişisel menzil: OverDrive usableKwh×SoC / son 300 km tüketim; demo'da gösterme.
+- [~] Kişisel menzil: veri katmanı hazır (ConsumptionTracker, personalRangeKm); arayüzde gösterim bekliyor.
 - [ ] Eğim göstergesi (yokuş yukarı/aşağı %), güvenilmezse gizle.
 - [ ] Şarj oturumu kaydı (başlangıç/bitiş SoC, eklenen kWh, süre).
 

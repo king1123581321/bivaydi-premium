@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -215,7 +216,7 @@ fun NowPlayingCard(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = n
                 }
                 !NowPlaying.hasAccess(ctx) -> {
                     Text("Çalan müziği göster", style = textStyle(22.sp, FontWeight.SemiBold, p.label))
-                    Text("Tüm uygulamalardaki müziği burada kontrol etmek için bildirim erişimi verin.", style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 2)
+                    Text("Müziği buradan yönetmek için bildirim erişimi verin.", style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true)
                 }
                 else -> {

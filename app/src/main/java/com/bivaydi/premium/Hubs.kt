@@ -45,11 +45,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.IconTile
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.PillButton
+import com.bivaydi.premium.core.ui.StatusBadge
+import com.bivaydi.premium.core.ui.StatusDot
+import com.bivaydi.premium.core.ui.TouchTarget
 import com.bivaydi.premium.core.ui.VoiceOrb
 import com.bivaydi.premium.core.ui.appleMaterial
 import com.bivaydi.premium.core.ui.displayNumber
@@ -136,49 +140,80 @@ fun CarPlayHomeScreen(
         }
     }
 
+    // Kompakt ses düğmesi: küre + tek satır etiket (dar sütunda metin kırılmasın).
     val orbCard: @Composable (Modifier) -> Unit = { m ->
-        Column(
-            m.appleMaterial(p, 36.dp).clickable { listening = true; launchVoiceAssistant(ctx) }.padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            m.appleMaterial(p, 32.dp).clickable { listening = true; launchVoiceAssistant(ctx) }.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            VoiceOrb(Modifier.weight(1f).aspectRatio(1f), listening)
-            Text(if (listening) "Dinliyor…" else "Konuşmak için dokunun", style = textStyle(15.sp, FontWeight.SemiBold, p.secondaryLabel))
+            VoiceOrb(Modifier.size(56.dp), listening)
+            Column {
+                Text("SES", style = eyebrow(12.sp, p.secondaryLabel), maxLines = 1)
+                Text(
+                    if (listening) "Dinliyor…" else "Konuşun",
+                    style = textStyle(17.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 
     val carPlayCard: @Composable (Modifier) -> Unit = { m ->
-        Column(m.appleMaterial(p, 36.dp, if (iPhoneUsb) p.green else null).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("CARPLAY", style = eyebrow(13.sp, p.secondaryLabel))
+        // Renk anlamı: yeşil = iPhone bağlı, mavi = hazır, turuncu = alıcı eksik.
+        val statusColor = when {
+            iPhoneUsb && diPlayInstalled -> p.green
+            diPlayInstalled -> p.blue
+            else -> p.orange
+        }
+        Column(m.appleMaterial(p, 36.dp, if (iPhoneUsb && diPlayInstalled) p.green else null).padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatusDot(statusColor)
+                Text("CARPLAY", style = eyebrow(13.sp, p.secondaryLabel))
+            }
             Text(
                 when {
                     iPhoneUsb && diPlayInstalled -> "iPhone bağlı"
                     diPlayInstalled -> "DiPlay hazır"
                     else -> "DiPlay bulunamadı"
                 },
-                style = textStyle(26.sp, FontWeight.SemiBold, p.label),
+                style = textStyle(26.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 if (diPlayInstalled) "CarPlay görüntüsünü DiPlay alır; gösterge paneline de o taşır."
-                else "Kablolu/kablosuz CarPlay için DiPlay gibi bir alıcı gerekir.",
-                style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 3,
+                else "CarPlay için DiPlay gibi bir alıcı gerekir. Ayrıntılar Tanılama'da.",
+                style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Box(Modifier.weight(1f))
-            // Dar kartta düğmeler alt alta (metin kırılmasın)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("CarPlay'i aç", { DiPlayBridge.launch(ctx) }, primary = true, enabled = diPlayInstalled)
-                PillButton("Göstergeyi bırak", onHandClusterToCarPlay)
+            // Yan yana, eşit genişlik, 64dp dokunma hedefi. Alıcı yoksa ölü (devre dışı) düğme gösterme.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (diPlayInstalled) {
+                    PillButton("CarPlay'i aç", { DiPlayBridge.launch(ctx) }, primary = true, modifier = Modifier.weight(1f).height(TouchTarget))
+                } else {
+                    PillButton("Tanılama", { onOpen("bridge") }, primary = true, modifier = Modifier.weight(1f).height(TouchTarget))
+                }
+                PillButton("Göstergeyi bırak", onHandClusterToCarPlay, modifier = Modifier.weight(1f).height(TouchTarget))
             }
         }
     }
 
     val linkRow: @Composable (Modifier) -> Unit = { m ->
         Row(
-            m.appleMaterial(p, 26.dp).clickable { onOpen("bridge") }.padding(horizontal = 20.dp, vertical = 16.dp),
+            m.appleMaterial(p, 32.dp).clickable { onOpen("bridge") }.padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            IconTile(Icons.Rounded.Cable, p.indigo, 34.dp)
-            Text("Bağlantı ve tanılama", style = textStyle(17.sp, FontWeight.Medium, p.label), modifier = Modifier.weight(1f))
+            IconTile(Icons.Rounded.Cable, p.indigo, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text("Bağlantı", style = textStyle(17.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Wi-Fi · USB", style = textStyle(13.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel)
+        }
+    }
+
+    // Alt sıra: ses + bağlantı yan yana, 88dp yükseklik (≥64dp dokunma hedefi).
+    val bottomRow: @Composable (Modifier) -> Unit = { m ->
+        Row(m.height(88.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            orbCard(Modifier.weight(1f).fillMaxHeight())
+            linkRow(Modifier.weight(1.35f).fillMaxHeight())
         }
     }
 
@@ -186,24 +221,18 @@ fun CarPlayHomeScreen(
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 mapPane(Modifier.weight(1.35f).fillMaxHeight())
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    NowPlayingCard(Modifier.fillMaxWidth().height(210.dp), onOpenMedia = { onOpen("media") })
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        orbCard(Modifier.weight(0.85f).fillMaxHeight())
-                        carPlayCard(Modifier.weight(1.15f).fillMaxHeight())
-                    }
-                    linkRow(Modifier.fillMaxWidth())
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    NowPlayingCard(Modifier.fillMaxWidth().height(200.dp), onOpenMedia = { onOpen("media") })
+                    carPlayCard(Modifier.fillMaxWidth().weight(1f))
+                    bottomRow(Modifier.fillMaxWidth())
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                mapPane(Modifier.fillMaxWidth().aspectRatio(1.1f))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                mapPane(Modifier.fillMaxWidth().aspectRatio(1.5f))
                 NowPlayingCard(Modifier.fillMaxWidth().height(190.dp), onOpenMedia = { onOpen("media") })
-                Row(Modifier.fillMaxWidth().height(300.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    orbCard(Modifier.weight(1f).fillMaxHeight())
-                    carPlayCard(Modifier.weight(1.2f).fillMaxHeight())
-                }
-                linkRow(Modifier.fillMaxWidth())
+                carPlayCard(Modifier.fillMaxWidth().height(250.dp))
+                bottomRow(Modifier.fillMaxWidth())
             }
         }
     }
@@ -225,61 +254,95 @@ fun VehicleHubScreen(
 ) {
     val p = LocalApplePalette.current
     val tiles = listOf(
-        HubTile("sentry", "Nöbetçi", if (sentryArmed) "İzliyor · $sentryEvents olay" else "Kapalı · $sentryEvents olay", Icons.Rounded.Shield, if (sentryArmed) p.green else p.red),
-        HubTile("telemetry", "Sürüş ve enerji", "%.1f km bu yolculuk".format(tripKm), Icons.Rounded.Analytics, p.orange),
+        HubTile("sentry", "Nöbetçi", if (sentryArmed) "İzliyor · $sentryEvents olay" else "Kapalı · $sentryEvents olay", Icons.Rounded.Shield, if (sentryArmed) p.green else p.gray),
+        HubTile("telemetry", "Sürüş ve enerji", "%.1f km bu yolculuk".format(tripKm), Icons.Rounded.Analytics, p.teal),
         HubTile("navigation", "Harita", "Rota, şarj istasyonları", Icons.Rounded.Map, p.green),
         HubTile("hud", "Gösterge ve HUD", "Yansıtma, boyut, ön cam", Icons.Rounded.Dashboard, p.indigo),
-        HubTile("bridge", "Bağlantı ve tanılama", "Wi-Fi, USB, AirPlay keşfi", Icons.Rounded.Cable, p.blue),
+        HubTile("bridge", "Bağlantı", "Wi-Fi, USB, tanılama", Icons.Rounded.Cable, p.blue),
         HubTile("edit", "Görünüm", "Düzen, renk, gece/gündüz", Icons.Rounded.Palette, p.pink),
     )
+    val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->
+        Box(m.appleMaterial(p, 40.dp)) {
+            CarStage(paintArgb, p.dark, Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.62f else 0.55f).align(Alignment.CenterEnd).padding(16.dp))
+            Column(
+                Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.42f else 0.52f).padding(horizontal = 32.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            ) {
+                Text("SEAL U EV", style = eyebrow(14.sp, p.secondaryLabel))
+                val range = state.snapshot.rangeKm?.takeIf { !state.isDemo }
+                if (range != null) {
+                    Text("${range.toInt()} km", style = displayNumber(72.sp, FontWeight.Light, p.label), maxLines = 1)
+                    Text(
+                        listOfNotNull(
+                            state.snapshot.socPercent?.let { "${it.toInt()}% batarya" } ?: "Batarya verisi yok",
+                            if (state.snapshot.source == DataSourceKind.OVERDRIVE) "OverDrive" else null,
+                        ).joinToString(" · "),
+                        style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1,
+                    )
+                } else {
+                    // Boş/demo durum: dev "—" yerine açık bir yer tutucu; demo verisi gerçek gibi görünmez.
+                    if (state.isDemo) StatusBadge("Demo", p.orange)
+                    Text("Araç verisi bekleniyor", style = textStyle(28.sp, FontWeight.SemiBold, p.label), maxLines = if (wide) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "Menzil ve batarya, araca OverDrive kurulunca burada görünür.",
+                        style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel), maxLines = if (wide) 2 else 3, overflow = TextOverflow.Ellipsis,
+                    )
+                    PillButton("Bağlantıyı kontrol et", { onOpen("bridge") }, modifier = Modifier.padding(top = 6.dp).height(TouchTarget))
+                }
+            }
+        }
+    }
+
+    val tile: @Composable (HubTile, Modifier) -> Unit = { t, m ->
+        Row(
+            m.appleMaterial(p, 32.dp)
+                .clickable { if (t.id == "edit") onEditHome() else onOpen(t.id) }
+                .padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            IconTile(t.icon, t.tint, 52.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(t.title, style = textStyle(20.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.subtitle, style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel)
+        }
+    }
+
+    val attribution: @Composable () -> Unit = {
+        Text(
+            "3D model: “Byd Song Plus” — MattDoesBlender (Sketchfab), CC BY 4.0. Uygulama için sadeleştirildi. " +
+                "Araç verisi: OverDrive (yash-srivastava, MIT) yerel API'si, yalnızca okuma.",
+            style = textStyle(12.sp, FontWeight.Normal, p.tertiaryLabel),
+            modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+        )
+    }
+
     BoxWithConstraints(modifier) {
         val wide = maxWidth > maxHeight
         val cols = if (wide) 3 else 2
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Box(Modifier.fillMaxWidth().height(if (wide) 300.dp else 260.dp).appleMaterial(p, 40.dp)) {
-                CarStage(paintArgb, p.dark, Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.62f else 1f).align(Alignment.CenterEnd).padding(16.dp))
-                Column(Modifier.padding(30.dp)) {
-                    Text("SEAL U EV", style = eyebrow(14.sp, p.secondaryLabel))
-                    Text(
-                        state.snapshot.rangeKm?.takeIf { !state.isDemo }?.let { "${it.toInt()} km" } ?: "— km",
-                        style = displayNumber(64.sp, FontWeight.Light, p.label),
-                    )
-                    Text(
-                        when {
-                            state.isDemo -> "Demo · gerçek veri için araca OverDrive kurun"
-                            else -> listOfNotNull(
-                                state.snapshot.socPercent?.let { "${it.toInt()}% batarya" } ?: "Batarya verisi yok",
-                                if (state.snapshot.source == DataSourceKind.OVERDRIVE) "OverDrive" else null,
-                            ).joinToString(" · ")
-                        },
-                        style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel),
-                    )
-                }
-            }
+        val rows: @Composable () -> Unit = {
             tiles.chunked(cols).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    row.forEach { t ->
-                        Column(
-                            Modifier.weight(1f).height(170.dp).appleMaterial(p, 34.dp)
-                                .clickable { if (t.id == "edit") onEditHome() else onOpen(t.id) }
-                                .padding(22.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            IconTile(t.icon, t.tint, 48.dp)
-                            Box(Modifier.weight(1f))
-                            Text(t.title, style = textStyle(21.sp, FontWeight.SemiBold, p.label), maxLines = 1)
-                            Text(t.subtitle, style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
-                        }
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { t -> tile(t, Modifier.weight(1f).height(112.dp)) }
                     repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
-            Text(
-                "3D model: “Byd Song Plus” — MattDoesBlender (Sketchfab), CC BY 4.0. Uygulama için sadeleştirildi. " +
-                    "Araç verisi: OverDrive (yash-srivastava, MIT) yerel API'si, yalnızca okuma.",
-                style = textStyle(12.sp, FontWeight.Normal, p.tertiaryLabel),
-                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
-            )
+        }
+        if (wide) {
+            // Yatayda kaydırma yok: tüm döşemeler tek bakışta görünür, kahraman kart kalan alanı alır.
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                hero(Modifier.fillMaxWidth().weight(1f), true)
+                rows()
+                attribution()
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                hero(Modifier.fillMaxWidth().height(360.dp), false)
+                rows()
+                attribution()
+            }
         }
     }
 }

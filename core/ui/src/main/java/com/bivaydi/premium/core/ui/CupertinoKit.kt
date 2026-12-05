@@ -177,22 +177,54 @@ fun CupertinoSegmented(options: List<String>, selected: Int, onSelect: (Int) -> 
     }
 }
 
-/** Dolgu (birincil) ya da gri (ikincil) düğme. */
+/**
+ * Dolgu (birincil) ya da gri (ikincil) düğme.
+ * [modifier] ile boyut verilebilir (ör. araçta ≥64dp dokunma hedefi: `Modifier.height(TouchTarget)`); etiket ortalanır.
+ */
 @Composable
-fun PillButton(label: String, onClick: () -> Unit, primary: Boolean = false, tint: Color? = null, enabled: Boolean = true) {
+fun PillButton(
+    label: String,
+    onClick: () -> Unit,
+    primary: Boolean = false,
+    tint: Color? = null,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
     val p = LocalApplePalette.current
     val bg = when {
         !enabled -> p.fill
         primary -> tint ?: p.blue
         else -> p.fill
     }
-    Text(
-        label,
-        style = textStyle(16.sp, FontWeight.SemiBold, if (primary && enabled) Color.White else if (enabled) (tint ?: p.blue) else p.tertiaryLabel),
-        maxLines = 1, softWrap = false,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(bg)
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(bg)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 22.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = textStyle(16.sp, FontWeight.SemiBold, if (primary && enabled) Color.White else if (enabled) (tint ?: p.blue) else p.tertiaryLabel),
+            maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+/** Küçük renkli durum noktası (yeşil=bağlı, mavi=hazır, turuncu=eksik/uyarı, kırmızı=hata). */
+@Composable
+fun StatusDot(color: Color, size: Dp = 10.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(50)).background(color))
+}
+
+/** Küçük renkli kapsül etiket (ör. turuncu "DEMO"): veri gerçek değilse açıkça işaretler. */
+@Composable
+fun StatusBadge(label: String, color: Color) {
+    Text(
+        label.uppercase(),
+        style = eyebrow(12.sp, color),
+        maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.16f))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }
 

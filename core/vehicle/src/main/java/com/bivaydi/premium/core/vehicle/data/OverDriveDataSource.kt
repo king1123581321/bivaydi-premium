@@ -102,6 +102,7 @@ class OverDriveDataSource(
                 turnSignal = TurnSignal.NONE,
                 timestampMs = nowMs,
                 rawReadings = raw,
+                usableKwh = battery.num("usableKwh")?.takeIf { it in 10f..200f },
             )
         }
 
