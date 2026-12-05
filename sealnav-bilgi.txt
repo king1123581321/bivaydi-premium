@@ -1,0 +1,4 @@
+package: name='com.sealnav' versionCode='2025' versionName='0.37.615' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'29'
+launchable-activity: name='com.example.bydcluster.nav.cockpit.CockpitActivity'  label='' icon=''
+native-code: 'arm64-v8a'

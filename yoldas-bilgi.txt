@@ -1,0 +1,4 @@
+package: name='app.yoldas.arac' versionCode='331' versionName='0.15.36' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'28'
+launchable-activity: name='app.yoldas.arac.ui.AnaActivity'  label='' icon=''
+native-code: 'arm64-v8a'

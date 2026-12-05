@@ -1,0 +1,30 @@
+12-05 06:25:07.941   828   828 D MediaPlayerList: Name of package changed: com.sealnav
+12-05 06:25:07.955  1166  2668 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-05 06:25:07.956  1166  2854 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-05 06:25:07.963  1048  1048 D ImsResolver: maybeAddedImsService, packageName: com.sealnav
+12-05 06:25:08.175  3036  3036 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 06:25:08.177  3036  3036 I AndroidRuntime: Using default boot image
+12-05 06:25:08.177  3036  3036 I AndroidRuntime: Leaving lock profiling enabled
+12-05 06:25:08.321  3036  3036 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 06:25:08.321  3036  3036 W Monkey  : args: [-p, com.sealnav, -c, android.intent.category.LAUNCHER, 1]
+12-05 06:25:08.321  3036  3036 W Monkey  :  arg: "com.sealnav"
+12-05 06:25:08.321  3036  3036 W Monkey  : data="com.sealnav"
+12-05 06:25:08.350   556  2211 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.sealnav/com.example.bydcluster.nav.cockpit.CockpitActivity} from uid 2000
+12-05 06:25:08.363   556  2211 V SplashScreenExceptionList: SplashScreen checking exception for package com.sealnav (target sdk:29) -> false
+12-05 06:25:08.374   556   605 I ActivityManager: Start proc 3112:com.sealnav/u0a145 for pre-top-activity {com.sealnav/com.example.bydcluster.nav.cockpit.CockpitActivity}
+12-05 06:25:08.377  3112  3112 W com.sealnav: Unexpected CPU variant for X86 using defaults: x86_64
+12-05 06:25:08.377  3036  3036 I AndroidRuntime: VM exiting with result code 0.
+12-05 06:25:08.535   556  1719 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-05 06:25:08.536   556   604 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-05 06:25:08.536   556   604 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-05 06:25:08.536   556   604 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-05 06:25:08.536   556   604 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.sealnav flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-05 06:25:08.661  3112  3112 V GraphicsEnvironment: ANGLE Developer option for 'com.sealnav' set to: 'default'
+12-05 06:25:09.275   556  2517 I ActivityTaskManager: START u0 {cmp=com.sealnav/com.example.bydcluster.nav.ActivationActivity} from uid 10145
+12-05 06:25:09.751   556   593 W system_server: Failed to determine oat file name for dex location /data/app/~~UYgvV5_iJAXkQm0A13DDvw==/com.sealnav-4TtRxr1AEHKdLQqQ9kYYZg==/base.apk: Dalvik cache directory does not exist
+12-05 06:25:09.751   556   593 I ActivityTaskManager: Displayed com.sealnav/com.example.bydcluster.nav.ActivationActivity: +1s400ms
+12-05 06:25:12.654  3828  3849 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-05 06:25:19.045  5250  5268 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-05 06:25:24.753  5273  5731 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-05 06:25:35.390  1558  1558 I AndroidIME: AbstractIme.onActivate():86 LatinIme.onActivate() : EditorInfo = inputType=Text imeActionName=DONE dump=[inputType=0x81001 imeOptions=0x6 privateImeOptions=null actionLabel=null actionId=0 initialSelStart=0 initialSelEnd=0 initialCapsMode=0x1000 hintText=ACTIVATION CODE label=null packageName=com.sealnav autofillId=1073741824 fieldId=2131296313 fieldName=null extras=null hintLocales=null contentMimeTypes=null ], IncognitoMode = false, DeviceLocked = false
+12-05 06:25:48.673   556  1228 D ContentCapturePerUserService: Notified activity assist data for activity: Token{5ab13ff ActivityRecord{66cb015 u0 com.sealnav/com.example.bydcluster.nav.ActivationActivity t13}} without a session Id

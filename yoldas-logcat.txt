@@ -1,0 +1,54 @@
+12-05 06:25:56.510  1662  1662 I MediaProvider: Invalidating LocalCallingIdentity cache for package app.yoldas.arac. Reason: package android.intent.action.PACKAGE_ADDED
+12-05 06:25:56.545   556   625 E VerityUtils: Failed to measure fs-verity, errno 1: /data/app/~~6LdaV7yuySQsRRB37RmXWQ==/app.yoldas.arac-7xWHa7JtpBAYgBhwYtSOfg==/base.apk
+12-05 06:25:56.557  5407  6291 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.yoldas.arac flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-05 06:25:56.558  5407  6300 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:app.yoldas.arac flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-05 06:25:56.565  1048  1048 D ImsResolver: maybeAddedImsService, packageName: app.yoldas.arac
+12-05 06:25:56.626  6294  6294 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-05 06:25:56.628  6294  6294 I AndroidRuntime: Using default boot image
+12-05 06:25:56.628  6294  6294 I AndroidRuntime: Leaving lock profiling enabled
+12-05 06:25:56.704  6294  6294 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+12-05 06:25:56.704  6294  6294 W Monkey  : args: [-p, app.yoldas.arac, -c, android.intent.category.LAUNCHER, 1]
+12-05 06:25:56.704  6294  6294 W Monkey  :  arg: "app.yoldas.arac"
+12-05 06:25:56.704  6294  6294 W Monkey  : data="app.yoldas.arac"
+12-05 06:25:56.713   556  1160 I ActivityTaskManager: START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=app.yoldas.arac/.ui.AnaActivity} from uid 2000
+12-05 06:25:56.717   556  1160 V SplashScreenExceptionList: SplashScreen checking exception for package app.yoldas.arac (target sdk:28) -> false
+12-05 06:25:56.719   845   900 D StartingSurfaceDrawer: addSplashScreen app.yoldas.arac theme=7f0b000a task=14 suggestType=3
+12-05 06:25:56.733  6294  6294 I AndroidRuntime: VM exiting with result code 0.
+12-05 06:25:56.736   556   605 I ActivityManager: Start proc 6328:app.yoldas.arac/u0a146 for pre-top-activity {app.yoldas.arac/app.yoldas.arac.ui.AnaActivity}
+12-05 06:25:56.986  6328  6328 V GraphicsEnvironment: ANGLE Developer option for 'app.yoldas.arac' set to: 'default'
+12-05 06:25:57.076   556  1160 D ConnectivityService: requestNetwork for uid/pid:10146/6328 activeRequest: null callbackRequest: 129 [NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]] callback flags: 0 priority: 2147483647
+12-05 06:25:57.078   556   767 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.078   556   767 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.078   556   767 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=130, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.538   556   604 I ActivityManager: Deferring FGS notification in legacy app app.yoldas.arac/u0a146 : Notification(channel=arac_calisma shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=service vis=PRIVATE)
+12-05 06:25:57.551   556   593 W system_server: Failed to determine oat file name for dex location /data/app/~~6LdaV7yuySQsRRB37RmXWQ==/app.yoldas.arac-7xWHa7JtpBAYgBhwYtSOfg==/base.apk: Dalvik cache directory does not exist
+12-05 06:25:57.552   556   593 I ActivityTaskManager: Displayed app.yoldas.arac/.ui.AnaActivity: +837ms
+12-05 06:25:57.580   556  2990 D ConnectivityService: requestNetwork for uid/pid:10146/6328 activeRequest: null callbackRequest: 131 [NetworkRequest [ REQUEST id=132, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]] callback flags: 0 priority: 2147483647
+12-05 06:25:57.582   556   767 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=132, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.582   556   767 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=132, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.582   556   767 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=132, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.588   556  1160 W InputManager-JNI: Input channel object '3bb42bb Splash Screen app.yoldas.arac (client)' was disposed without first being removed with the input manager!
+12-05 06:25:57.667   556  3175 D ConnectivityService: requestNetwork for uid/pid:10146/6328 activeRequest: null callbackRequest: 134 [NetworkRequest [ REQUEST id=135, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]] callback flags: 0 priority: 2147483647
+12-05 06:25:57.668   556   767 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=135, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.668   556   767 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=135, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.668   556   767 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=135, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: app.yoldas.arac] ]
+12-05 06:25:57.668  6328  6328 W app.yoldas.arac: type=1400 audit(0.0:58): avc: denied { read } for name="u:object_r:system_boot_reason_prop:s0" dev="tmpfs" ino=247 scontext=u:r:untrusted_app_27:s0:c146,c256,c512,c768 tcontext=u:object_r:system_boot_reason_prop:s0 tclass=file permissive=0 app=app.yoldas.arac
+12-05 06:25:57.705  1662  1882 I MediaProvider: Deleted 1 0 0 0 0 0 0 items on external_primary due to app.yoldas.arac
+12-05 06:25:57.729  1662  3909 I MediaProvider: Invalidating LocalCallingIdentity cache for package app.yoldas.arac. Reason: owned_database_row_deleted:/storage/emulated/0/Yoldas/.yoldas/.nomedia
+12-05 06:25:58.163   556   593 D CompanionDeviceManagerService: onPackageModified(packageName = app.yoldas.arac)
+12-05 06:25:58.172   828   828 D MediaPlayerList: Name of package changed: app.yoldas.arac
+12-05 06:25:58.208  5407  6302 I Fitness : OnPackageChangedOperation got intent: Intent { act=android.intent.action.PACKAGE_CHANGED dat=package:app.yoldas.arac flg=0x45000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) } [CONTEXT service_id=17 ]
+12-05 06:25:58.220  1048  1048 D ImsResolver: maybeAddedImsService, packageName: app.yoldas.arac
+12-05 06:26:02.236  6328  6452 D ProfileInstaller: Installing profile for app.yoldas.arac
+12-05 06:26:02.672  6328  6328 W yoldas-arka-2: type=1400 audit(0.0:59): avc: denied { read } for name="thermal" dev="sysfs" ino=938 scontext=u:r:untrusted_app_27:s0:c146,c256,c512,c768 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0 app=app.yoldas.arac
+12-05 06:26:02.672  6328  6328 W yoldas-arka-2: type=1400 audit(0.0:60): avc: denied { read } for name="thermal" dev="sysfs" ino=938 scontext=u:r:untrusted_app_27:s0:c146,c256,c512,c768 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0 app=app.yoldas.arac
+12-05 06:26:07.546   845   845 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|app.yoldas.arac|1|null|10146
+12-05 06:26:07.546   845   845 D InterruptionStateProvider: No heads up: unimportant notification: 0|app.yoldas.arac|1|null|10146
+12-05 06:26:07.546   845   906 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/app.yoldas.arac
+12-05 06:26:08.707  6328  6339 I app.yoldas.ara: JIT allocated 54KB for compiled code of java.lang.Object app.yoldas.arac.servis.YoldasServisi.i(G3.c)
+12-05 06:26:08.707  6328  6339 I app.yoldas.ara: Compiler allocated 8518KB to compile java.lang.Object app.yoldas.arac.servis.YoldasServisi.i(G3.c)
+12-05 06:26:27.040  6328  6328 W DefaultDispatch: type=1400 audit(0.0:62): avc: denied { read } for name="loadavg" dev="proc" ino=4026532031 scontext=u:r:untrusted_app_27:s0:c146,c256,c512,c768 tcontext=u:object_r:proc_loadavg:s0 tclass=file permissive=0 app=app.yoldas.arac
+12-05 06:26:30.400   847   847 I RequestRoleFragment: Dialog cancelled, role: android.app.role.HOME, package: app.yoldas.arac
+12-05 06:26:30.400   847   847 V RequestRoleFragment: Role request result requestingUid=10146 requestingPackageName=app.yoldas.arac roleName=android.app.role.HOME qualifyingCount=2 currentUid=10133 currentPackageName=com.google.android.apps.nexuslauncher grantedAnotherUid=-1 grantedAnotherPackageName=null result=6
+12-05 06:26:32.676  6328  6328 W yoldas-arka-1: type=1400 audit(0.0:63): avc: denied { read } for name="thermal" dev="sysfs" ino=938 scontext=u:r:untrusted_app_27:s0:c146,c256,c512,c768 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0 app=app.yoldas.arac
+12-05 06:26:32.676  6328  6328 W yoldas-arka-1: type=1400 audit(0.0:64): avc: denied { read } for name="thermal" dev="sysfs" ino=938 scontext=u:r:untrusted_app_27:s0:c146,c256,c512,c768 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0 app=app.yoldas.arac
