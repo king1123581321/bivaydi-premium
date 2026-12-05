@@ -86,6 +86,8 @@ class NavigationController {
     var remainingM by mutableStateOf(0.0)
     var remainingS by mutableStateOf(0.0)
     var speedLimitKmh by mutableStateOf<Int?>(null)
+    /** Gidiş yönünde 700 m içindeki hız kamerası (OSM), yoksa null. */
+    var cameraAhead by mutableStateOf<CameraAhead?>(null)
     var arrived by mutableStateOf(false)
     internal var offRouteCount = 0
 

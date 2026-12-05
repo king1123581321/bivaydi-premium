@@ -137,6 +137,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         remainingMin = if (nav.route != null) (nav.remainingS / 60).toInt() else null,
         eta = nav.etaMs()?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it)) },
         speedLimit = nav.speedLimitKmh,
+        cameraAheadM = nav.cameraAhead?.distanceM,
     )
     val mapSlot: MapSlot = { mod, day ->
         val s by container.vehicle.state.collectAsStateWithLifecycle()
@@ -190,6 +191,32 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             ChargePlanner.advise(nav.remainingM / 1000.0, s.snapshot.rangeKm?.toDouble())
                 ?.takeIf { it != ChargePlanner.Advice.OK }
                 ?.let { container.voice.speak(container.voice.announcer.chargeWarning(it)) }
+        }
+    }
+
+    // OSM hız kameraları: çevredeki liste ~5 km yarıçapta önbelleklenir, araç 2,5 km uzaklaşınca yenilenir;
+    // her saniye gidiş yönündeki en yakın kamera hesaplanır ve bir kez sesli uyarılır.
+    LaunchedEffect(Unit) {
+        var cams: List<com.bivaydi.premium.feature.navigation.SpeedCamera> = emptyList()
+        var fetchedAt: Pair<Double, Double>? = null
+        var lastFetchMs = 0L
+        while (true) {
+            val g = container.vehicle.state.value.gps
+            if (g != null) {
+                val moved = fetchedAt?.let { com.bivaydi.premium.core.vehicle.TelemetryCalculator.haversineMeters(it.first, it.second, g.latitude, g.longitude) }
+                val now = System.currentTimeMillis()
+                if ((moved == null || moved > com.bivaydi.premium.feature.navigation.SpeedCameraWatch.REFRESH_MOVE_M) && now - lastFetchMs > 30_000) {
+                    lastFetchMs = now
+                    runCatching { withContext(Dispatchers.IO) { com.bivaydi.premium.feature.navigation.SpeedCameraClient.fetch(g.latitude, g.longitude) } }
+                        .onSuccess { cams = it; fetchedAt = g.latitude to g.longitude }
+                }
+                val ahead = com.bivaydi.premium.feature.navigation.SpeedCameraWatch.ahead(cams, g.latitude, g.longitude, g.bearing, g.speedKmh)
+                nav.cameraAhead = ahead
+                ahead?.let { a -> container.voice.announcer.cameraWarning(a)?.let { container.voice.speak(it) } }
+            } else {
+                nav.cameraAhead = null
+            }
+            delay(1_000)
         }
     }
 

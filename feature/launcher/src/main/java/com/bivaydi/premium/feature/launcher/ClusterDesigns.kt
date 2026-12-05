@@ -232,6 +232,7 @@ private fun DesignScope.RingsDesign(
         Text("${speed.toInt()}", style = displayNumber(168.su, FontWeight.Light, p.label))
         Text("KM/S", style = eyebrow(22.su, p.secondaryLabel))
         nav.speedLimit?.let { Text("Sınır $it", style = textStyle(20.su, FontWeight.SemiBold, if (speed > it * 1.05f) p.red else p.secondaryLabel)) }
+        nav.cameraAheadM?.let { Text("HIZ KAMERASI · $it m", style = eyebrow(18.su, p.orange)) }
     }
     // Sağ: güç + batarya
     Canvas(Modifier.at(1230, 70, 580, 580)) {
@@ -307,7 +308,7 @@ private fun DesignScope.HorizonDesign(p: ApplePalette, state: VehicleState, nav:
     Column(Modifier.at(640, 60, 640, 380), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("${speed.toInt()}", style = displayNumber(300.su, FontWeight.ExtraLight, p.label))
         Text(
-            "KM/S" + (nav.speedLimit?.let { " · SINIR $it" } ?: ""),
+            "KM/S" + (nav.speedLimit?.let { " · SINIR $it" } ?: "") + (nav.cameraAheadM?.let { " · KAMERA $it M" } ?: ""),
             style = eyebrow(22.su, if (nav.speedLimit != null && speed > nav.speedLimit * 1.05f) p.red else p.secondaryLabel),
         )
     }
@@ -429,6 +430,7 @@ private fun DesignScope.FullMapDesign(p: ApplePalette, state: VehicleState, nav:
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${speed.toInt()}", style = displayNumber(110.su, FontWeight.Light, p.label))
             Text("KM/S", style = eyebrow(18.su, p.secondaryLabel))
+            nav.cameraAheadM?.let { Text("KAMERA $it m", style = eyebrow(16.su, p.orange)) }
         }
         nav.speedLimit?.let { lim ->
             Box(Modifier.size(84.u).clip(RoundedCornerShape(42.u)).background(Color.White), contentAlignment = Alignment.Center) {

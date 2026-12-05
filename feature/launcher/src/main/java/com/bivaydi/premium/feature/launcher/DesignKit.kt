@@ -24,6 +24,8 @@ data class NavSummary(
     val remainingMin: Int? = null,
     val eta: String? = null,
     val speedLimit: Int? = null,
+    /** Önümüzdeki hız kamerasına kalan metre (OSM), yoksa null. */
+    val cameraAheadM: Int? = null,
 )
 
 enum class ClusterDesign(val title: String, val subtitle: String) {

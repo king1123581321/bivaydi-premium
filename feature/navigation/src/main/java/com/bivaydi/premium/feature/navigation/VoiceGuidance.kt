@@ -34,6 +34,18 @@ class VoiceAnnouncer(var turkish: Boolean = true) {
         return build(ins, level == 2)
     }
 
+    // Rota sıfırlansa da korunur: aynı kamera bir sürüşte bir kez söylenir.
+    private val warnedCameras = LinkedHashSet<Long>()
+
+    /** Önümüzdeki hız kamerası; her kamera için bir kez. */
+    fun cameraWarning(a: CameraAhead): String? {
+        if (!warnedCameras.add(a.camera.id)) return null
+        if (warnedCameras.size > 300) warnedCameras.remove(warnedCameras.first())
+        val d = ((a.distanceM + 25) / 50).coerceAtLeast(1) * 50
+        val lim = a.camera.maxSpeedKmh?.let { if (turkish) ", sınır $it" else ", limit $it" } ?: ""
+        return if (turkish) "$d metre sonra hız kamerası$lim" else "Speed camera in $d meters$lim"
+    }
+
     /** Hız sınırı aşımı (≥%10) uyarısı; en fazla 30 sn'de bir. */
     fun speedWarning(speedKmh: Float, limitKmh: Int?, nowMs: Long): String? {
         val limit = limitKmh ?: return null
