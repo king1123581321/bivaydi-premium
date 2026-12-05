@@ -118,7 +118,7 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
                     // Sabit arka görünüm (kullanıcı isteği): kamera aracın tam arkasında, hafif yukarıda.
                     // Modelde ön +Z yönünde; arka -Z.
                     .targetPosition(0f, 0.02f, 0f)
-                    .orbitHomePosition(0f, 0.34f, -2.75f)
+                    .orbitHomePosition(0f, 0.26f, -1.95f)
                     .viewport(1, 1)
                     .zoomSpeed(0.03f)
                     .build(Manipulator.Mode.ORBIT)
@@ -152,7 +152,7 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
                     LightManager.Builder(LightManager.Type.DIRECTIONAL).color(r, g, b).intensity(lux).direction(x, y, z).castShadows(false).build(mv.engine, e)
                     mv.scene.addEntity(e)
                 }
-                dirLight(0.92f, 0.94f, 1.0f, 45_000f, 0f, -0.55f, 0.85f) // arka yüz (kameradan araca)
+                dirLight(0.92f, 0.94f, 1.0f, 25_000f, 0f, -0.55f, 0.85f) // arka yüz (kameradan araca)
                 dirLight(0.58f, 0.36f, 1.0f, 55_000f, 0.9f, -0.15f, 0.25f) // soldan mor kenar
                 dirLight(0.35f, 0.55f, 1.0f, 35_000f, -0.9f, -0.15f, 0.25f) // sağdan mavi kenar
 
