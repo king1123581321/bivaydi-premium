@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<!-- MapLibre GL JS uygulamaya gömülü (CI derlemede assets/maplibre/ içine koyar); yoksa CDN'e düşer -->
+<link rel="stylesheet" href="maplibre/maplibre-gl.css">
+<script src="maplibre/maplibre-gl.js"></script>
+<script>
+  if (typeof maplibregl === 'undefined') {
+    document.write('<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">');
+    document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>');
+  }
+</script>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  body.day{background:#F2F2F7}
+  #map{position:fixed;left:0;top:0;right:0;bottom:0;background:inherit}
+  /* Araç: mavi ok (chevron), beyaz kenar, hafif parıltı */
+  .car{width:44px;height:44px;pointer-events:none}
+  .car svg{width:44px;height:44px;filter:drop-shadow(0 0 10px rgba(10,132,255,.75))}
+  /* OSM / OpenFreeMap atfı görünür kalır, küçük */
+  .maplibregl-ctrl-attrib{font:10px system-ui,sans-serif;background:rgba(17,23,34,.72)!important;color:#8E96A3}
+  .maplibregl-ctrl-attrib a{color:#0A84FF!important}
+  body.day .maplibregl-ctrl-attrib{background:rgba(255,255,255,.78)!important;color:#3C3C43}
+  .maplibregl-ctrl-attrib-button{filter:invert(.6)}
+  #err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#8E96A3;font:15px system-ui;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="err">3D harita yüklenemedi.<br>İnternet bağlantısını kontrol edin.</div>
+<script>
+(function () {
+  function native() { return window.BivaydiBridge || null; }
+  function log(m) { try { console.log('[map3d] ' + m); } catch (e) {} }
+  function fail(m) { log(m); document.getElementById('err').style.display = 'flex'; }
+  window.addEventListener('error', function (e) { log('js hatası: ' + e.message + ' @' + e.lineno); });
+
+  if (typeof maplibregl === 'undefined') { fail('maplibre-gl yüklenemedi'); return; }
+  if (maplibregl.supported && !maplibregl.supported()) { fail('WebGL desteklenmiyor'); return; }
+
+  var STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+  var BLUE = '#0A84FF';
+  var map;
+  try {
+    map = new maplibregl.Map({
+      container: 'map', style: STYLE, center: [28.979, 41.015], zoom: 15, pitch: 60, bearing: 0,
+      maxPitch: 70, attributionControl: false, interactive: false, antialias: false,
+      fadeDuration: 150, maxTileCacheSize: 256,
+    });
+  } catch (e) { fail('harita oluşturulamadı: ' + e); return; }
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+  map.on('error', function (e) { log('harita hatası: ' + (e && e.error && e.error.message ? e.error.message : e)); });
+
+  // WebView ilk anda 0 yükseklikte açılabiliyor: kutu boyutu her değiştiğinde haritayı yeniden ölçtür.
+  function refit() { try { map.resize(); } catch (e) {} }
+  if (window.ResizeObserver) new ResizeObserver(refit).observe(document.getElementById('map'));
+  window.addEventListener('resize', refit);
+  [150, 600, 1500, 3000].forEach(function (t) { setTimeout(refit, t); });
+
+  // ---- durum ----
+  var loaded = false, dayMode = false, mode = 'follow';
+  var last = null;          // {lat, lon, heading, speed}
+  var routeData = [];       // [[lon,lat]...]
+  var originals = {};       // gündüz (orijinal) boya değerleri: layerId|prop -> değer
+
+  // ---- araç işaretçisi ----
+  var el = document.createElement('div');
+  el.className = 'car';
+  el.innerHTML = '<svg viewBox="0 0 44 44"><path d="M22 4 L36 38 L22 30 L8 38 Z" fill="' + BLUE +
+    '" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+  var car = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' })
+    .setLngLat([28.979, 41.015]);
+  var carAdded = false;
+
+  // ---- gece paleti ----
+  var NIGHT = {
+    background: '#05070B', water: '#0B1A2B', land: '#0E1117', park: '#0F1A14',
+    roadMajor: '#3A4352', roadMinor: '#242A34', text: '#C9D1DC', halo: '#05070B',
+    bldgNight: '#1C2230', bldgDay: '#D9DCE3',
+  };
+  function remember(id, prop) {
+    var k = id + '|' + prop;
+    if (!(k in originals)) { try { originals[k] = map.getPaintProperty(id, prop); } catch (e) { originals[k] = undefined; } }
+  }
+  function paint(id, prop, val) {
+    try { remember(id, prop); map.setPaintProperty(id, prop, val); } catch (e) { /* bu katmanda yok: geç */ }
+  }
+  function restoreAll() {
+    Object.keys(originals).forEach(function (k) {
+      var p = k.split('|');
+      try { map.setPaintProperty(p[0], p[1], originals[k]); } catch (e) {}
+    });
+  }
+  function applyPalette() {
+    if (!loaded) return;
+    var layers = (map.getStyle() && map.getStyle().layers) || [];
+    if (dayMode) {
+      restoreAll();
+    } else {
+      layers.forEach(function (l) {
+        var id = l.id, s = id.toLowerCase();
+        if (id.indexOf('bv-') === 0) return;
+        if (l.type === 'background') paint(id, 'background-color', NIGHT.background);
+        else if (l.type === 'fill') {
+          var c = /water|ocean|sea|river|lake/.test(s) ? NIGHT.water
+            : /park|wood|forest|grass|green|landcover|vegetation/.test(s) ? NIGHT.park : NIGHT.land;
+          paint(id, 'fill-color', c);
+          paint(id, 'fill-outline-color', c);
+        } else if (l.type === 'line') {
+          var lc = /water|river|stream|canal/.test(s) ? NIGHT.water
+            : /motorway|trunk|primary|major/.test(s) ? NIGHT.roadMajor
+            : /road|street|highway|minor|secondary|tertiary|service|path|track|bridge|tunnel|link/.test(s) ? NIGHT.roadMinor
+            : null;
+          if (lc) paint(id, 'line-color', lc);
+        } else if (l.type === 'symbol') {
+          paint(id, 'text-color', NIGHT.text);
+          paint(id, 'text-halo-color', NIGHT.halo);
+        }
+      });
+    }
+    // 3D binalar: gündüz açık gri, gece koyu lacivert-gri
+    layers.forEach(function (l) {
+      if (l.type === 'fill-extrusion') {
+        try {
+          map.setPaintProperty(l.id, 'fill-extrusion-color', dayMode ? NIGHT.bldgDay : NIGHT.bldgNight);
+          map.setPaintProperty(l.id, 'fill-extrusion-opacity', dayMode ? 0.85 : 0.9);
+        } catch (e) {}
+      }
+    });
+  }
+
+  function firstSymbolId() {
+    var layers = map.getStyle().layers || [];
+    for (var i = 0; i < layers.length; i++) if (layers[i].type === 'symbol') return layers[i].id;
+    return undefined;
+  }
+
+  function ensureBuildings() {
+    var layers = map.getStyle().layers || [];
+    var has = layers.some(function (l) { return l.type === 'fill-extrusion'; });
+    if (has || !map.getSource('openmaptiles')) return;
+    try {
+      map.addLayer({
+        id: 'bv-buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
+        paint: {
+          'fill-extrusion-color': NIGHT.bldgNight,
+          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, ['coalesce', ['get', 'render_height'], 8]],
+          'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, ['coalesce', ['get', 'render_min_height'], 0]],
+          'fill-extrusion-opacity': 0.9,
+        },
+      }, firstSymbolId());
+      log('3D bina katmanı eklendi');
+    } catch (e) { log('bina katmanı eklenemedi: ' + e); }
+  }
+
+  function routeGeo() {
+    return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: routeData } };
+  }
+  function ensureRoute() {
+    if (map.getSource('bv-route')) return;
+    map.addSource('bv-route', { type: 'geojson', data: routeGeo() });
+    var before = firstSymbolId();
+    map.addLayer({
+      id: 'bv-route-glow', type: 'line', source: 'bv-route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': BLUE, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 10, 17, 30],
+        'line-blur': ['interpolate', ['linear'], ['zoom'], 12, 6, 17, 16], 'line-opacity': 0.45 },
+    }, before);
+    map.addLayer({
+      id: 'bv-route-core', type: 'line', source: 'bv-route',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: { 'line-color': '#3D9BFF', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 17, 12], 'line-opacity': 0.95 },
+    }, before);
+  }
+
+  function speedZoom(kmh) {
+    var t = Math.max(0, Math.min(1, ((kmh || 0) - 20) / 80));
+    return 17.5 - 1.5 * t;
+  }
+  function followPadding() {
+    // Araç ekran yüksekliğinin ~%70'inde dursun: üstten %40 dolgu → merkez (0.4h + h) / 2 = 0.7h
+    var h = map.getContainer().clientHeight || 0;
+    return { top: Math.round(h * 0.4), bottom: 0, left: 0, right: 0 };
+  }
+  function follow(animate) {
+    if (!loaded || !last || mode !== 'follow') return;
+    var opts = {
+      center: [last.lon, last.lat], zoom: speedZoom(last.speed), pitch: 60, bearing: last.heading || 0,
+      padding: followPadding(),
+    };
+    if (animate) { opts.duration = 800; opts.easing = function (t) { return t; }; map.easeTo(opts); }
+    else map.jumpTo(opts);
+  }
+  function overview() {
+    if (!loaded) return;
+    var pts = routeData.slice();
+    if (last) pts.push([last.lon, last.lat]);
+    if (pts.length < 2) { if (last) map.easeTo({ center: [last.lon, last.lat], zoom: 13, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800 }); return; }
+    var b = new maplibregl.LngLatBounds(pts[0], pts[0]);
+    pts.forEach(function (p) { b.extend(p); });
+    map.fitBounds(b, { padding: 60, pitch: 0, bearing: 0, duration: 800, maxZoom: 16 });
+  }
+
+  map.on('load', function () {
+    loaded = true;
+    try { ensureBuildings(); } catch (e) { log('bina: ' + e); }
+    try { ensureRoute(); } catch (e) { log('rota katmanı: ' + e); }
+    applyPalette();
+    refit();
+    log('hazır, maplibre ' + (maplibregl.getVersion ? maplibregl.getVersion() : '?'));
+    if (last) { car.setLngLat([last.lon, last.lat]).setRotation(last.heading || 0); if (!carAdded) { car.addTo(map); carAdded = true; } }
+    if (mode === 'follow') follow(false); else overview();
+    var n = native(); if (n && n.onReady) n.onReady();
+  });
+
+  window.bv3d = {
+    setPosition: function (lat, lon, headingDeg, speedKmh) {
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      var h = isFinite(headingDeg) ? headingDeg : (last ? last.heading : 0);
+      last = { lat: lat, lon: lon, heading: h, speed: isFinite(speedKmh) ? speedKmh : 0 };
+      car.setLngLat([lon, lat]).setRotation(h);
+      if (loaded && !carAdded) { car.addTo(map); carAdded = true; }
+      follow(true);
+    },
+    setRoute: function (coords) {
+      routeData = (coords || []).filter(function (c) { return c && isFinite(c[0]) && isFinite(c[1]); })
+        .map(function (c) { return [c[1], c[0]]; });
+      var s = loaded && map.getSource('bv-route');
+      if (s) s.setData(routeGeo());
+      if (mode === 'overview') overview();
+    },
+    setDay: function (d) {
+      dayMode = !!d;
+      document.body.classList.toggle('day', dayMode);
+      applyPalette();
+    },
+    setMode: function (m) {
+      mode = (m === 'overview') ? 'overview' : 'follow';
+      if (mode === 'follow') follow(true); else overview();
+    },
+    resize: refit,
+  };
+})();
+</script>
+</body>
+</html>

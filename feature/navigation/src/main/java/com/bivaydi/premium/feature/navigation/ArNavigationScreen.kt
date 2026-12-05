@@ -64,6 +64,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bivaydi.premium.core.ui.DiLinkColors
+import com.bivaydi.premium.core.ui.CupertinoSegmented
+import com.bivaydi.premium.core.ui.LocalApplePalette
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.bivaydi.premium.core.ui.TabularDigits
 import com.bivaydi.premium.core.ui.liquidGlass
 import com.bivaydi.premium.core.vehicle.camera.CameraRepository
@@ -84,6 +88,8 @@ import com.bivaydi.premium.feature.navigation.vision.LaneGeometry
 import com.bivaydi.premium.feature.navigation.vision.VisionEngine
 import com.bivaydi.premium.feature.navigation.vision.VisionOverlay
 import com.bivaydi.premium.feature.navigation.vision.VisionStatusChip
+import com.bivaydi.premium.feature.navigation.vision.HorizonCalibrationStore
+import com.bivaydi.premium.feature.navigation.vision.HorizonEstimator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -132,7 +138,8 @@ fun ArNavigationScreen(
     var camIndex by rememberSaveable { mutableStateOf(0) }
     var recording by rememberSaveable { mutableStateOf(true) }
     var voiceOn by rememberSaveable { mutableStateOf(voice.enabled) }
-    var horizon by rememberSaveable { mutableStateOf(0.42f) }
+    // Elle ufuk değeri (▲▼); otomatik moddayken etkin ufuk YZ'den gelir (aşağıda `horizon`).
+    var horizonManual by rememberSaveable { mutableStateOf(0.42f) }
     var texture by remember { mutableStateOf<SurfaceTexture?>(null) }
     var gotFrames by remember { mutableStateOf(false) }
     val camState by dashcam.state.collectAsState()
@@ -140,7 +147,6 @@ fun ArNavigationScreen(
     val vision = remember { VisionEngine(context.applicationContext) }
     val visionModel by vision.modelState.collectAsState()
     val visionResult by vision.result.collectAsState()
-    LaunchedEffect(horizon) { vision.horizonFraction = horizon }
 
     // Sürüş asistanı UYARILARI (tahmine dayalı): yalnız kısa ton / TTS / görsel; araca hiçbir komut yok.
     val assist = remember { AssistBrain(laneEdgeFraction = 0.22f) }
@@ -188,6 +194,32 @@ fun ArNavigationScreen(
     val camId = camInfo?.id
     val rotStore = remember { CameraRotationStore(context.applicationContext) }
     var rotation by remember(camId) { mutableIntStateOf(camInfo?.let { rotStore.get(it.id, it.sensorOrientation) } ?: 0) }
+
+    // Otomatik ufuk/sapma kalibrasyonu: düz yolda şerit çizgilerinin kaybolma noktasından öğrenilir,
+    // kamera başına saklanır. ▲▼ o kamera için elle moda geçirir.
+    val horizonStore = remember { HorizonCalibrationStore(context.applicationContext) }
+    val horizonAi = remember(camId) {
+        HorizonEstimator().also { est -> camId?.let { horizonStore.learned(it) }?.let { est.seed(it.horizonFraction, it.yawOffsetFraction) } }
+    }
+    var horizonAuto by remember(camId) { mutableStateOf(camId?.let { !horizonStore.isManual(it) } ?: true) }
+    var aiHorizon by remember(camId) { mutableStateOf(horizonAi.horizonFraction) }
+    var aiYaw by remember(camId) { mutableStateOf(horizonAi.yawOffsetFraction) }
+    LaunchedEffect(camId) { camId?.let { horizonStore.manualHorizon(it) }?.let { horizonManual = it } }
+    LaunchedEffect(horizonAi) {
+        vision.result.collect { r ->
+            if (!r.running || !horizonAi.offer(r, speedNow)) return@collect
+            aiHorizon = horizonAi.horizonFraction
+            aiYaw = horizonAi.yawOffsetFraction
+            val h = aiHorizon
+            if (camId != null && h != null && horizonAi.acceptedCount % 20 == 0) {
+                horizonStore.saveLearned(camId, h, aiYaw ?: 0f)
+            }
+        }
+    }
+    val horizonTarget = if (horizonAuto) (aiHorizon ?: horizonManual) else horizonManual
+    val horizon by animateFloatAsState(horizonTarget, tween(if (horizonAuto) 900 else 150), label = "horizon")
+    val yawOffset by animateFloatAsState(if (horizonAuto) (aiYaw ?: 0f) else 0f, tween(900), label = "yaw")
+    LaunchedEffect(horizon) { vision.horizonFraction = horizon }
     var textureView by remember { mutableStateOf<TextureView?>(null) }
     val bufferSize = (camState as? DashcamState.Recording)?.size ?: (camState as? DashcamState.Previewing)?.size
     fun applyTransform() {
@@ -204,6 +236,10 @@ fun ArNavigationScreen(
     }
     DisposableEffect(Unit) { onDispose { dashcam.stop() } }
     LaunchedEffect(voiceOn) { voice.enabled = voiceOn }
+    // Ekran modu (kalıcı): 0 Kamera, 1 3D Harita, 2 Hibrit. 3D'de kamera/kayıt sürer, yalnız çizilmez.
+    val arPrefs = remember { context.getSharedPreferences("bivaydi_ar", android.content.Context.MODE_PRIVATE) }
+    var arMode by remember { mutableIntStateOf(arPrefs.getInt("ar_mode", 0).coerceIn(0, 2)) }
+    val mapDay = !LocalApplePalette.current.dark
 
     val ins = c.liveInstruction
     val g = state.gps
@@ -245,12 +281,17 @@ fun ArNavigationScreen(
         // Kamera yoksa / Camera2'ye kapalıysa / kare gelmiyorsa: 3D perspektif yol simülasyonu.
         val simulated = camId == null || camState is DashcamState.Error || !gotFrames
         // YZ döngüsü yalnız gerçek kamera karesi varken ve bu ekran görünürken; çıkınca yorumlayıcı kapanır.
-        LaunchedEffect(vision, simulated) { vision.prepare(); if (!simulated) vision.runWhileVisible { textureView } }
+        LaunchedEffect(vision, simulated, arMode == 1) {
+            vision.prepare()
+            // 3D Harita modunda kamera görünmez: YZ döngüsü çalışmaz (kamera/kayıt sürer).
+            if (!simulated && arMode != 1) vision.runWhileVisible { textureView }
+        }
         // Şerit güveni yeterliyse kurdeleyi algılanan şerit ortasına yanal kaydır; değilse eski davranış (0 m).
         val laneYNorm = horizon + (1f - horizon) * 0.75f
         val laneShiftTarget = if (!simulated && visionResult.laneConfidence >= 0.5f) {
             visionResult.laneCenterOffsetAt(laneYNorm)?.let { dx ->
-                LaneGeometry.lateralMeters(dx, laneYNorm, horizon, maxWidth.value, maxHeight.value, ArCamera().heightM)
+                // Kamera sapması (yaw) kurdeleye ayrıca piksel kaydırma olarak uygulanıyor: burada çıkar, iki kez sayılmasın.
+                LaneGeometry.lateralMeters(dx - yawOffset, laneYNorm, horizon, maxWidth.value, maxHeight.value, ArCamera().heightM)
             }?.toFloat()?.coerceIn(-1.8f, 1.8f) ?: 0f
         } else 0f
         val laneShiftM by animateFloatAsState(laneShiftTarget, tween(400), label = "laneShift")
@@ -261,22 +302,29 @@ fun ArNavigationScreen(
             }
         }
 
+        // 1a) 3D Harita modu: kameranın yerine tam ekran MapLibre 3D harita (kamera arkada çalışmaya devam eder)
+        if (arMode == 1) Map3DPanel(g, c.route?.coordinates, mapDay, Modifier.fillMaxSize())
+
         // 1b) Görüntü YZ katmanı (kameranın üstünde, manevra kartının altında)
-        if (!simulated) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
-        VisionStatusChip(
+        if (!simulated && arMode != 1) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
+        if (arMode != 1) VisionStatusChip(
             visionModel, visionResult, cameraLive = !simulated,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 104.dp),
         )
 
-        // 2) AR katmanı
-        Canvas(Modifier.fillMaxSize()) {
+        // 2) AR katmanı (yalnız kamera görünürken)
+        if (arMode != 1) Canvas(Modifier.fillMaxSize()) {
             val cam = ArCamera(horizonFraction = horizon.toDouble(), lateralOffsetM = -laneShiftM.toDouble())
             val r = c.route
             val real = if (r != null && g != null && g.speedKmh > 4f && g.accuracyM in 0f..35f) {
                 ArProjector.pathAhead(r.coordinates, c.nearestIndex, g.latitude, g.longitude, g.bearing.toDouble())
             } else emptyList()
             val path = if (real.size >= 3) real else ArProjector.syntheticPath(bend.toDouble(), turnAt.toDouble())
+            // Öğrenilen kamera sapması: sonsuzdaki noktalar için sabit yatay piksel kayması.
+            val yawPx = if (simulated) 0f else yawOffset * size.width
+            drawContext.transform.translate(yawPx, 0f)
             drawRibbon(path, cam, phase)
+            drawContext.transform.translate(-yawPx, 0f)
             // ufuk çizgisi ipucu
             val hy = size.height * horizon
             drawLine(
@@ -317,6 +365,14 @@ fun ArNavigationScreen(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Görünüm: Kamera · 3D · Hibrit (kalıcı)
+            CupertinoSegmented(
+                options = listOf("Kamera", "3D", "Hibrit"),
+                selected = arMode,
+                onSelect = { m -> arMode = m; arPrefs.edit().putInt("ar_mode", m).apply() },
+                modifier = Modifier.liquidGlass(16.dp),
+                large = wide, // dikeyde dar: manevra kartıyla çakışmasın
+            )
             c.speedLimitKmh?.let { SpeedLimitSign(it, over = state.displaySpeedKmh > it * 1.05f) }
             if (!state.isDemo && c.route != null) {
                 ChargePlanner.advise(c.remainingM / 1000.0, state.snapshot.rangeKm?.toDouble())?.let { a ->
@@ -380,21 +436,52 @@ fun ArNavigationScreen(
             RoundIcon(Icons.Rounded.Map, DiLinkColors.TextPrimary, onClick = onOpenMap)
         }
 
-        // Ufuk kalibrasyonu (kamera montaj yüksekliğine göre)
-        Column(
+        // Ufuk kalibrasyonu (kamera montaj yüksekliğine göre) — 3D Harita modunda gizli
+        if (arMode != 1) Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.End,
         ) {
-            RoundIcon(null, DiLinkColors.TextPrimary, label = "▲") { horizon = (horizon - 0.02f).coerceAtLeast(0.2f) }
-            RoundIcon(null, DiLinkColors.TextPrimary, label = "▼") { horizon = (horizon + 0.02f).coerceAtMost(0.7f) }
+            val chipText = when {
+                !horizonAuto -> "Ufuk: elle · otomatiğe dön"
+                aiHorizon != null -> "Ufuk: otomatik"
+                else -> "Ufuk: öğreniliyor…"
+            }
+            Text(
+                chipText, fontSize = 11.sp, maxLines = 1,
+                color = if (horizonAuto) DiLinkColors.TextSecondary else DiLinkColors.TextPrimary,
+                modifier = Modifier.liquidGlass(12.dp)
+                    .clickable(enabled = !horizonAuto) {
+                        horizonAuto = true
+                        camId?.let { horizonStore.setManual(it, false) }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+            // ▲▼: o kamera için elle moda geç (o anki etkin ufuktan başlayarak) ve kaydet.
+            fun nudge(delta: Float) {
+                horizonManual = ((if (horizonAuto) horizon else horizonManual) + delta).coerceIn(0.2f, 0.7f)
+                horizonAuto = false
+                camId?.let { horizonStore.setManual(it, true, horizonManual) }
+            }
+            RoundIcon(null, DiLinkColors.TextPrimary, label = "▲") { nudge(-0.02f) }
+            RoundIcon(null, DiLinkColors.TextPrimary, label = "▼") { nudge(0.02f) }
         }
 
-        // 5) Sağ alt: etkileşimli mini harita (dokun: yakınlaştır, basılı tut: tam harita)
-        MiniMap(
+        // 5) Sağ alt: Kamera modunda etkileşimli mini harita (dokun: yakınlaştır, basılı tut: tam harita);
+        //    Hibrit modda büyük yuvarlak 3D harita; 3D modda harita zaten tam ekran.
+        if (arMode == 0) MiniMap(
             state = state, controller = c, onOpenMap = onOpenMap,
             modifier = Modifier.align(Alignment.BottomEnd)
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
                 .size(if (wide) 220.dp else 180.dp),
+        )
+        if (arMode == 2) Map3DPanel(
+            g, c.route?.coordinates, mapDay,
+            Modifier.align(Alignment.BottomEnd)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
+                // ~%38 × %40: sağ ortadaki ufuk ▲▼ düğmeleriyle çakışmasın
+                .fillMaxWidth(0.38f).fillMaxHeight(0.40f)
+                .clip(RoundedCornerShape(28.dp)),
         )
     }
 }

@@ -49,6 +49,15 @@ jobs:
           mkdir -p "$D" && cp package/dist/leaflet.js package/dist/leaflet.css "$D/" && cp -r package/dist/images "$D/" && cp package/LICENSE "$D/LICENSE.txt"
           ls -la "$D"
 
+      - name: MapLibre GL JS'i uygulamaya göm (BSD-3, 3D harita)
+        run: |
+          W="$RUNNER_TEMP/maplibre" && rm -rf "$W" && mkdir -p "$W" && cd "$W"
+          npm pack maplibre-gl@4.7.1 --silent && tar xzf maplibre-gl-4.7.1.tgz
+          D="$GITHUB_WORKSPACE/feature/navigation/src/main/assets/maplibre"
+          mkdir -p "$D" && cp package/dist/maplibre-gl.js package/dist/maplibre-gl.css "$D/"
+          if [ -f package/LICENSE.txt ]; then cp package/LICENSE.txt "$D/LICENSE.txt"; else cp package/LICENSE* "$D/LICENSE.txt"; fi
+          ls -la "$D"
+
       - name: Uygulama içi güncelleme adresi (Oracle sunucusu)
         if: runner.environment == 'self-hosted'
         run: |
