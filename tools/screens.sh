@@ -63,6 +63,10 @@ sleep 4
 go --ez debug_3d true --es tab vehicle
 shot 15b-arac-3d-tani 10
 go --ez debug_3d false --es tab media
+sleep 3
+go --ez debug_visual true --es tab navigation
+shot 17b-harita-tani 14
+go --ez debug_visual false --es tab media
 go --es tab hud
 shot 16-gosterge-ve-hud 8
 go --es tab navigation

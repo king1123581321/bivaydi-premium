@@ -200,3 +200,8 @@ fun DemoBadge(modifier: Modifier = Modifier, text: String = "DEMO VERİ") {
 
 /** Bu kompozisyon gösterge ekranında (Presentation) mı çiziliyor? Canlı CarPlay haritası yalnız orada istenir. */
 val LocalOnCluster = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** Yalnız ekran görüntüsü testlerinde tanı amaçlı görsel işaretler (ör. WebView zeminini kırmızı yap). */
+object VisualDebug {
+    @Volatile var enabled = false
+}

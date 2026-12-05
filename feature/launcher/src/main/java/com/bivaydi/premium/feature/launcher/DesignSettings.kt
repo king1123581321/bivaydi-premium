@@ -78,8 +78,20 @@ fun ClusterDialScreen(
     onMirror: () -> Unit,
     onHandToCarPlay: () -> Unit,
     modifier: Modifier = Modifier,
+    /** (bağlı mı, açıklama): aracın gerçek göstergesine bağlantı durumu. */
+    clusterStatus: Pair<Boolean, String>? = null,
 ) {
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        clusterStatus?.let { (ok, text) ->
+            Row(
+                Modifier.fillMaxWidth().appleMaterial(p, 22.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.bivaydi.premium.core.ui.StatusDot(if (ok) p.green else p.orange, 12.dp)
+                Text(text, style = textStyle(16.sp, FontWeight.Medium, p.label))
+            }
+        }
         // Önizleme (gerçek 1920×720 oranı)
         ClusterDesignView(
             design, p, state, nav, paintArgb, centerMap, mapSlot,

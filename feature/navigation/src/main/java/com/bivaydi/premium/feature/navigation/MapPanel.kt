@@ -68,7 +68,10 @@ fun MapPanel(
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                setBackgroundColor(if (day) 0xFFF2F2F7.toInt() else 0xFF000000.toInt())
+                setBackgroundColor(
+                    if (com.bivaydi.premium.core.ui.VisualDebug.enabled) 0xFFFF0000.toInt()
+                    else if (day) 0xFFF2F2F7.toInt() else 0xFF000000.toInt(),
+                )
                 addJavascriptInterface(
                     PanelBridge(Handler(Looper.getMainLooper())) {
                         ready = true
@@ -89,7 +92,10 @@ fun MapPanel(
                         return true
                     }
                 }
-                loadUrl("https://appassets.androidplatform.net/assets/map.html")
+                loadUrl(
+                    "https://appassets.androidplatform.net/assets/map.html" +
+                        if (com.bivaydi.premium.core.ui.VisualDebug.enabled) "?debug=1" else "",
+                )
                 web = this
             }
         },

@@ -115,13 +115,15 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
             TextureView(c).also { tv ->
                 val ui = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK).apply { isOpaque = false }
                 val manip = Manipulator.Builder()
-                    .targetPosition(0f, -0.08f, 0f)
-                    .orbitHomePosition(1.75f, 0.5f, 1.95f)
+                    // Sabit arka görünüm (kullanıcı isteği): kamera aracın tam arkasında, hafif yukarıda.
+                    // Modelde ön +Z yönünde; arka -Z.
+                    .targetPosition(0f, 0.02f, 0f)
+                    .orbitHomePosition(0f, 0.34f, -2.75f)
                     .viewport(1, 1)
                     .zoomSpeed(0.03f)
                     .build(Manipulator.Mode.ORBIT)
                 val mv = ModelViewer(tv, uiHelper = ui, manipulator = manip)
-                tv.setOnTouchListener(mv)
+                // Döndürme kapalı: araç hep aynı açıdan görünür.
                 mv.view.blendMode = View.BlendMode.TRANSLUCENT
                 // Filament'in standart (her GPU'da sınanmış) yolu: hafif son işleme = ton eşleme + FXAA.
                 // MSAA + son işleme kapalı, "blitLow" çözümleme gölgelendiricisine düşüyor ve bazı
@@ -129,7 +131,8 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
                 mv.view.isPostProcessingEnabled = true
                 mv.view.antiAliasing = View.AntiAliasing.FXAA
                 mv.view.multiSampleAntiAliasingOptions = mv.view.multiSampleAntiAliasingOptions.apply { enabled = false }
-                mv.view.bloomOptions = mv.view.bloomOptions.apply { enabled = false }
+                // Stop lambası şeridi hafif parlasın (düşük maliyetli bloom).
+                mv.view.bloomOptions = mv.view.bloomOptions.apply { enabled = true; strength = 0.12f; resolution = 256; levels = 6 }
                 mv.view.ambientOcclusionOptions = mv.view.ambientOcclusionOptions.apply { enabled = false }
                 mv.view.dithering = View.Dithering.NONE
                 mv.view.dynamicResolutionOptions = mv.view.dynamicResolutionOptions.apply { enabled = false }
@@ -139,18 +142,19 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier, on
                 }
                 if (CarStageDebug.redBackdrop) mv.view.blendMode = View.BlendMode.OPAQUE
                 mv.scene.skybox = null
-                // Stüdyo ışığı: SH dolgu ışığı + üstten yumuşak anahtar + yandan kenar ışığı.
+                // Koyu stüdyo (arka görünüm): loş dolgu + arka yüzü aydınlatan yumuşak anahtar + soldan mor, sağdan mavi kenar.
                 mv.scene.indirectLight = IndirectLight.Builder()
-                    .irradiance(1, floatArrayOf(0.85f, 0.88f, 0.95f))
-                    .intensity(38_000f)
+                    .irradiance(1, floatArrayOf(0.78f, 0.8f, 0.9f))
+                    .intensity(20_000f)
                     .build(mv.engine)
-                val rim = EntityManager.get().create()
-                LightManager.Builder(LightManager.Type.DIRECTIONAL)
-                    .color(0.75f, 0.85f, 1.0f)
-                    .intensity(60_000f)
-                    .direction(-0.8f, -0.2f, -0.6f)
-                    .build(mv.engine, rim)
-                mv.scene.addEntity(rim)
+                fun dirLight(r: Float, g: Float, b: Float, lux: Float, x: Float, y: Float, z: Float) {
+                    val e = EntityManager.get().create()
+                    LightManager.Builder(LightManager.Type.DIRECTIONAL).color(r, g, b).intensity(lux).direction(x, y, z).castShadows(false).build(mv.engine, e)
+                    mv.scene.addEntity(e)
+                }
+                dirLight(0.92f, 0.94f, 1.0f, 45_000f, 0f, -0.55f, 0.85f) // arka yüz (kameradan araca)
+                dirLight(0.58f, 0.36f, 1.0f, 55_000f, 0.9f, -0.15f, 0.25f) // soldan mor kenar
+                dirLight(0.35f, 0.55f, 1.0f, 35_000f, -0.9f, -0.15f, 0.25f) // sağdan mavi kenar
 
                 val buf = ByteBuffer.allocateDirect(glb.size).order(ByteOrder.nativeOrder())
                 buf.put(glb)

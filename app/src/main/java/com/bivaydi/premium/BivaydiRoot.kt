@@ -43,6 +43,7 @@ import com.bivaydi.premium.feature.launcher.NavSummary
 import com.bivaydi.premium.feature.launcher.WeatherClient
 import com.bivaydi.premium.feature.launcher.WeatherNow
 import com.bivaydi.premium.feature.launcher.resolveDriveMode
+import com.bivaydi.premium.feature.launcher.ShowResult
 import com.bivaydi.premium.feature.navigation.MapPanel
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.paletteFor
@@ -285,6 +286,40 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         }
     }
 
+    // Göstergeye otomatik bağlan: DiLink 5'te paylaşımlı gösterge ekranı ("shared_…_0") ancak direksiyon
+    // menüsünden "Full/Small screen navi" seçilince ortaya çıkar. 3 sn'de bir bakılır; ekran belirince bağlanılır,
+    // kaybolunca bırakılır. CarPlay (DiPlay) göstergeyi aldıysa dokunulmaz. Başarısız denemeler 30 sn'de bir tekrarlanır.
+    var clusterStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    LaunchedEffect(yieldToCarPlay) {
+        var lastFailMs = 0L
+        while (true) {
+            val layout = ClusterLayout.entries.getOrElse(container.settings.clusterLayout.value) { ClusterLayout.MAP }
+            val profile = ClusterSizeProfile.entries.getOrElse(container.settings.clusterProfile.value) { ClusterSizeProfile.INCH_10_25 }
+            val all = runCatching { cluster.listDisplays(layout) }.getOrDefault(emptyList())
+            val best = all.firstOrNull { it.rank <= 3 }
+            val act = cluster.active.value
+            val activeId = (act as? ShowResult.ViaPresentation)?.displayId ?: (act as? ShowResult.ViaActivity)?.displayId
+            val carPlayHasIt = yieldToCarPlay && DiPlayBridge.isInstalled(context) && DiPlayBridge.iPhoneOnUsb(context)
+            val now = System.currentTimeMillis()
+            clusterStatus = when {
+                carPlayHasIt -> true to "Gösterge şu an CarPlay'de (DiPlay)"
+                best == null -> {
+                    if (activeId != null && all.none { it.displayId == activeId }) cluster.dismiss()
+                    false to ("Gösterge ekranı görünmüyor. Direksiyondaki gösterge menüsünden navigasyonu " +
+                        "\"Full screen navi\" ya da \"Small screen navi\" yapın; ekran belirince otomatik bağlanır." +
+                        if (all.isNotEmpty()) " (Görülen ekranlar: ${all.joinToString { it.name }})" else "")
+                }
+                activeId == best.displayId -> true to "Göstergeye bağlı · ${best.name}"
+                now - lastFailMs < 30_000 -> clusterStatus ?: (false to "Göstergeye bağlanılamadı")
+                else -> when (val r = cluster.show(best.displayId, layout, profile, container.settings.projectionFps.value, projected)) {
+                    is ShowResult.Failed -> { lastFailMs = now; false to "Göstergeye bağlanılamadı: ${r.message}" }
+                    else -> true to "Göstergeye bağlı · ${best.name}"
+                }
+            }
+            delay(3_000)
+        }
+    }
+
     fun mirrorToCluster() {
         val layout = ClusterLayout.entries.getOrElse(container.settings.clusterLayout.value) { ClusterLayout.MAP }
         val profile = ClusterSizeProfile.entries.getOrElse(container.settings.clusterProfile.value) { ClusterSizeProfile.INCH_10_25 }
@@ -347,7 +382,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 appearance = appearance, centerMap = ringsCenterMap, yieldToCarPlay = yieldToCarPlay, mapSlot = mapSlot,
                 onDesign = { st.setClusterDesign(it.ordinal) }, onAppearance = st::setAppearance,
                 onCenterMap = st::setRingsCenterMap, onYieldToCarPlay = st::setYieldClusterToCarPlay,
-                onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay, modifier = m,
+                onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay,
+                clusterStatus = clusterStatus, modifier = m,
             )
             "ar" -> ArNavigationScreen(
                 state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,

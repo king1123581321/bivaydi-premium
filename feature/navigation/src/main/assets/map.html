@@ -46,6 +46,13 @@
   var tileLayer = tiles('dark_all').addTo(map);
   var dayMode = false;
   console.log('bivaydi map ready, leaflet ' + L.version);
+  // Tanı: 5 sn sonra görünüm/harita boyutu ve yüklü karo sayısı; ?debug=1 ise zemin kırmızı (WebView çiziliyor mu?)
+  if (location.search.indexOf('debug=1') >= 0) { document.body.style.background = '#f00'; document.getElementById('map').style.background = 'rgba(255,0,0,.5)'; }
+  setTimeout(function () {
+    var s = map.getSize();
+    console.log('tanı: pencere ' + innerWidth + 'x' + innerHeight + ', harita ' + s.x + 'x' + s.y + ', zoom ' + map.getZoom() +
+      ', yüklü karo ' + document.querySelectorAll('.leaflet-tile-loaded').length + ', css ' + (getComputedStyle(document.querySelector('.leaflet-pane')).position));
+  }, 5000);
 
   var car = null, accuracy = null, route = null, dest = null, follow = true;
   var stations = L.layerGroup().addTo(map);
