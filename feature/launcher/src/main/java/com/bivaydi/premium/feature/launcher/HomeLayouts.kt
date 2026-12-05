@@ -109,13 +109,13 @@ fun HomeHost(
 ) {
     BoxWithConstraints(modifier) {
         if (maxHeight > maxWidth) {
-            PortraitHome(data, mode, palette, onOpen, onEdit)
+            PortraitHome(data, mode, palette, mapSlot, onOpen, onEdit)
         } else {
             DesignCanvas(HW, HH, Modifier.fillMaxSize()) {
                 when (style) {
-                    LauncherStyle.STUDIO -> StudioHome(data, mode, palette, onOpen, onEdit)
+                    LauncherStyle.STUDIO -> StudioHome(data, mode, palette, mapSlot, onOpen, onEdit)
                     LauncherStyle.SPLIT -> SplitHome(data, mode, palette, mapSlot, onOpen, onEdit)
-                    LauncherStyle.GRID -> GridHome(data, mode, palette, onOpen, onEdit)
+                    LauncherStyle.GRID -> GridHome(data, mode, palette, mapSlot, onOpen, onEdit)
                 }
             }
         }
@@ -326,7 +326,7 @@ private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize:
 // ---------------------------------------------------------------- L1 · Stüdyo
 
 @Composable
-private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePalette, onOpen: (String) -> Unit, onEdit: () -> Unit) {
+private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePalette, mapSlot: MapSlot, onOpen: (String) -> Unit, onEdit: () -> Unit) {
     Box(
         Modifier.at(0, 0, 1720, 1040).background(
             if (p.dark) Brush.radialGradient(listOf(Color(0xFF1D2636), Color(0xFF0A0D14), Color.Black), center = Offset(1000f * k, 780f * k), radius = 1200f * k)
@@ -345,7 +345,7 @@ private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePale
     TopRight(p, data, mode, onEdit, Modifier.align(Alignment.TopEnd).offset((-30).u, 36.u))
     // zemin çizgisi + araç
     Box(Modifier.at(500, 690, 1180, 2).background(Brush.horizontalGradient(listOf(Color.Transparent, p.separator, Color.Transparent))))
-    CarStage(data.paintArgb, p.dark, Modifier.at(440, 220, 1260, 560))
+    Box(Modifier.at(700, 200, 1000, 560).clip(RoundedCornerShape(44.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
     // widget şeridi
     Row(Modifier.at(0, 850, 1720, 180), horizontalArrangement = Arrangement.spacedBy(20.u)) {
         MediaCard(p, Modifier.weight(1.3f).fillMaxSize(), onOpen)
@@ -396,7 +396,7 @@ private fun DesignScope.SplitHome(data: HomeData, mode: DriveMode, p: ApplePalet
     }
     Column(Modifier.at(1084, 0, 636, 1040), verticalArrangement = Arrangement.spacedBy(20.u)) {
         Box(Modifier.fillMaxWidth().height(340.u).appleMaterial(p, 40.u).clickable { onOpen("cluster") }) {
-            CarStage(data.paintArgb, p.dark, Modifier.fillMaxSize().padding(top = 60.u, start = 20.u, end = 20.u))
+            Box(Modifier.fillMaxSize().padding(top = 60.u, start = 20.u, end = 20.u).clip(RoundedCornerShape(36.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
             Column(Modifier.padding(28.u)) {
                 Text("${data.state.rangeText()} km", style = displayNumber(46.su, FontWeight.SemiBold, p.label))
                 PersonalRange.line(data.state.isDemo, data.personalRangeKm)?.let { (text, real) ->
@@ -422,7 +422,7 @@ private fun DesignScope.SplitHome(data: HomeData, mode: DriveMode, p: ApplePalet
 // ---------------------------------------------------------------- L3 · Izgara
 
 @Composable
-private fun DesignScope.GridHome(data: HomeData, mode: DriveMode, p: ApplePalette, onOpen: (String) -> Unit, onEdit: () -> Unit) {
+private fun DesignScope.GridHome(data: HomeData, mode: DriveMode, p: ApplePalette, mapSlot: MapSlot, onOpen: (String) -> Unit, onEdit: () -> Unit) {
     val clock = rememberClockText()
     val date = SimpleDateFormat("EEEE d MMMM", Locale("tr", "TR")).format(Date())
     Row(Modifier.at(20, 0, 1680, 80), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.u)) {
@@ -445,7 +445,7 @@ private fun DesignScope.GridHome(data: HomeData, mode: DriveMode, p: ApplePalett
                 Text("SEAL U EV", style = eyebrow(15.su, p.secondaryLabel))
                 RangeHeader(p, data, 150)
             }
-            CarStage(data.paintArgb, p.dark, Modifier.align(Alignment.Center).offset(y = 120.u).fillMaxWidth().aspectRatio(2.1f))
+            Box(Modifier.align(Alignment.Center).offset(y = 120.u).fillMaxWidth().aspectRatio(2.1f).clip(RoundedCornerShape(36.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
         }
         Column(Modifier.weight(2f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(24.u)) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.u)) {
@@ -464,7 +464,7 @@ private fun DesignScope.GridHome(data: HomeData, mode: DriveMode, p: ApplePalett
 // ---------------------------------------------------------------- dikey (9:16)
 
 @Composable
-private fun PortraitHome(data: HomeData, mode: DriveMode, p: ApplePalette, onOpen: (String) -> Unit, onEdit: () -> Unit) {
+private fun PortraitHome(data: HomeData, mode: DriveMode, p: ApplePalette, mapSlot: MapSlot, onOpen: (String) -> Unit, onEdit: () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -475,7 +475,7 @@ private fun PortraitHome(data: HomeData, mode: DriveMode, p: ApplePalette, onOpe
                 RangeHeader(p, data, 150)
             }
             TopRight(p, data, mode, onEdit, Modifier.align(Alignment.TopEnd).offset((-20).u, 20.u))
-            CarStage(data.paintArgb, p.dark, Modifier.at(60, 230, 900, 320))
+            Box(Modifier.at(60, 230, 900, 320).clip(RoundedCornerShape(36.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
         }
         DesignCanvas(1000f, 900f, Modifier.fillMaxWidth().aspectRatio(1000f / 900f)) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.u)) {

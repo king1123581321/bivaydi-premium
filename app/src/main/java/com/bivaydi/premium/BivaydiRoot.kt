@@ -153,12 +153,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     )
     val mapSlot: MapSlot = { mod, day ->
         val s by container.vehicle.state.collectAsStateWithLifecycle()
-        // Gösterge ekranında: DiPlay canlı CarPlay haritasını paylaşıyorsa o, yoksa kendi haritamız.
-        if (com.bivaydi.premium.core.ui.LocalOnCluster.current) {
-            com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m -> MapPanel(s.gps, nav.route?.coordinates, day, m) }
-        } else {
-            MapPanel(s.gps, nav.route?.coordinates, day, mod)
-        }
+        // CarPlay bağlı ve DiPlay canlı haritayı paylaşıyorsa (gösterge + ana ekran) CarPlay haritası ve rotası,
+        // değilse kendi haritamız. DiPlay her görünüm için ayrı çözücü açar; ekranda aynı anda en fazla 2 harita olur.
+        com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m -> MapPanel(s.gps, nav.route?.coordinates, day, m) }
     }
 
     // Hava durumu (Open-Meteo), 20 dk'da bir.
