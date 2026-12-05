@@ -78,6 +78,9 @@ class DashcamLoopController(
         outputDir.listFiles { f -> f.extension == "mp4" }?.sortedByDescending { it.lastModified() } ?: emptyList()
 
     @SuppressLint("MissingPermission")
+    /** Kayıt dosyasına yazılacak dönüş (derece); null = kameranın bildirdiği SENSOR_ORIENTATION. */
+    @Volatile var orientationOverride: Int? = null
+
     fun start(cameraId: String, texture: SurfaceTexture, record: Boolean, preferHevc: Boolean) {
         handler.post {
             closeInternal()
@@ -180,7 +183,7 @@ class DashcamLoopController(
         val rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
         val first = newFile()
         currentFile = first
-        val orientation = runCatching {
+        val orientation = orientationOverride ?: runCatching {
             manager?.getCameraCharacteristics(cameraId)?.get(CameraCharacteristics.SENSOR_ORIENTATION)
         }.getOrNull() ?: 0
         rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)

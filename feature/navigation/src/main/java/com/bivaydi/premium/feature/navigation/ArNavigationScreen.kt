@@ -1,5 +1,10 @@
 package com.bivaydi.premium.feature.navigation
 
+import com.bivaydi.premium.core.vehicle.camera.CameraTransform
+import com.bivaydi.premium.core.vehicle.camera.CameraRotationStore
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.ScreenRotation
 import android.graphics.SurfaceTexture
 import android.view.TextureView
 import androidx.compose.animation.core.LinearEasing
@@ -108,6 +113,7 @@ fun ArNavigationScreen(
     modifier: Modifier = Modifier,
 ) {
     val c = controller
+    val context = LocalContext.current
     val camList = remember { cameras.cameras() }
     var camIndex by rememberSaveable { mutableStateOf(0) }
     var recording by rememberSaveable { mutableStateOf(true) }
@@ -117,9 +123,22 @@ fun ArNavigationScreen(
     var gotFrames by remember { mutableStateOf(false) }
     val camState by dashcam.state.collectAsState()
 
-    val camId = camList.getOrNull(camIndex % maxOf(1, camList.size))?.id
+    val camInfo = camList.getOrNull(camIndex % maxOf(1, camList.size))
+    val camId = camInfo?.id
+    val rotStore = remember { CameraRotationStore(context.applicationContext) }
+    var rotation by remember(camId) { mutableIntStateOf(camInfo?.let { rotStore.get(it.id, it.sensorOrientation) } ?: 0) }
+    var textureView by remember { mutableStateOf<TextureView?>(null) }
+    val bufferSize = (camState as? DashcamState.Recording)?.size ?: (camState as? DashcamState.Previewing)?.size
+    fun applyTransform() {
+        val tv = textureView ?: return
+        val bw = bufferSize?.width ?: 1920
+        val bh = bufferSize?.height ?: 1080
+        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), bw, bh, rotation))
+    }
+    LaunchedEffect(textureView, rotation, bufferSize) { applyTransform() }
     LaunchedEffect(texture, camId, recording) {
         val t = texture
+        dashcam.orientationOverride = rotation
         if (t != null && camId != null) dashcam.start(camId, t, recording, preferHevc = false)
     }
     DisposableEffect(Unit) { onDispose { dashcam.stop() } }
@@ -146,9 +165,10 @@ fun ArNavigationScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 TextureView(ctx).apply {
+                    textureView = this
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { texture = st }
-                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { texture = st; applyTransform() }
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = applyTransform()
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                             texture = null
                             dashcam.stop()
@@ -249,6 +269,12 @@ fun ArNavigationScreen(
                 recording = !recording
             }
             if (camList.size > 1) RoundIcon(Icons.Rounded.Cameraswitch, DiLinkColors.TextPrimary) { camIndex = (camIndex + 1) % camList.size }
+            // Kamera yan/ters görünüyorsa: her dokunuş 90° döndürür, kamera başına kaydedilir (kayıt da aynı yönde olur).
+            if (camId != null) RoundIcon(Icons.Rounded.ScreenRotation, DiLinkColors.TextPrimary) {
+                rotation = CameraRotationStore.normalize(rotation + 90)
+                rotStore.set(camId, rotation)
+                dashcam.orientationOverride = rotation
+            }
             RoundIcon(Icons.Rounded.Map, DiLinkColors.TextPrimary, onClick = onOpenMap)
         }
 
