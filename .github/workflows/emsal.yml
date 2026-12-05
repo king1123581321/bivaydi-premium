@@ -2,6 +2,8 @@ name: Emsal uygulama incelemesi (emülatör)
 on:
   push:
     branches: [emsal-inceleme]
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ${{ fromJSON(vars.BUILD_RUNNER || '"ubuntu-latest"') }}
