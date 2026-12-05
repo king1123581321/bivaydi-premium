@@ -16,6 +16,8 @@ android {
         val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
         versionCode = 200 + run
         versionName = "2.$run"
+        // Uygulama içi güncelleme adresi: CI, sunucuda elle kurulan tools/oracle/update-server.sh dosyasından okur; boşsa kapalı.
+        buildConfigField("String", "UPDATE_URL", "\"${System.getenv("BIVAYDI_UPDATE_URL") ?: ""}\"")
         // DiLink 5.0 (Qualcomm, 64-bit) — yalnız arm64: APK boyutu yarıya iner.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -75,7 +77,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get() }
     packaging {
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.kotlin_module", "DebugProbesKt.bin", "/kotlin/**") }

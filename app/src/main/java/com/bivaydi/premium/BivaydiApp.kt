@@ -33,6 +33,8 @@ class AppContainer(app: Application) {
     val connectivity = ConnectivityDiagnostics(app)
     val mdns = MdnsDiagnosticsScanner(app)
     val hud = HudBroadcaster(app)
+    /** Uygulama içi güncelleme (sahibinin Oracle sunucusu). */
+    val updater = com.bivaydi.premium.AppUpdater(app)
     val routeServer = RouteHttpServer(8765) { RouteInbox.submit(it) }
     /** Türkçe/İngilizce TextToSpeech sesli yönlendirme (ilk kullanımda başlatılır). */
     val voice by lazy { VoiceGuide(app) }

@@ -1,5 +1,13 @@
 package com.bivaydi.premium
 
+import com.bivaydi.premium.core.ui.PillButton
+import com.bivaydi.premium.core.ui.textStyle
+import com.bivaydi.premium.core.ui.appleMaterial
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -428,6 +436,49 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 )
             }
         }
+        UpdateBanner(container.updater)
     }
+    }
+}
+
+/** Yeni sürüm bildirimi: açılışta ve 6 saatte bir sunucuya bakar; "Güncelle" → indir, doğrula, Android kurulum penceresi. */
+@Composable
+private fun UpdateBanner(updater: AppUpdater) {
+    val st by updater.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var dismissed by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            updater.check()
+            delay(6 * 60 * 60 * 1000L)
+        }
+    }
+    val p = LocalApplePalette.current
+    val text: String; val action: String?
+    when (val s = st) {
+        is AppUpdater.State.Available -> {
+            if (dismissed == s.versionCode) return
+            text = "Yeni sürüm ${s.versionName} hazır"; action = "Güncelle"
+        }
+        is AppUpdater.State.Downloading -> { text = "Güncelleme indiriliyor %${s.percent}"; action = null }
+        AppUpdater.State.NeedsPermission -> { text = "Ayarlarda \"bilinmeyen uygulamaları yükle\" iznini verip tekrar deneyin"; action = "Tekrar dene" }
+        AppUpdater.State.Installing -> { text = "Kurulum penceresinde \"Yükle\"ye basın"; action = null }
+        is AppUpdater.State.Failed -> { text = "Güncelleme: ${s.message}"; action = "Tekrar dene" }
+        else -> return
+    }
+    androidx.compose.ui.window.Popup(alignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Row(
+            androidx.compose.ui.Modifier.padding(top = 18.dp).appleMaterial(p, 26.dp)
+                .padding(horizontal = 22.dp, vertical = 12.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Text(text, style = textStyle(17.sp, androidx.compose.ui.text.font.FontWeight.SemiBold, p.label))
+            action?.let { label -> PillButton(label, onClick = { scope.launch { updater.downloadAndInstall() } }, primary = true) }
+            (st as? AppUpdater.State.Available)?.let { a ->
+                androidx.compose.material3.Text("Sonra", style = textStyle(15.sp, androidx.compose.ui.text.font.FontWeight.Medium, p.secondaryLabel),
+                    modifier = androidx.compose.ui.Modifier.clickable { dismissed = a.versionCode })
+            }
+        }
     }
 }

@@ -90,6 +90,13 @@ jobs:
           mkdir -p "$D" && cp package/dist/leaflet.js package/dist/leaflet.css "$D/" && cp -r package/dist/images "$D/" && cp package/LICENSE "$D/LICENSE.txt"
           ls -la "$D"
 
+      - name: Uygulama içi güncelleme adresi (Oracle sunucusu)
+        if: runner.environment == 'self-hosted'
+        run: |
+          # Adres, sunucuda elle kurulan dosyadan okunur (tools/oracle/update-server.sh); yoksa güncelleme kapalı kalır.
+          F="$HOME/.config/bivaydi/update_url"
+          if [ -s "$F" ]; then echo "BIVAYDI_UPDATE_URL=$(cat "$F")" >> "$GITHUB_ENV"; else echo "Güncelleme sunucusu kurulmamış."; fi
+
       - name: Birim testleri (JUnit)
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
@@ -152,6 +159,21 @@ jobs:
           git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "release APK ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" apk-builds
+
+      - name: Güncelleme klasörüne kopyala (araçtaki uygulama buradan günceller)
+        if: runner.environment == 'self-hosted' && github.event_name != 'pull_request'
+        run: |
+          D=$(cat "$HOME/.config/bivaydi/update_dir" 2>/dev/null || true)
+          [ -n "$D" ] && [ -d "$D" ] || { echo "Güncelleme sunucusu kurulmamış; atlandı."; exit 0; }
+          VC=$(grep -o "versionCode='[0-9]*'" out/badging.txt | grep -o "[0-9]*")
+          VN=$(grep -o "versionName='[^']*'" out/badging.txt | cut -d"'" -f2)
+          cp out/bivaydi-premium-release.apk "$D/bivaydi-$VC.apk.tmp" && mv "$D/bivaydi-$VC.apk.tmp" "$D/bivaydi-$VC.apk"
+          SHA=$(sha256sum "$D/bivaydi-$VC.apk" | cut -d' ' -f1); SIZE=$(stat -c%s "$D/bivaydi-$VC.apk")
+          NOTES=$(git log -1 --format=%s | head -c 400 | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read().strip()))')
+          printf '{"versionCode":%s,"versionName":"%s","url":"bivaydi-%s.apk","sha256":"%s","size":%s,"notes":%s}\n' \
+            "$VC" "$VN" "$VC" "$SHA" "$SIZE" "$NOTES" > "$D/latest.json.tmp" && mv "$D/latest.json.tmp" "$D/latest.json"
+          ls -1t "$D"/bivaydi-*.apk | tail -n +4 | xargs -r rm -f
+          echo "Güncelleme klasörüne kondu: $VN ($VC)"
 
       # ---- İsteğe bağlı: emülatörde ekran görüntüleri (commit mesajında [screens]) ----
       - name: Ekran görüntüsü APK'sı (x86_64 dahil)
