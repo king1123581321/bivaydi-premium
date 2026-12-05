@@ -27,6 +27,10 @@
 -keep class com.google.android.filament.** { *; }
 -dontwarn com.google.android.filament.**
 
+# TensorFlow Lite (JNI; GPU temsilcisi bilerek eklenmedi → eksik sınıf uyarıları susturulur)
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.gpu.**
+
 # Diğer
 -dontwarn org.jetbrains.annotations.**
 -dontwarn javax.annotation.**

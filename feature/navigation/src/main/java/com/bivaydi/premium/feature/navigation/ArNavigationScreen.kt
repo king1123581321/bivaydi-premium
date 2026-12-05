@@ -72,6 +72,10 @@ import com.bivaydi.premium.core.vehicle.camera.DashcamState
 import com.bivaydi.premium.core.vehicle.hud.HudInstruction
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.model.VehicleState
+import com.bivaydi.premium.feature.navigation.vision.LaneGeometry
+import com.bivaydi.premium.feature.navigation.vision.VisionEngine
+import com.bivaydi.premium.feature.navigation.vision.VisionOverlay
+import com.bivaydi.premium.feature.navigation.vision.VisionStatusChip
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -122,6 +126,11 @@ fun ArNavigationScreen(
     var texture by remember { mutableStateOf<SurfaceTexture?>(null) }
     var gotFrames by remember { mutableStateOf(false) }
     val camState by dashcam.state.collectAsState()
+    // Cihaz üstü görüntü YZ (araç algılama + şerit); yalnız görsel ipucu, araca komut yok.
+    val vision = remember { VisionEngine(context.applicationContext) }
+    val visionModel by vision.modelState.collectAsState()
+    val visionResult by vision.result.collectAsState()
+    LaunchedEffect(horizon) { vision.horizonFraction = horizon }
 
     val camInfo = camList.getOrNull(camIndex % maxOf(1, camList.size))
     val camId = camInfo?.id
@@ -183,6 +192,16 @@ fun ArNavigationScreen(
         )
         // Kamera yoksa / Camera2'ye kapalıysa / kare gelmiyorsa: 3D perspektif yol simülasyonu.
         val simulated = camId == null || camState is DashcamState.Error || !gotFrames
+        // YZ döngüsü yalnız gerçek kamera karesi varken ve bu ekran görünürken; çıkınca yorumlayıcı kapanır.
+        LaunchedEffect(vision, simulated) { vision.prepare(); if (!simulated) vision.runWhileVisible { textureView } }
+        // Şerit güveni yeterliyse kurdeleyi algılanan şerit ortasına yanal kaydır; değilse eski davranış (0 m).
+        val laneYNorm = horizon + (1f - horizon) * 0.75f
+        val laneShiftTarget = if (!simulated && visionResult.laneConfidence >= 0.5f) {
+            visionResult.laneCenterOffsetAt(laneYNorm)?.let { dx ->
+                LaneGeometry.lateralMeters(dx, laneYNorm, horizon, maxWidth.value, maxHeight.value, ArCamera().heightM)
+            }?.toFloat()?.coerceIn(-1.8f, 1.8f) ?: 0f
+        } else 0f
+        val laneShiftM by animateFloatAsState(laneShiftTarget, tween(400), label = "laneShift")
         val roadPhase by flow.animateFloat(0f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "road")
         if (simulated) {
             Canvas(Modifier.fillMaxSize()) {
@@ -190,9 +209,16 @@ fun ArNavigationScreen(
             }
         }
 
+        // 1b) Görüntü YZ katmanı (kameranın üstünde, manevra kartının altında)
+        if (!simulated) VisionOverlay(visionResult, Modifier.fillMaxSize())
+        VisionStatusChip(
+            visionModel, visionResult, cameraLive = !simulated,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 104.dp),
+        )
+
         // 2) AR katmanı
         Canvas(Modifier.fillMaxSize()) {
-            val cam = ArCamera(horizonFraction = horizon.toDouble())
+            val cam = ArCamera(horizonFraction = horizon.toDouble(), lateralOffsetM = -laneShiftM.toDouble())
             val r = c.route
             val real = if (r != null && g != null && g.speedKmh > 4f && g.accuracyM in 0f..35f) {
                 ArProjector.pathAhead(r.coordinates, c.nearestIndex, g.latitude, g.longitude, g.bearing.toDouble())
@@ -213,7 +239,7 @@ fun ArNavigationScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            ManeuverCard(ins, hasRoute = c.route != null, status = c.status, gpsReady = g != null, onOpenMap = onOpenMap)
+            ManeuverCard(ins, hasRoute = c.route != null, status = c.status, gpsReady = g != null, onOpenMap = onOpenMap, lanes = c.liveLanes)
         }
 
         // Sağ üst: hız sınırı + şarj önerisi
@@ -428,7 +454,10 @@ private fun Path.smoothThrough(pts: List<Offset>, move: Boolean) {
 }
 
 @Composable
-private fun ManeuverCard(ins: HudInstruction?, hasRoute: Boolean, status: String?, gpsReady: Boolean, onOpenMap: () -> Unit) {
+private fun ManeuverCard(
+    ins: HudInstruction?, hasRoute: Boolean, status: String?, gpsReady: Boolean, onOpenMap: () -> Unit,
+    lanes: List<Lane> = emptyList(),
+) {
     Row(
         Modifier.widthIn(max = 520.dp).liquidGlass(28.dp).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -449,6 +478,9 @@ private fun ManeuverCard(ins: HudInstruction?, hasRoute: Boolean, status: String
                     },
                     fontSize = 18.sp, maxLines = 1, color = DiLinkColors.TextSecondary,
                 )
+                if (lanes.isNotEmpty()) {
+                    LaneRow(lanes, Modifier.padding(top = 6.dp), color = DiLinkColors.TextPrimary)
+                }
             }
         } else {
             Column(Modifier.clickable(onClick = onOpenMap)) {

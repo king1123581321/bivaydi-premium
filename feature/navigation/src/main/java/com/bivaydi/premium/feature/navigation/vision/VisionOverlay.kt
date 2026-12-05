@@ -1,0 +1,117 @@
+package com.bivaydi.premium.feature.navigation.vision
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bivaydi.premium.core.ui.DiLinkColors
+import com.bivaydi.premium.core.ui.TabularDigits
+import com.bivaydi.premium.core.ui.liquidGlass
+import kotlin.math.roundToInt
+
+private const val NEAR_M = 15f
+private const val FAR_M = 40f
+
+/** Kutu/etiket tonu: önde + yakın → turuncu, uzak/bilinmiyor → gri, diğer → yumuşak beyaz. Alarm/ses yok. */
+private fun toneFor(d: Detection): Color {
+    val dist = d.distanceM
+    return when {
+        dist != null && d.aheadInLane && dist < NEAR_M -> DiLinkColors.Orange
+        dist == null || dist > FAR_M -> DiLinkColors.TextSecondary
+        else -> Color.White.copy(alpha = 0.85f)
+    }
+}
+
+/**
+ * Algılanan araç/yayaların çevresine ince yuvarlatılmış kutular ve "≈ 23 m" etiketleri; algılanan şerit
+ * çizgileri soluk kesikli çizgi. Mesafeler tek kameradan TAHMİNDİR ("≈"); güvenlik uyarısı değildir.
+ */
+@Composable
+fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier) {
+    if (!result.running) return
+    BoxWithConstraints(modifier) {
+        val wPx = constraints.maxWidth.toFloat()
+        val hPx = constraints.maxHeight.toFloat()
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 1.5.dp.toPx()
+            val corner = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+            for (d in result.detections) {
+                val b = d.box
+                val tone = toneFor(d)
+                drawRoundRect(
+                    color = tone.copy(alpha = if (tone == DiLinkColors.Orange) 0.95f else 0.7f),
+                    topLeft = Offset(b.left * size.width, b.top * size.height),
+                    size = Size(b.width * size.width, b.height * size.height),
+                    cornerRadius = corner,
+                    style = Stroke(stroke),
+                )
+            }
+            if (result.laneConfidence >= 0.35f) {
+                val a = (0.15f + 0.35f * result.laneConfidence).coerceAtMost(0.5f)
+                for (line in listOf(result.laneLeft, result.laneRight)) {
+                    if (line.size < 2) continue
+                    val p = Path().apply {
+                        moveTo(line[0].x * size.width, line[0].y * size.height)
+                        for (i in 1 until line.size) lineTo(line[i].x * size.width, line[i].y * size.height)
+                    }
+                    drawPath(p, Color.White.copy(alpha = a), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+                }
+            }
+        }
+        for (d in result.detections.filter { it.distanceM != null }) {
+            val dist = d.distanceM ?: 0f
+            val tone = toneFor(d)
+            val x = (d.box.left * wPx).roundToInt()
+            val y = (d.box.top * hPx).roundToInt()
+            Text(
+                "≈ ${dist.roundToInt()} m",
+                style = TabularDigits,
+                fontSize = 12.sp,
+                color = if (tone == DiLinkColors.Orange) Color.Black else Color.White,
+                modifier = Modifier
+                    .offset { IntOffset(x, (y - 24.dp.roundToPx()).coerceAtLeast(0)) }
+                    .background(tone.copy(alpha = if (tone == DiLinkColors.Orange) 0.92f else 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+/** Küçük durum çipi: "AI: model indiriliyor %…" / "AI: 4 araç · 31 ms" / "AI: kapalı (model yok)". */
+@Composable
+fun VisionStatusChip(model: ModelState, result: VisionResult, cameraLive: Boolean, modifier: Modifier = Modifier) {
+    val text = when (model) {
+        is ModelState.Downloading -> if (model.progress >= 0) "AI: model indiriliyor %${model.progress}" else "AI: model indiriliyor…"
+        is ModelState.Ready -> when {
+            !cameraLive -> "AI: beklemede (kamera yok)"
+            result.running -> "AI: ${result.detections.size} araç · ${result.inferenceMs} ms"
+            else -> "AI: başlatılıyor…"
+        }
+        ModelState.Missing, is ModelState.Failed -> "AI: kapalı (model yok)"
+    }
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        color = DiLinkColors.TextSecondary,
+        maxLines = 1,
+        modifier = modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
+    )
+}

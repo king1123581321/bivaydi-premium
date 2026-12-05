@@ -24,6 +24,8 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
+    // Araç içi görüntü YZ (yalnız çekirdek yorumlayıcı; gpu/support/task YOK → APK < 15 MB)
+    implementation(libs.tensorflow.lite)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)

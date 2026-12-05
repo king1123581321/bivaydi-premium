@@ -178,7 +178,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
 
     // Sesli yönlendirme (uzak / yakın / şimdi bantları)
     LaunchedEffect(nav.liveInstruction, nav.stepIndex) {
-        container.voice.onInstruction(nav.stepIndex, nav.liveInstruction)
+        container.voice.onInstruction(nav.stepIndex, nav.liveInstruction, nav.liveLanes)
     }
 
     // Yeni rota: anonsları sıfırla, menzil yeterli mi bir kez söyle (yalnızca doğrulanmış veriyle).

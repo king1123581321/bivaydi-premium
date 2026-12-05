@@ -14,7 +14,16 @@ data class RouteStep(
     val distanceM: Double,
     val latitude: Double,
     val longitude: Double,
+    /** Manevraya yaklaşırken şeritler (soldan sağa). OSRM şerit verisi yoksa boş. */
+    val lanes: List<Lane> = emptyList(),
 )
+
+/**
+ * Tek şerit (OSRM `intersections[].lanes[]`). [indications] OSRM değerleri:
+ * "left", "slight left", "sharp left", "straight", "slight right", "right", "sharp right", "uturn", "none".
+ * [valid]: bu şerit sıradaki manevra için kullanılabilir mi.
+ */
+data class Lane(val indications: List<String>, val valid: Boolean)
 
 data class RouteResult(
     val distanceM: Double,
@@ -154,10 +163,36 @@ object RouteParser {
                     distanceM = st.optDouble("distance", 0.0),
                     latitude = loc.optDouble(1),
                     longitude = loc.optDouble(0),
+                    lanes = maneuverLanes(st),
                 )
             }
         }
         return RouteResult(route.optDouble("distance", 0.0), route.optDouble("duration", 0.0), coords, steps)
+    }
+
+    /**
+     * Manevra kavşağındaki yaklaşma şeritleri. OSRM'de bir adımın `intersections[0]`'ı manevra
+     * noktasının kendisidir (konumu `maneuver.location` ile aynı) ve `lanes` dizisi o kavşağa
+     * yaklaşırken yoldaki şeritleri soldan sağa verir. Veri yoksa boş liste (uydurma yok).
+     */
+    internal fun maneuverLanes(step: JSONObject): List<Lane> {
+        val first = step.optJSONArray("intersections")?.optJSONObject(0) ?: return emptyList()
+        return parseLanes(first.optJSONArray("lanes"))
+    }
+
+    internal fun parseLanes(arr: org.json.JSONArray?): List<Lane> {
+        if (arr == null || arr.length() == 0) return emptyList()
+        val out = ArrayList<Lane>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: return emptyList()
+            val ind = o.optJSONArray("indications")
+            val list = ArrayList<String>()
+            if (ind != null) for (j in 0 until ind.length()) {
+                ind.optString(j).trim().takeIf { it.isNotEmpty() }?.let { list += it }
+            }
+            out += Lane(list.ifEmpty { listOf("none") }, o.optBoolean("valid", false))
+        }
+        return out
     }
 
     private val socketNames = mapOf(

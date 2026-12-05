@@ -82,6 +82,8 @@ class NavigationController {
     var status by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
     var liveInstruction by mutableStateOf<HudInstruction?>(null)
+    /** Sıradaki manevranın şeritleri (soldan sağa); yalnız manevraya ≤[LANES_SHOW_M] kala dolu. */
+    var liveLanes by mutableStateOf<List<Lane>>(emptyList())
     var nearestIndex by mutableIntStateOf(0)
     var remainingM by mutableStateOf(0.0)
     var remainingS by mutableStateOf(0.0)
@@ -92,7 +94,7 @@ class NavigationController {
     internal var offRouteCount = 0
 
     fun clear() {
-        destination = null; route = null; stepIndex = 0; liveInstruction = null; status = null; offRouteCount = 0
+        destination = null; route = null; stepIndex = 0; liveInstruction = null; liveLanes = emptyList(); status = null; offRouteCount = 0
         nearestIndex = 0; remainingM = 0.0; remainingS = 0.0; arrived = false
     }
 
@@ -154,6 +156,7 @@ class NavigationController {
     private companion object {
         const val RETRY_MS = 15_000L
         const val REROUTE_MIN_GAP_MS = 15_000L
+        const val LANES_SHOW_M = 800.0
     }
 
     /**
@@ -164,6 +167,7 @@ class NavigationController {
         val r = route
         if (r == null || r.steps.isEmpty()) {
             liveInstruction = null
+            liveLanes = emptyList()
             return needsInitialRoute()
         }
         var idx = stepIndex.coerceIn(0, r.steps.lastIndex)
@@ -172,6 +176,8 @@ class NavigationController {
         val step = r.steps[idx]
         val d = dist(g, step.latitude, step.longitude)
         liveInstruction = HudInstruction(step.maneuver, d.toInt(), step.street, step.roundaboutExit)
+        val lanes = if (d <= LANES_SHOW_M) step.lanes else emptyList()
+        if (lanes != liveLanes) liveLanes = lanes
 
         val near = RouteProgress.nearestIndex(r.coordinates, g.latitude, g.longitude, nearestIndex)
         nearestIndex = near

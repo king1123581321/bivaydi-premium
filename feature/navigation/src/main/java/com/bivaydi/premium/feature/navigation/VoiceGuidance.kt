@@ -13,11 +13,73 @@ import java.util.Locale
  */
 class VoiceAnnouncer(var turkish: Boolean = true) {
     private val spokenLevel = HashMap<Int, Int>()
+    private val laneSpoken = HashSet<Int>()
     private var lastSpeedWarnMs = 0L
 
     fun reset() {
         spokenLevel.clear()
+        laneSpoken.clear()
         lastSpeedWarnMs = 0L
+    }
+
+    /** Şerit önerisi: her adım için bir kez, manevraya ≤[LANE_BAND_M] kala (ve "şimdi" bandından önce). */
+    fun laneAdviceFor(stepIndex: Int, distanceM: Int, lanes: List<Lane>): String? {
+        if (distanceM > LANE_BAND_M || distanceM <= 60 || stepIndex in laneSpoken) return null
+        val advice = laneAdvice(lanes) ?: return null
+        laneSpoken += stepIndex
+        return advice
+    }
+
+    /**
+     * Hangi şeritte olunmalı? Şeritler soldan sağa. Hepsi geçerliyse, hiçbiri geçerli değilse
+     * ya da şerit verisi yoksa null (söylenecek anlamlı bir şey yok).
+     */
+    fun laneAdvice(lanes: List<Lane>): String? {
+        val n = lanes.size
+        if (n < 2) return null
+        val ok = lanes.indices.filter { lanes[it].valid }
+        if (ok.isEmpty() || ok.size == n) return null
+        val k = ok.size
+        val first = ok.first()
+        val last = ok.last()
+        val contiguous = last - first + 1 == k
+        return if (contiguous) {
+            when {
+                first == 0 -> sidePhrase(left = true, k)
+                last == n - 1 -> sidePhrase(left = false, k)
+                else -> if (turkish) {
+                    if (k == 1) "Ortadaki şeridi kullanın" else "Ortadaki şeritleri kullanın"
+                } else {
+                    if (k == 1) "Use the middle lane" else "Use the middle lanes"
+                }
+            }
+        } else {
+            // Bitişik olmayan geçerli şeritler: hepsini kapsayan kenar grubunu söyle.
+            when {
+                last < n - 1 -> groupPhrase(left = true, last + 1)
+                first > 0 -> groupPhrase(left = false, n - first)
+                else -> if (turkish) "İşaretli şeritlerden birini kullanın" else "Use one of the marked lanes"
+            }
+        }
+    }
+
+    private fun sidePhrase(left: Boolean, k: Int): String = if (turkish) {
+        val side = if (left) "Soldaki" else "Sağdaki"
+        if (k == 1) "$side şeridi kullanın" else "$side ${countWord(k)} şeridi kullanın"
+    } else {
+        val side = if (left) "left" else "right"
+        if (k == 1) "Use the $side lane" else "Use the $k $side lanes"
+    }
+
+    private fun groupPhrase(left: Boolean, span: Int): String = if (turkish) {
+        "${if (left) "Sol" else "Sağ"} ${countWord(span)} şeritten birini kullanın"
+    } else {
+        "Use one of the $span ${if (left) "left" else "right"} lanes"
+    }
+
+    private fun countWord(k: Int): String = when (k) {
+        2 -> "iki"; 3 -> "üç"; 4 -> "dört"; 5 -> "beş"; 6 -> "altı"; 7 -> "yedi"; 8 -> "sekiz"
+        else -> k.toString()
     }
 
     fun phraseFor(stepIndex: Int, ins: HudInstruction): String? {
@@ -60,6 +122,11 @@ class VoiceAnnouncer(var turkish: Boolean = true) {
         ChargePlanner.Advice.TIGHT ->
             if (turkish) "Menzil sınırda, şarj istasyonlarını kontrol edin." else "Range is tight, check charging stations."
         ChargePlanner.Advice.OK -> if (turkish) "Menzil yeterli." else "Range is sufficient."
+    }
+
+    companion object {
+        /** Şerit önerisinin söylendiği bant (m). */
+        const val LANE_BAND_M = 600
     }
 
     fun build(ins: HudInstruction, now: Boolean): String {
@@ -158,9 +225,12 @@ class VoiceGuide(context: Context) {
         runCatching { tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bivaydi-" + text.hashCode()) }
     }
 
-    fun onInstruction(stepIndex: Int, ins: HudInstruction?) {
+    fun onInstruction(stepIndex: Int, ins: HudInstruction?, lanes: List<Lane> = emptyList()) {
         if (ins == null) return
-        speak(announcer.phraseFor(stepIndex, ins))
+        val phrase = announcer.phraseFor(stepIndex, ins)
+        val lane = announcer.laneAdviceFor(stepIndex, ins.distanceMeters, lanes)
+        // speak() QUEUE_FLUSH kullanır: iki cümle aynı anda çıkarsa biri diğerini kesmesin diye birleştir.
+        speak(listOfNotNull(phrase, lane).joinToString(". ").ifBlank { null })
     }
 
     fun shutdown() {
