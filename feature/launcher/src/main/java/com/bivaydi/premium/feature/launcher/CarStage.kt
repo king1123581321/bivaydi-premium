@@ -108,9 +108,16 @@ private fun Filament3DCar(glb: ByteArray, paintArgb: Int, modifier: Modifier) {
                 val mv = ModelViewer(tv, uiHelper = ui, manipulator = manip)
                 tv.setOnTouchListener(mv)
                 mv.view.blendMode = View.BlendMode.TRANSLUCENT
-                // Araç ünitesinde akıcılık: tam ekran son işleme yok, kenar yumuşatma MSAA ile.
-                mv.view.isPostProcessingEnabled = false
-                mv.view.multiSampleAntiAliasingOptions = mv.view.multiSampleAntiAliasingOptions.apply { enabled = true; sampleCount = 4 }
+                // Filament'in standart (her GPU'da sınanmış) yolu: hafif son işleme = ton eşleme + FXAA.
+                // MSAA + son işleme kapalı, "blitLow" çözümleme gölgelendiricisine düşüyor ve bazı
+                // GPU'larda (SwiftShader dahil) aracı hiç çizmiyordu.
+                mv.view.isPostProcessingEnabled = true
+                mv.view.antiAliasing = View.AntiAliasing.FXAA
+                mv.view.multiSampleAntiAliasingOptions = mv.view.multiSampleAntiAliasingOptions.apply { enabled = false }
+                mv.view.bloomOptions = mv.view.bloomOptions.apply { enabled = false }
+                mv.view.ambientOcclusionOptions = mv.view.ambientOcclusionOptions.apply { enabled = false }
+                mv.view.dithering = View.Dithering.NONE
+                mv.view.dynamicResolutionOptions = mv.view.dynamicResolutionOptions.apply { enabled = false }
                 mv.renderer.clearOptions = mv.renderer.clearOptions.apply { clear = true }
                 mv.scene.skybox = null
                 // Stüdyo ışığı: SH dolgu ışığı + üstten yumuşak anahtar + yandan kenar ışığı.

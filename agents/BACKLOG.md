@@ -1,7 +1,7 @@
 # İş listesi (yönetici yapay zeka günceller)
 
 ## 3D araç (vehicle-3d)
-- [ ] Emülatörde 3D araç görünmüyor (Filament "blitLow" gölgelendirici hatası, SwiftShader/ANGLE). Nedeni bul; gerçek GPU'da da riskliyse çözüm uygula (ör. opak TextureView + arka plan rengi, farklı blendMode, Filament sürümü).
+- [~] Emülatörde 3D araç görünmüyor (MSAA+son işlemesiz blitLow yolu kaldırıldı, doğrulanıyor) (Filament "blitLow" gölgelendirici hatası, SwiftShader/ANGLE). Nedeni bul; gerçek GPU'da da riskliyse çözüm uygula (ör. opak TextureView + arka plan rengi, farklı blendMode, Filament sürümü).
 - [ ] Araç sahnesine stüdyo zemini yansıması ve yumuşak gölge; yavaş otomatik dönüş (parmakla döndürülebilir kalsın).
 - [ ] Boya rengi seçimi gerçekten modele uygulanıyor mu doğrula (malzeme adları "BYD_Song_Plus_Car_Paint_*").
 
