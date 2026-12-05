@@ -91,4 +91,16 @@ class AppSettings(context: Context) {
     private val _yieldClusterToCarPlay = boolFlow("yield_cluster_carplay", true)
     val yieldClusterToCarPlay: StateFlow<Boolean> = _yieldClusterToCarPlay.asStateFlow()
     fun setYieldClusterToCarPlay(v: Boolean) { prefs.edit().putBoolean("yield_cluster_carplay", v).apply(); _yieldClusterToCarPlay.value = v }
+
+    // ---- Sürüş asistanı UYARILARI (yalnız görsel + ses; araca komut yok) ----
+    /** AR ekranında şerit dışına çıkma uyarısı (kısa ton + kenar parlaması). */
+    // Varsayılan kapalı: araçtan sinyal bilgisi gelene kadar şerit değiştirirken de uyarırdı.
+    private val _assistLaneWarning = boolFlow("assist_lane_warning", false)
+    val assistLaneWarning: StateFlow<Boolean> = _assistLaneWarning.asStateFlow()
+    fun setAssistLaneWarning(v: Boolean) { prefs.edit().putBoolean("assist_lane_warning", v).apply(); _assistLaneWarning.value = v }
+
+    /** AR ekranında takip mesafesi (≈ zaman aralığı) uyarısı. */
+    private val _assistHeadwayWarning = boolFlow("assist_headway_warning", true)
+    val assistHeadwayWarning: StateFlow<Boolean> = _assistHeadwayWarning.asStateFlow()
+    fun setAssistHeadwayWarning(v: Boolean) { prefs.edit().putBoolean("assist_headway_warning", v).apply(); _assistHeadwayWarning.value = v }
 }

@@ -83,6 +83,8 @@ fun ClusterHudControlScreen(
     val fps by settings.projectionFps.collectAsState()
     val mirror by settings.hudMirror.collectAsState()
     val broadcast by settings.hudBroadcastEnabled.collectAsState()
+    val assistLane by settings.assistLaneWarning.collectAsState()
+    val assistHeadway by settings.assistHeadwayWarning.collectAsState()
     val active by manager.active.collectAsState()
     val layout = ClusterLayout.entries.getOrElse(layoutIdx) { ClusterLayout.MAP }
     val profile = ClusterSizeProfile.entries.getOrElse(profileIdx) { ClusterSizeProfile.INCH_10_25 }
@@ -183,6 +185,15 @@ fun ClusterHudControlScreen(
                         }
                     }),
                 )
+            }
+            GroupedSection(
+                header = "Sürüş asistanı",
+                footer = "Tahmine dayalı uyarılardır; aracı kontrol etmez. Şerit uyarısı, araçtan sinyal bilgisi alınamadığı için sinyal verseniz de çalabilir; bu yüzden varsayılan kapalıdır.",
+            ) {
+                GroupedRow("Şerit uyarısı", subtitle = "AR kamerada · 60 km/s üstü · kısa ton",
+                    trailing = { CupertinoSwitch(assistLane, settings::setAssistLaneWarning) })
+                GroupedRow("Takip mesafesi uyarısı", subtitle = "≈ 1 sn'den yakın takipte ton + sesli uyarı", divider = false,
+                    trailing = { CupertinoSwitch(assistHeadway, settings::setAssistHeadwayWarning) })
             }
         }
     }

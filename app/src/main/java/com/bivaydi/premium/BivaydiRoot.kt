@@ -126,6 +126,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val elecPrice by st.electricityPrice.collectAsStateWithLifecycle()
     val fuelPrice by st.fuelPrice.collectAsStateWithLifecycle()
     val iceL100 by st.iceConsumption.collectAsStateWithLifecycle()
+    val assistLane by st.assistLaneWarning.collectAsStateWithLifecycle()
+    val assistHeadway by st.assistHeadwayWarning.collectAsStateWithLifecycle()
     val hour = rememberHour()
     val palette = paletteFor(appearance, hour)
     val clusterDesign = ClusterDesign.entries.getOrElse(clusterDesignIdx) { ClusterDesign.RINGS }
@@ -386,6 +388,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             "ar" -> ArNavigationScreen(
                 state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
                 voice = container.voice, onOpenMap = { selected = "navigation" }, modifier = m,
+                assistLane = assistLane, assistHeadway = assistHeadway,
             )
             "navigation" -> subPage { sm ->
                 NavigationScreen(

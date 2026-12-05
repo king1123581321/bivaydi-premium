@@ -51,7 +51,7 @@
 - [ ] CarPlay sekmesinde DiPlay canlı harita durumu (bağlı / paylaşım kapalı / kurulu değil).
 
 ## Sürüş asistanı uyarıları (driver-assist) — yalnız uyarı, araç komutu yok
-- [ ] Şerit dışına çıkma uyarısı (≥ 60 km/s, sinyalsiz, şerit güveni yüksek).
-- [ ] Takip mesafesi uyarısı (zaman aralığı < 1 sn, ≥ 30 km/s).
+- [x] Şerit dışına çıkma uyarısı (varsayılan kapalı; sinyal kaynağı gerekli → vehicle-data: OverDrive sinyal alanı).
+- [x] Takip mesafesi uyarısı (zaman aralığı < 1 sn, ≥ 30 km/s).
 - [ ] Öndeki araç kalktı bildirimi (dururken).
 - [ ] Kör nokta uyarısı (blindspot-camera ile).

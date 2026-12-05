@@ -72,6 +72,14 @@ import com.bivaydi.premium.core.vehicle.camera.DashcamState
 import com.bivaydi.premium.core.vehicle.hud.HudInstruction
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.model.VehicleState
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.SystemClock
+import androidx.compose.runtime.rememberUpdatedState
+import com.bivaydi.premium.feature.navigation.assist.AssistBrain
+import com.bivaydi.premium.feature.navigation.assist.AssistState
+import com.bivaydi.premium.feature.navigation.assist.AssistWarning
+import kotlinx.coroutines.delay
 import com.bivaydi.premium.feature.navigation.vision.LaneGeometry
 import com.bivaydi.premium.feature.navigation.vision.VisionEngine
 import com.bivaydi.premium.feature.navigation.vision.VisionOverlay
@@ -115,6 +123,8 @@ fun ArNavigationScreen(
     voice: VoiceGuide,
     onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
+    assistLane: Boolean = true,
+    assistHeadway: Boolean = true,
 ) {
     val c = controller
     val context = LocalContext.current
@@ -131,6 +141,48 @@ fun ArNavigationScreen(
     val visionModel by vision.modelState.collectAsState()
     val visionResult by vision.result.collectAsState()
     LaunchedEffect(horizon) { vision.horizonFraction = horizon }
+
+    // Sürüş asistanı UYARILARI (tahmine dayalı): yalnız kısa ton / TTS / görsel; araca hiçbir komut yok.
+    val assist = remember { AssistBrain(laneEdgeFraction = 0.22f) }
+    var assistState by remember { mutableStateOf(AssistState()) }
+    var laneGlow by remember { mutableStateOf<AssistWarning?>(null) }
+    var laneGlowAt by remember { mutableStateOf(0L) }
+    var headwayAlert by remember { mutableStateOf(false) }
+    val speedNow by rememberUpdatedState(state.displaySpeedKmh)
+    val signalNow by rememberUpdatedState(state.snapshot.turnSignal)
+    val laneOn by rememberUpdatedState(assistLane)
+    val headwayOn by rememberUpdatedState(assistHeadway)
+    val tone = remember { runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull() }
+    DisposableEffect(tone) { onDispose { runCatching { tone?.release() } } }
+    LaunchedEffect(vision) {
+        vision.result.collect { r ->
+            val now = SystemClock.elapsedRealtime()
+            val s = assist.update(now, speedNow, signalNow, r, laneEnabled = laneOn, headwayEnabled = headwayOn)
+            assistState = s
+            when (s.warning) {
+                AssistWarning.LANE_LEFT, AssistWarning.LANE_RIGHT -> {
+                    runCatching { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 200) }
+                    laneGlow = s.warning
+                    laneGlowAt = now
+                }
+                AssistWarning.HEADWAY -> {
+                    runCatching { tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 200) }
+                    voice.speak("Mesafeyi açın")
+                    headwayAlert = true
+                }
+                null -> Unit
+            }
+        }
+    }
+    LaunchedEffect(laneGlow, laneGlowAt) { if (laneGlow != null) { delay(1_500); laneGlow = null } }
+    LaunchedEffect(headwayAlert) {
+        if (headwayAlert) {
+            delay(3_000)
+            // Aralık hâlâ < 1 sn ise vurguyu koru; açılınca söndür.
+            while ((assistState.gapSeconds ?: 99f) < 1f) delay(250)
+            headwayAlert = false
+        }
+    }
 
     val camInfo = camList.getOrNull(camIndex % maxOf(1, camList.size))
     val camId = camInfo?.id
@@ -210,7 +262,7 @@ fun ArNavigationScreen(
         }
 
         // 1b) Görüntü YZ katmanı (kameranın üstünde, manevra kartının altında)
-        if (!simulated) VisionOverlay(visionResult, Modifier.fillMaxSize())
+        if (!simulated) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
         VisionStatusChip(
             visionModel, visionResult, cameraLive = !simulated,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 104.dp),
@@ -231,6 +283,23 @@ fun ArNavigationScreen(
                 Brush.horizontalGradient(listOf(Color.Transparent, Ribbon.copy(alpha = 0.18f), Color.Transparent)),
                 Offset(0f, hy), Offset(size.width, hy), strokeWidth = 1.dp.toPx(),
             )
+        }
+
+        // 2b) Şerit uyarısı: ilgili kenarda 1,5 sn turuncu parlama
+        laneGlow?.let { side ->
+            Canvas(Modifier.fillMaxSize()) {
+                val bw = 36.dp.toPx()
+                val left = side == AssistWarning.LANE_LEFT
+                val x0 = if (left) 0f else size.width - bw
+                val glow = DiLinkColors.Orange.copy(alpha = 0.85f)
+                drawRect(
+                    Brush.horizontalGradient(
+                        if (left) listOf(glow, Color.Transparent) else listOf(Color.Transparent, glow),
+                        startX = x0, endX = x0 + bw,
+                    ),
+                    topLeft = Offset(x0, 0f), size = androidx.compose.ui.geometry.Size(bw, size.height),
+                )
+            }
         }
 
         // 3) Üst: dev manevra kartı
@@ -287,6 +356,13 @@ fun ArNavigationScreen(
             Metric(if (c.route != null) "%.1f".format(c.remainingM / 1000) else "—", "km")
             Metric(if (c.route != null) "${(c.remainingS / 60).toInt()}" else "—", "dk")
             Metric("${state.displaySpeedKmh.toInt()}", "km/s", big = true)
+            if (headwayAlert) assistState.gapSeconds?.let { gap ->
+                Text(
+                    "≈ " + "%.1f".format(Locale("tr", "TR"), gap) + " sn",
+                    style = TabularDigits, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.Black,
+                    modifier = Modifier.background(DiLinkColors.Orange, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
             if (wide) Metric(g?.let { "%.0f".format(it.bearing) + "°" } ?: "—", "yön")
             RoundIcon(if (voiceOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, if (voiceOn) DiLinkColors.TextPrimary else DiLinkColors.TextSecondary) {
                 voiceOn = !voiceOn

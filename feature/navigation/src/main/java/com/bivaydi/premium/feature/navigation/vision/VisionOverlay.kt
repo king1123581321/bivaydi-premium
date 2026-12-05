@@ -44,8 +44,11 @@ private fun toneFor(d: Detection): Color {
  * çizgileri soluk kesikli çizgi. Mesafeler tek kameradan TAHMİNDİR ("≈"); güvenlik uyarısı değildir.
  */
 @Composable
-fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier) {
+fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier, leadAlert: Boolean = false) {
     if (!result.running) return
+    // Takip mesafesi uyarısı etkinken öndeki araç (şeritte, mesafesi bilinen en yakın) turuncu.
+    val lead = if (leadAlert) result.detections.filter { it.aheadInLane && it.distanceM != null }.minByOrNull { it.distanceM ?: Float.MAX_VALUE } else null
+    fun toneOf(d: Detection): Color = if (lead != null && d === lead) DiLinkColors.Orange else toneFor(d)
     BoxWithConstraints(modifier) {
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
@@ -54,7 +57,7 @@ fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier) {
             val corner = CornerRadius(8.dp.toPx(), 8.dp.toPx())
             for (d in result.detections) {
                 val b = d.box
-                val tone = toneFor(d)
+                val tone = toneOf(d)
                 drawRoundRect(
                     color = tone.copy(alpha = if (tone == DiLinkColors.Orange) 0.95f else 0.7f),
                     topLeft = Offset(b.left * size.width, b.top * size.height),
@@ -77,7 +80,7 @@ fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier) {
         }
         for (d in result.detections.filter { it.distanceM != null }) {
             val dist = d.distanceM ?: 0f
-            val tone = toneFor(d)
+            val tone = toneOf(d)
             val x = (d.box.left * wPx).roundToInt()
             val y = (d.box.top * hPx).roundToInt()
             Text(
