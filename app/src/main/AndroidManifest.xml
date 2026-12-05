@@ -34,6 +34,23 @@
         </intent>
         <!-- HUD yayın alıcısı (com.byd.cluster.spi) -->
         <package android:name="com.byd.clusterdebug" />
+        <!-- Kokpit "Klima" / "Telefon": BYD'nin kendi ekranlarını yalnız AÇMAK için (araca komut yok).
+             Paket adları DiLink sürümüne göre değişir; doğrulanmamış adaylar (CockpitLaunchers). -->
+        <package android:name="com.byd.airconditioner" />
+        <package android:name="com.byd.aircondition" />
+        <package android:name="com.byd.airconditioning" />
+        <package android:name="com.byd.ac" />
+        <package android:name="com.byd.hvac" />
+        <package android:name="com.byd.climate" />
+        <package android:name="com.byd.bydac" />
+        <package android:name="com.byd.autoac" />
+        <package android:name="com.byd.carac" />
+        <package android:name="com.byd.bluetooth" />
+        <package android:name="com.byd.btphone" />
+        <package android:name="com.byd.phone" />
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
         <!-- GMS / microG varsa Google Haritalar'a devretmek için -->
         <package android:name="com.google.android.gms" />
         <package android:name="com.google.android.apps.maps" />

@@ -31,9 +31,23 @@ class AppSettings(context: Context) {
     val clusterLayout: StateFlow<Int> = _clusterLayout.asStateFlow()
     fun setClusterLayout(v: Int) { prefs.edit().putInt("cluster_layout", v).apply(); _clusterLayout.value = v }
 
+    /** Ekran HUD'u (telefon/tablet torpidoda ya da orta ekran) ayna modu açık mı. */
     private val _hudMirror = boolFlow("hud_mirror", true)
     val hudMirror: StateFlow<Boolean> = _hudMirror.asStateFlow()
     fun setHudMirror(v: Boolean) { prefs.edit().putBoolean("hud_mirror", v).apply(); _hudMirror.value = v }
+
+    /**
+     * Ayna ekseni: 0 = dikey (scaleY −1; cihazın üst kenarı cama dönük — ön cam yansıması),
+     * 1 = yatay (scaleX −1; cihaz ters konmuş, üst kenarı sürücüye dönük).
+     */
+    private val _hudMirrorAxis = intFlow("hud_mirror_axis", 0)
+    val hudMirrorAxis: StateFlow<Int> = _hudMirrorAxis.asStateFlow()
+    fun setHudMirrorAxis(v: Int) { prefs.edit().putInt("hud_mirror_axis", v).apply(); _hudMirrorAxis.value = v }
+
+    /** Ekran HUD tasarımı: 0 Yalnız Hız, 1 Önce Rota, 2 Dinamik Yay, 3 Spor, 4 Eko Süzülüş, 5 ADAS Şerit, 6 Ralli. */
+    private val _hudDesign = intFlow("hud_design", 0)
+    val hudDesign: StateFlow<Int> = _hudDesign.asStateFlow()
+    fun setHudDesign(v: Int) { prefs.edit().putInt("hud_design", v).apply(); _hudDesign.value = v }
 
     private val _hudBroadcastEnabled = boolFlow("hud_broadcast", false)
     val hudBroadcastEnabled: StateFlow<Boolean> = _hudBroadcastEnabled.asStateFlow()
@@ -52,7 +66,10 @@ class AppSettings(context: Context) {
     fun setIceConsumption(v: Float) { prefs.edit().putFloat("ice_l_100", v).apply(); _iceConsumption.value = v }
 
     // ---- Tasarım seçimleri ----
-    /** Gösterge tasarımı: 0 Halkalar, 1 Ufuk Çizgisi, 2 Odak, 3 Tam Ekran Harita. */
+    /**
+     * Gösterge tasarımı (ClusterDesign sırası): 0 Halkalar, 1 Ufuk Çizgisi, 2 Odak, 3 Tam Ekran Harita,
+     * 4 Precision Minimal, 5 Dual Chrono, 6 Performance GT, 7 EV Flow, 8 Nav-Centric, 9 Retro Digital, 10 Overland.
+     */
     private val _clusterDesign = intFlow("cluster_design", 0)
     val clusterDesign: StateFlow<Int> = _clusterDesign.asStateFlow()
     fun setClusterDesign(v: Int) { prefs.edit().putInt("cluster_design", v).apply(); _clusterDesign.value = v }
@@ -67,7 +84,7 @@ class AppSettings(context: Context) {
     val ringsCenterMap: StateFlow<Boolean> = _ringsCenterMap.asStateFlow()
     fun setRingsCenterMap(v: Boolean) { prefs.edit().putBoolean("rings_center_map", v).apply(); _ringsCenterMap.value = v }
 
-    /** Launcher düzeni her sürüş durumu için: 0 Stüdyo, 1 Bölünmüş, 2 Izgara. */
+    /** Launcher düzeni her sürüş durumu için: 0 Stüdyo, 1 Bölünmüş, 2 Izgara, 3 Kokpit (LauncherStyle sırası). */
     private val _layoutPark = intFlow("layout_park", 0)
     val layoutPark: StateFlow<Int> = _layoutPark.asStateFlow()
     private val _layoutDrive = intFlow("layout_drive", 1)
@@ -125,4 +142,18 @@ class AppSettings(context: Context) {
     private val _blindSpotPosition = intFlow("blind_spot_position", 0)
     val blindSpotPosition: StateFlow<Int> = _blindSpotPosition.asStateFlow()
     fun setBlindSpotPosition(v: Int) { prefs.edit().putInt("blind_spot_position", v).apply(); _blindSpotPosition.value = v }
+
+    // ---- Kokpit (Tesla tarzı ana ekran) ----
+    /** Hızlı "Klasik / Kokpit" geçişi: true → ana ekran (yatayda) her sürüş durumunda Kokpit. */
+    private val _homeCockpit = boolFlow("home_cockpit", false)
+    val homeCockpit: StateFlow<Boolean> = _homeCockpit.asStateFlow()
+    fun setHomeCockpit(v: Boolean) { prefs.edit().putBoolean("home_cockpit", v).apply(); _homeCockpit.value = v }
+
+    /**
+     * Kokpit "Klima" düğmesinin açacağı BYD paketi ("" = aday listesi + otomatik arama).
+     * Yalnız BYD'nin kendi klima ekranını AÇAR; araca hiçbir komut gönderilmez.
+     */
+    private val _climatePackage = stringFlow("climate_package", "")
+    val climatePackage: StateFlow<String> = _climatePackage.asStateFlow()
+    fun setClimatePackage(v: String) { prefs.edit().putString("climate_package", v.trim()).apply(); _climatePackage.value = v.trim() }
 }

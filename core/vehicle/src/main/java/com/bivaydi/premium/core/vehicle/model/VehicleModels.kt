@@ -56,6 +56,10 @@ data class GpsSample(
     val timeMs: Long,
     val elapsedRealtimeMs: Long,
     val speedFromDoppler: Boolean,
+    /** GPS rakımı (m, WGS84 elipsoidi; deniz seviyesinden ±40 m sapabilir). Konum vermiyorsa null. */
+    val altitudeM: Double? = null,
+    /** [bearing] konumdan gerçekten geldi mi (`Location.hasBearing`). false ise 0f anlamsızdır. */
+    val hasBearing: Boolean = true,
 )
 
 data class VehicleState(

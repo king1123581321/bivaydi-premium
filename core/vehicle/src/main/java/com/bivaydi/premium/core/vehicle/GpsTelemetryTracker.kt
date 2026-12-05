@@ -54,6 +54,8 @@ class GpsTelemetryTracker(internal val context: Context) {
                 timeMs = loc.time,
                 elapsedRealtimeMs = loc.elapsedRealtimeNanos / 1_000_000L,
                 speedFromDoppler = loc.hasSpeed(),
+                altitudeM = if (loc.hasAltitude()) loc.altitude else null,
+                hasBearing = loc.hasBearing(),
             )
         }
 

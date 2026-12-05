@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,8 @@ import com.bivaydi.premium.core.ui.displayNumber
 import com.bivaydi.premium.core.ui.eyebrow
 import com.bivaydi.premium.core.ui.rememberClockText
 import com.bivaydi.premium.core.ui.textStyle
+import android.os.SystemClock
+import com.bivaydi.premium.core.vehicle.hud.AssistLive
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.model.Gear
 import com.bivaydi.premium.core.vehicle.model.VehicleState
@@ -72,8 +75,14 @@ fun ClusterDesignView(
     mapSlot: MapSlot,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (palette.dark) Brush.verticalGradient(listOf(Color.Black, Color.Black))
-    else Brush.verticalGradient(listOf(Color(0xFFF5F6F8), Color(0xFFE4E7EC)))
+    val bg = when {
+        design.cockpit -> Brush.verticalGradient(listOf(Cockpit.Bg, Cockpit.Bg))
+        palette.dark -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
+        else -> Brush.verticalGradient(listOf(Color(0xFFF5F6F8), Color(0xFFE4E7EC)))
+    }
+    // Spec tasarımları için ortak gerçek veri modeli (DEMO iken doğrulanmamış değerler null → "—").
+    val assist by AssistLive.reading.collectAsState()
+    val cockpit = if (design.cockpit) CockpitTelemetry.from(state, nav, assist, SystemClock.elapsedRealtime()) else null
     Box(modifier.background(bg)) {
         DesignCanvas(CW, CH, Modifier.fillMaxSize()) {
             when (design) {
@@ -81,6 +90,7 @@ fun ClusterDesignView(
                 ClusterDesign.HORIZON -> HorizonDesign(palette, state, nav, mapSlot)
                 ClusterDesign.FOCUS -> FocusDesign(palette, state, nav)
                 ClusterDesign.FULL_MAP -> FullMapDesign(palette, state, nav, mapSlot)
+                else -> CockpitClusterDesign(design, cockpit ?: CockpitTelemetry.Empty)
             }
         }
     }

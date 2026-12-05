@@ -28,14 +28,29 @@ data class NavSummary(
     val cameraAheadM: Int? = null,
 )
 
-enum class ClusterDesign(val title: String, val subtitle: String) {
+/**
+ * Gösterge tasarımları. Sıra (ordinal) AppSettings'te saklanır: yeni tasarımlar yalnız SONA eklenir.
+ * [cockpit] = docs/design/cluster-hud-7x7-spec.md tasarımları (#0F1115 sabit koyu zemin, harita yok).
+ */
+enum class ClusterDesign(val title: String, val subtitle: String, val cockpit: Boolean = false) {
     RINGS("Halkalar", "Hız ve güç halkaları, ortada araç ya da harita"),
     HORIZON("Ufuk Çizgisi", "Panel içinde harita, dev hız"),
     FOCUS("Odak", "Sade: dönüş, hız, aktivite halkaları"),
     FULL_MAP("Tam Ekran Harita", "Harita tüm göstergede; hız ve menzil her zaman görünür"),
+    PRECISION_MINIMAL("Precision Minimal", "Dev hız, ince 270° yay; altta vites ve menzil", true),
+    DUAL_CHRONO("Dual Chrono", "Sol hız, sağ güç (kW) kadranı; ortada vites ve dönüş", true),
+    PERFORMANCE_GT("Performance GT", "Üstte güç LED barı, kalın hız ve vites", true),
+    EV_FLOW("EV Flow", "Güç/rejen ve batarya yayları, ortada hız", true),
+    NAV_CENTRIC("Nav-Centric", "Ortada geniş dönüş kartı, yanlarda hız ve batarya", true),
+    RETRO_DIGITAL("Retro Digital", "80'ler neon, segmentli güç blokları", true),
+    OVERLAND("Overland", "Hız, GPS pusulası ve rakım", true),
 }
 
-enum class LauncherStyle(val title: String) { STUDIO("Stüdyo"), SPLIT("Bölünmüş"), GRID("Izgara") }
+/**
+ * Ana ekran düzenleri. Sıra (ordinal) AppSettings'te saklanır: yeni düzenler yalnız SONA eklenir.
+ * [COCKPIT] = Tesla tarzı kokpit (cockpit/CockpitHome.kt); yalnız yatayda, dock'u kendisindedir (tam ekran).
+ */
+enum class LauncherStyle(val title: String) { STUDIO("Stüdyo"), SPLIT("Bölünmüş"), GRID("Izgara"), COCKPIT("Kokpit") }
 
 enum class DriveMode(val title: String) { PARK("Park"), DRIVE("Sürüş"), CHARGE("Şarj") }
 

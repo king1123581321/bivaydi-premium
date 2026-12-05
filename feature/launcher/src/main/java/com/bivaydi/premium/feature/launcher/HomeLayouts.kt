@@ -29,9 +29,9 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
@@ -70,6 +70,7 @@ import com.bivaydi.premium.core.ui.eyebrow
 import com.bivaydi.premium.core.ui.rememberClockText
 import com.bivaydi.premium.core.ui.textStyle
 import com.bivaydi.premium.core.vehicle.model.VehicleState
+import com.bivaydi.premium.feature.launcher.cockpit.COCKPIT_TOGGLE_ID
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -129,15 +130,16 @@ fun HomeHost(
     BoxWithConstraints(modifier) {
         if (maxHeight > maxWidth) {
             PortraitHome(data, mode, palette, mapSlot, onOpen, onEdit)
-        } else if (style == LauncherStyle.SPLIT) {
-            // Bölünmüş düzen gerçek dp ile (spec oranları + CarLayoutMetrics): %40 harita/araç · %35 medya · %25 kısayol
+        } else if (style == LauncherStyle.SPLIT || style == LauncherStyle.COCKPIT) {
+            // Bölünmüş düzen gerçek dp ile (spec oranları + CarLayoutMetrics): %40 harita/araç · %35 medya · %25 kısayol.
+            // Kokpit tam ekran olarak BivaydiRoot'ta çizilir; buraya düşerse güvenli yedek Bölünmüş düzendir.
             SplitHome(data, mode, palette, mapSlot, mediaSlot, onOpen, onEdit, Modifier.fillMaxSize())
         } else {
             DesignCanvas(HW, HH, Modifier.fillMaxSize(), minTextSp = MinLabelSize.value) {
                 when (style) {
                     LauncherStyle.STUDIO -> StudioHome(data, mode, palette, mapSlot, onOpen, onEdit)
                     LauncherStyle.GRID -> GridHome(data, mode, palette, mapSlot, onOpen, onEdit)
-                    LauncherStyle.SPLIT -> Unit
+                    LauncherStyle.SPLIT, LauncherStyle.COCKPIT -> Unit
                 }
             }
         }
@@ -179,8 +181,22 @@ private fun DesignScope.Pill(p: ApplePalette, text: String, icon: ImageVector? =
 }
 
 @Composable
-private fun DesignScope.TopRight(p: ApplePalette, data: HomeData, mode: DriveMode, onEdit: () -> Unit, modifier: Modifier) {
+private fun DesignScope.TopRight(
+    p: ApplePalette, data: HomeData, mode: DriveMode, onEdit: () -> Unit, modifier: Modifier,
+    /** Verilirse "Kokpit" hızlı geçiş kapsülü (yalnız yatay düzenlerde). */
+    onCockpit: (() -> Unit)? = null,
+) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.u), verticalAlignment = Alignment.CenterVertically) {
+        if (onCockpit != null) {
+            Row(
+                Modifier.height(maxOf(52.u, TouchTarget)).appleMaterial(p, 999.u).clickable(onClick = onCockpit)
+                    .padding(horizontal = 22.u),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.u),
+            ) {
+                Icon(Icons.Rounded.Dashboard, null, tint = p.blue, modifier = Modifier.size(24.u))
+                Text("Kokpit", style = textStyle(20.su, FontWeight.SemiBold, p.label))
+            }
+        }
         data.weather?.let { w ->
             Row(
                 Modifier.appleMaterial(p, 999.u).padding(horizontal = 22.u, vertical = 12.u),
@@ -365,7 +381,7 @@ private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePale
         Spacer(Modifier.height(36.u))
         RangeHeader(p, data, 190)
     }
-    TopRight(p, data, mode, onEdit, Modifier.align(Alignment.TopEnd).offset((-30).u, 36.u))
+    TopRight(p, data, mode, onEdit, Modifier.align(Alignment.TopEnd).offset((-30).u, 36.u), onCockpit = { onOpen(COCKPIT_TOGGLE_ID) })
     // zemin çizgisi + araç
     Box(Modifier.at(500, 690, 1180, 2).background(Brush.horizontalGradient(listOf(Color.Transparent, p.separator, Color.Transparent))))
     Box(Modifier.at(700, 200, 1000, 560).clip(RoundedCornerShape(44.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
@@ -402,7 +418,8 @@ private fun SplitHome(
         val shortcuts = listOf(
             HomeShortcut("navigation", "Harita", Icons.Rounded.Map, p.blue),
             HomeShortcut("carplay", "CarPlay", Icons.Rounded.CastConnected, p.indigo),
-            HomeShortcut("cluster", "Kadran", Icons.Rounded.Speed, p.teal),
+            // Kadran dock'ta zaten var; bu kutu Kokpit düzenine hızlı geçiştir.
+            HomeShortcut(COCKPIT_TOGGLE_ID, "Kokpit", Icons.Rounded.Dashboard, p.teal),
             HomeShortcut("sentry", if (data.sentryArmed) "İzliyor" else "Nöbetçi", Icons.Rounded.Shield, if (data.sentryArmed) p.green else p.gray),
             HomeShortcut("telemetry", "Enerji", Icons.Rounded.Bolt, p.green),
             HomeShortcut(EDIT_ID, "Düzen", Icons.Rounded.Edit, p.gray),
@@ -565,7 +582,7 @@ private fun DesignScope.GridHome(data: HomeData, mode: DriveMode, p: ApplePalett
         Text(clock, style = textStyle(34.su, FontWeight.SemiBold, p.label))
         Text(date.replaceFirstChar { it.uppercase() }, style = textStyle(22.su, FontWeight.Medium, p.secondaryLabel))
         Spacer(Modifier.weight(1f))
-        TopRight(p, data, mode, onEdit, Modifier)
+        TopRight(p, data, mode, onEdit, Modifier, onCockpit = { onOpen(COCKPIT_TOGGLE_ID) })
     }
     Row(Modifier.at(0, 100, 1720, 940), horizontalArrangement = Arrangement.spacedBy(24.u)) {
         Box(Modifier.weight(1.25f).fillMaxSize().appleMaterial(p, 44.u).clickable { onOpen("cluster") }) {

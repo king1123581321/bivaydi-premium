@@ -165,6 +165,10 @@ fun ArNavigationScreen(
             val now = SystemClock.elapsedRealtime()
             val s = assist.update(now, speedNow, signalNow, r, laneEnabled = laneOn, headwayEnabled = headwayOn)
             assistState = s
+            // Ekran HUD'u (ADAS Şerit) için yalnız okunur tahmin: takip aralığı + şerit konumu.
+            com.bivaydi.premium.core.vehicle.hud.AssistLive.publish(
+                com.bivaydi.premium.core.vehicle.hud.AssistReading(s.gapSeconds, s.laneOffsetFraction, now),
+            )
             when (s.warning) {
                 AssistWarning.LANE_LEFT, AssistWarning.LANE_RIGHT -> {
                     runCatching { tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 200) }
@@ -180,6 +184,7 @@ fun ArNavigationScreen(
             }
         }
     }
+    DisposableEffect(vision) { onDispose { com.bivaydi.premium.core.vehicle.hud.AssistLive.publish(null) } }
     LaunchedEffect(laneGlow, laneGlowAt) { if (laneGlow != null) { delay(1_500); laneGlow = null } }
     LaunchedEffect(headwayAlert) {
         if (headwayAlert) {

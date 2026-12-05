@@ -3,7 +3,6 @@ package com.bivaydi.premium.feature.launcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,19 +96,13 @@ fun ClusterDialScreen(
             design, p, state, nav, paintArgb, centerMap, mapSlot,
             Modifier.fillMaxWidth().aspectRatio(1920f / 720f).clip(RoundedCornerShape(28.dp)).border(1.dp, p.separator, RoundedCornerShape(28.dp)),
         )
-        Text("GÖSTERGE TASARIMI", style = eyebrow(14.sp, p.secondaryLabel))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ClusterDesign.entries.forEach { d ->
-                val on = d == design
-                Column(
-                    Modifier.widthIn(min = 220.dp).appleMaterial(p, 22.dp, if (on) p.blue else null)
-                        .clickable { onDesign(d) }.padding(16.dp),
-                ) {
-                    Text(d.title, style = textStyle(18.sp, FontWeight.SemiBold, p.label))
-                    Text(d.subtitle, style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.widthIn(max = 260.dp))
-                }
-            }
-        }
+        Text("GÖSTERGE TASARIMI · ${ClusterDesign.entries.size}", style = eyebrow(14.sp, p.secondaryLabel))
+        // Tema seçici çubuk: canlı mini önizlemeler (harita yerine düz zemin; canlı harita yalnız büyük önizlemede).
+        ThemePickerBar(
+            p = p, items = ClusterDesign.entries, selected = design,
+            title = { it.title }, subtitle = { it.subtitle }, onSelect = onDesign,
+            previewAspect = 1920f / 720f,
+        ) { d, m -> ClusterDesignView(d, p, state, nav, paintArgb, centerMap, PreviewMapSlot, m) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Görünüm", style = textStyle(17.sp, FontWeight.SemiBold, p.label))
             Segmented(p, listOf("Otomatik", "Gece", "Gündüz"), appearance, onAppearance)
@@ -124,7 +117,9 @@ fun ClusterDialScreen(
         }
         Text(
             "CarPlay haritasını göstergeye DiPlay taşır; bu uygulama o sırada göstergeyi boş bırakır. " +
-                "Tam Ekran Harita tasarımında hız ve menzil her zaman köşelerde görünür.",
+                "Tam Ekran Harita tasarımında hız ve menzil her zaman köşelerde görünür. " +
+                "Seal U EV'de devir yoktur: spor tasarımlarda bar ve yaylar batarya gücünü (±150 kW) gösterir; " +
+                "araç verisi doğrulanmamışsa (DEMO) vites, güç, batarya ve menzil \"—\" görünür.",
             style = textStyle(14.sp, FontWeight.Medium, p.tertiaryLabel),
         )
     }

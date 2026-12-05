@@ -36,6 +36,13 @@ go --ei layout_park 1 --es tab home
 shot 03-ana-ekran-bolunmus 12
 go --ei layout_park 2 --es tab home
 shot 04-ana-ekran-izgara 8
+# Kokpit (Tesla tarzı, tam ekran; rota yukarıda açıldı): 16:9 ve 8:3 (1920×720)
+go --ei layout_park 3 --es tab home
+shot 04a-ana-ekran-kokpit 12
+adb shell wm size 1920x720
+go --es tab home
+shot 04b-ana-ekran-kokpit-8x3 10
+adb shell wm size 1920x1080
 go --ei appearance 2 --ei layout_park 0 --es tab home
 shot 05-ana-ekran-studyo-gunduz 8
 go --ei appearance 1 --ei cluster_design 0 --ez center_map false --es tab cluster
@@ -50,6 +57,17 @@ go --ei cluster_design 3 --es tab cluster
 shot 10-gosterge-tam-ekran-harita 10
 go --ei appearance 2 --ei cluster_design 0 --ez center_map false --es tab cluster
 shot 11-gosterge-halkalar-gunduz 8
+# 7×7 spec kadranlarından birkaçı (sıra: 4 Precision Minimal … 10 Overland)
+go --ei appearance 1 --ei cluster_design 4 --es tab cluster
+shot 11a-gosterge-precision-minimal 8
+go --ei cluster_design 7 --es tab cluster
+shot 11b-gosterge-ev-flow 6
+go --ei cluster_design 8 --es tab cluster
+shot 11c-gosterge-nav-centric 6
+go --ei cluster_design 9 --es tab cluster
+shot 11d-gosterge-retro-digital 6
+go --ei cluster_design 0 --es tab cluster
+sleep 2
 go --ei appearance 1 --es tab ar
 shot 12-ar-navigasyon 12
 go --es tab carplay
@@ -67,8 +85,14 @@ sleep 3
 go --ez debug_visual true --es tab navigation
 shot 17b-harita-tani 14
 go --ez debug_visual false --es tab media
-go --es tab hud
+go --ei hud_design 0 --ez hud_mirror false --es tab hud
 shot 16-gosterge-ve-hud 8
+go --ei hud_design 1 --es tab hud
+shot 16a-ekran-hud-nav-first 6
+go --ei hud_design 5 --es tab hud
+shot 16b-ekran-hud-adas-lane 6
+go --ei hud_design 0 --ez hud_mirror true --es tab hud
+sleep 2
 go --es tab navigation
 shot 17-harita 12
 go --es tab bridge

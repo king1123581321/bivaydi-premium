@@ -49,6 +49,16 @@ import com.bivaydi.premium.feature.launcher.LayoutEditorDialog
 import com.bivaydi.premium.feature.launcher.MapSlot
 import com.bivaydi.premium.feature.launcher.NavSummary
 import com.bivaydi.premium.feature.launcher.WeatherClient
+import com.bivaydi.premium.feature.launcher.cockpit.COCKPIT_TOGGLE_ID
+import com.bivaydi.premium.feature.launcher.cockpit.CockpitHome
+import com.bivaydi.premium.feature.launcher.cockpit.CockpitHomeState
+import com.bivaydi.premium.feature.launcher.cockpit.CockpitNetwork
+import com.bivaydi.premium.feature.media.NowPlayingStrip
+import android.content.res.Configuration
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.platform.LocalConfiguration
+import com.bivaydi.premium.core.ui.appleSpring
 import com.bivaydi.premium.feature.launcher.WeatherNow
 import com.bivaydi.premium.feature.launcher.resolveDriveMode
 import com.bivaydi.premium.feature.launcher.ShowResult
@@ -120,6 +130,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val pendingRoute by RouteInbox.pending.collectAsStateWithLifecycle()
     val nav = remember { NavigationController() }
     var networkLabel by remember { mutableStateOf("—") }
+    var connReport by remember { mutableStateOf<com.bivaydi.premium.core.vehicle.net.ConnectivityReport?>(null) }
     var phoneUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     val hevcAvailable = remember { container.dashcam.isHevcEncoderAvailable() }
 
@@ -138,6 +149,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val iceL100 by st.iceConsumption.collectAsStateWithLifecycle()
     val assistLane by st.assistLaneWarning.collectAsStateWithLifecycle()
     val assistHeadway by st.assistHeadwayWarning.collectAsStateWithLifecycle()
+    val homeCockpit by st.homeCockpit.collectAsStateWithLifecycle()
+    val climatePkg by st.climatePackage.collectAsStateWithLifecycle()
     val hour = rememberHour()
     val palette = paletteFor(appearance, hour)
     val clusterDesign = ClusterDesign.entries.getOrElse(clusterDesignIdx) { ClusterDesign.RINGS }
@@ -246,6 +259,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         while (true) {
             val r = withContext(Dispatchers.IO) { container.connectivity.snapshot() }
             networkLabel = r.activeTransport
+            connReport = r
             val port = container.routeServer.port
             phoneUrls = if (container.routeServer.running.value) {
                 r.addresses.filter { it.iface.startsWith("wlan") || it.looksLikeHotspot || it.iface.startsWith("eth") }
@@ -340,7 +354,45 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         )
     }
 
+    // Ana ekran düzeni (Park / Sürüş / Şarj) ve Kokpit: hızlı geçiş açıksa ya da o durumun düzeni Kokpit ise,
+    // yatay ekranda ana sekme tam ekran Kokpit olur (kendi alt dock'u ile). Dikeyde klasik düzen kalır.
+    val homeMode = resolveDriveMode(state)
+    val homeStyleIdx = when (homeMode) { DriveMode.PARK -> layoutPark; DriveMode.DRIVE -> layoutDrive; DriveMode.CHARGE -> layoutCharge }
+    val homeStyle = LauncherStyle.entries.getOrElse(homeStyleIdx) { LauncherStyle.STUDIO }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val cockpitOn = selected == "home" && landscape && (homeCockpit || homeStyle == LauncherStyle.COCKPIT)
+    val homeOpen: (String) -> Unit = { id ->
+        if (id == COCKPIT_TOGGLE_ID) st.setHomeCockpit(true)
+        if (id != COCKPIT_TOGGLE_ID) selected = id
+    }
+
     CompositionLocalProvider(LocalApplePalette provides palette) {
+    Crossfade(targetState = cockpitOn, animationSpec = appleSpring(), label = "homeCockpit") { cockpit ->
+    if (cockpit) {
+        Box(Modifier.fillMaxSize()) {
+            val avgKwhPerKm = remember(trip) { container.vehicle.consumption.avgKwhPerKm() }
+            CockpitHome(
+                state = CockpitHomeState.from(
+                    state, navSummary, routeActive = nav.route != null || nav.destination != null, trip = trip,
+                    avgKwhPerKm = avgKwhPerKm, personalRangeKm = personalRangeKm, sentryArmed = sentryArmed,
+                    network = CockpitNetwork(networkLabel, connReport?.wifiEnabled, connReport?.bluetoothEnabled),
+                    weatherTempC = weather?.tempC,
+                ),
+                palette = palette, paintArgb = paint, mapSlot = mapSlot,
+                onOpen = homeOpen,
+                onCancelRoute = { nav.clear() },
+                onClassic = {
+                    st.setHomeCockpit(false)
+                    // Bu durumun düzeni Kokpit seçiliyse klasik karşılığı Bölünmüş olur (yoksa geçiş takılı kalırdı).
+                    if (homeStyle == LauncherStyle.COCKPIT) st.setLayout(homeMode.ordinal, LauncherStyle.SPLIT.ordinal)
+                },
+                climatePackage = climatePkg,
+                mediaSlot = { mod -> NowPlayingStrip(mod, onOpenMedia = { selected = "media" }) },
+            )
+            UpdateBanner(container.updater)
+            com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
+        }
+    } else
     AdaptiveDiLinkScaffold(
         items = DOCK,
         selectedId = SUBPAGE_PARENT[selected] ?: selected,
@@ -371,8 +423,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 personalRangeKm = personalRangeKm,
             )
             "home" -> {
-                val mode = resolveDriveMode(state)
-                val styleIdx = when (mode) { DriveMode.PARK -> layoutPark; DriveMode.DRIVE -> layoutDrive; DriveMode.CHARGE -> layoutCharge }
+                val mode = homeMode
                 val trusted = !state.isDemo && trip.energyKwh > 0.0
                 val cost = if (trusted) trip.energyKwh * elecPrice else null
                 val savings = cost?.let { trip.distanceKm * iceL100 / 100.0 * fuelPrice - it }
@@ -381,9 +432,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                         state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint,
                         personalRangeKm = personalRangeKm,
                     ),
-                    style = LauncherStyle.entries.getOrElse(styleIdx) { LauncherStyle.STUDIO },
+                    style = homeStyle,
                     mode = mode, palette = palette, mapSlot = mapSlot,
-                    onOpen = { selected = it }, onEdit = { editing = true }, modifier = m,
+                    onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
                     mediaSlot = { mod -> NowPlayingPanel(mod, onOpenMedia = { selected = "media" }) },
                 )
             }
@@ -432,7 +483,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             "hud" -> subPage { sm ->
                 ClusterHudControlScreen(
                     manager = cluster, settings = container.settings, hud = container.hud,
-                    liveInstruction = nav.liveInstruction, projectedContent = projected, modifier = sm,
+                    liveInstruction = nav.liveInstruction, projectedContent = projected,
+                    state = state, nav = navSummary, modifier = sm,
                     cameras = container.cameras,
                 )
             }
@@ -440,6 +492,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         UpdateBanner(container.updater)
         // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
+    }
     }
     }
 }

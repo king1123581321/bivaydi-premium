@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Send
@@ -63,7 +64,10 @@ import com.bivaydi.premium.core.ui.Caption
 import com.bivaydi.premium.core.ui.DiLinkColors
 import com.bivaydi.premium.core.ui.GlassCard
 import com.bivaydi.premium.core.ui.SectionTitle
+import android.os.SystemClock
+import com.bivaydi.premium.core.vehicle.hud.AssistLive
 import com.bivaydi.premium.core.vehicle.hud.HudBroadcaster
+import com.bivaydi.premium.core.vehicle.model.VehicleState
 import com.bivaydi.premium.core.vehicle.hud.HudInstruction
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.settings.AppSettings
@@ -77,6 +81,9 @@ fun ClusterHudControlScreen(
     hud: HudBroadcaster,
     liveInstruction: HudInstruction?,
     projectedContent: @Composable () -> Unit,
+    /** Ekran HUD'u için gerçek araç durumu ve rota özeti. */
+    state: VehicleState,
+    nav: NavSummary,
     modifier: Modifier = Modifier,
     cameras: CameraRepository? = null,
 ) {
@@ -88,6 +95,12 @@ fun ClusterHudControlScreen(
     val profileIdx by settings.clusterProfile.collectAsState()
     val fps by settings.projectionFps.collectAsState()
     val mirror by settings.hudMirror.collectAsState()
+    val mirrorAxisIdx by settings.hudMirrorAxis.collectAsState()
+    val hudDesignIdx by settings.hudDesign.collectAsState()
+    val mirrorAxis = HudMirrorAxis.entries.getOrElse(mirrorAxisIdx) { HudMirrorAxis.VERTICAL }
+    val hudDesign = HudDesign.entries.getOrElse(hudDesignIdx) { HudDesign.PURE_SPEED }
+    var hudFullscreen by rememberSaveable { mutableStateOf(false) }
+    val assist by AssistLive.reading.collectAsState()
     val broadcast by settings.hudBroadcastEnabled.collectAsState()
     val assistLane by settings.assistLaneWarning.collectAsState()
     val assistHeadway by settings.assistHeadwayWarning.collectAsState()
@@ -104,6 +117,13 @@ fun ClusterHudControlScreen(
 
     val pal = LocalApplePalette.current
 
+    // Ekran HUD verisi: tam ekranda yalnız gerçek rota; önizlemede rota yoksa test talimatı (aşağıda seçilir).
+    val liveHud = CockpitTelemetry.from(state, nav, assist, SystemClock.elapsedRealtime())
+    val previewHud = if (liveHud.instruction == null) liveHud.copy(instruction = preview) else liveHud
+    if (hudFullscreen) {
+        ScreenHudFullscreen(hudDesign, liveHud, mirror, mirrorAxis, onDismiss = { hudFullscreen = false })
+    }
+
     val previewPane: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("GÖSTERGE ÖNİZLEME", style = eyebrow(14.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
@@ -111,8 +131,26 @@ fun ClusterHudControlScreen(
                 Modifier.fillMaxWidth().aspectRatio(1920f / 720f).clip(RoundedCornerShape(28.dp))
                     .background(Color.Black).border(1.dp, pal.separator, RoundedCornerShape(28.dp)),
             ) { projectedContent() }
-            Text("ÖN CAM HUD", style = eyebrow(14.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
-            HudPreview(preview, mirror, Modifier.fillMaxWidth().aspectRatio(3.2f))
+            Text("EKRAN HUD · ${hudDesign.title.uppercase()}", style = eyebrow(14.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
+            ScreenHudView(
+                hudDesign, previewHud, mirror, mirrorAxis,
+                Modifier.fillMaxWidth().aspectRatio(HUD_ASPECT).clip(RoundedCornerShape(18.dp)).border(1.dp, pal.separator, RoundedCornerShape(18.dp)),
+            )
+            ThemePickerBar(
+                p = pal, items = HudDesign.entries, selected = hudDesign,
+                title = { it.title }, subtitle = { it.subtitle }, onSelect = { settings.setHudDesign(it.ordinal) },
+                previewAspect = HUD_ASPECT, cardWidth = 210.dp,
+            ) { d, pm -> ScreenHudView(d, previewHud, mirrored = false, axis = mirrorAxis, modifier = pm) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                PillButton("Tam ekran HUD'u aç", { hudFullscreen = true }, primary = true)
+                Text(
+                    if (mirror) "Ayna: ${mirrorAxis.label}" else "Ayna kapalı",
+                    style = textStyle(14.sp, FontWeight.Medium, pal.secondaryLabel),
+                )
+            }
+            Text("ARACIN HUD'U (CAN) · YALNIZ OK, MESAFE, SOKAK", style = eyebrow(14.sp, pal.secondaryLabel), modifier = Modifier.padding(start = 18.dp))
+            // Aracın kendi HUD'u görüntüyü kendisi çizer; ayna burada uygulanmaz.
+            HudPreview(preview, false, Modifier.fillMaxWidth().aspectRatio(3.2f))
             if (liveInstruction == null) {
                 CupertinoSegmented(
                     listOf(Maneuver.LEFT, Maneuver.STRAIGHT, Maneuver.RIGHT, Maneuver.UTURN, Maneuver.ROUNDABOUT, Maneuver.ARRIVE).map { it.label() },
@@ -169,13 +207,26 @@ fun ClusterHudControlScreen(
                 })
             }
             GroupedSection(
-                header = "Ön cam HUD",
+                header = "Ekran HUD",
+                footer = "Torpidoya konan telefon/tablet ya da orta ekran için saf siyah tam ekran gösterge; ön cama yansıtılabilir. " +
+                    "Dikey ayna: cihazın üst kenarı cama dönükken. Yatay ayna: cihaz ters konduğunda. " +
+                    "Güç, vites, batarya ve menzil yalnız doğrulanmış araç verisinden; takip aralığı ve şerit yalnız AR kamera açıkken tahmindir. " +
+                    "Aracın kendi HUD'una görüntü gönderilmez.",
+            ) {
+                GroupedRow("Ayna modu", subtitle = "Cam yansımasını düzeltir", icon = Icons.Rounded.Flip, iconTint = pal.teal,
+                    trailing = { CupertinoSwitch(mirror, settings::setHudMirror) })
+                GroupedRow("Ayna ekseni", trailing = {
+                    CupertinoSegmented(HudMirrorAxis.entries.map { it.label }, mirrorAxis.ordinal, { settings.setHudMirrorAxis(it) })
+                })
+                GroupedRow("Tam ekran HUD'u aç", subtitle = hudDesign.title, icon = Icons.Rounded.Fullscreen, iconTint = pal.blue,
+                    divider = false, onClick = { hudFullscreen = true })
+            }
+            GroupedSection(
+                header = "Aracın ön cam HUD'u",
                 footer = "Deneysel: talimatlar BYD'nin gösterge alıcısı üzerinden aracın iç ağına (CAN) yazılır. Yalnız ok, mesafe ve " +
                     "sokak adı gönderilir; araç kontrolü yoktur. Yalnız DiLink 5.1 / Android 13'ün bir sürümünde doğrulandı; " +
                     "sizin yazılımınızda denenmedi. Sorun görürseniz kapatın. " + hud.diagnostics(),
             ) {
-                GroupedRow("Ayna (Mirror-X)", subtitle = "Cam yansımasını düzeltir", icon = Icons.Rounded.Flip, iconTint = pal.teal,
-                    trailing = { CupertinoSwitch(mirror, settings::setHudMirror) })
                 GroupedRow("Aracın HUD'una gönder (deneysel)", subtitle = "Alıcı ${HudBroadcaster.TARGET_PACKAGE}: " + if (hud.isReceiverInstalled()) "kurulu" else "bulunamadı",
                     icon = Icons.Rounded.Navigation, iconTint = pal.orange,
                     trailing = { CupertinoSwitch(broadcast, settings::setHudBroadcastEnabled) })

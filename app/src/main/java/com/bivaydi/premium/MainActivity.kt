@@ -66,7 +66,11 @@ class MainActivity : ComponentActivity() {
             val st = container.settings
             if (i.hasExtra("appearance")) st.setAppearance(i.getIntExtra("appearance", 0))
             if (i.hasExtra("cluster_design")) st.setClusterDesign(i.getIntExtra("cluster_design", 0))
+            if (i.hasExtra("hud_design")) st.setHudDesign(i.getIntExtra("hud_design", 0))
+            if (i.hasExtra("hud_mirror")) st.setHudMirror(i.getBooleanExtra("hud_mirror", true))
             if (i.hasExtra("layout_park")) st.setLayout(0, i.getIntExtra("layout_park", 0))
+            if (i.hasExtra("home_cockpit")) st.setHomeCockpit(i.getBooleanExtra("home_cockpit", false))
+            i.getStringExtra("climate_pkg")?.let { st.setClimatePackage(it) }
             if (i.hasExtra("center_map")) st.setRingsCenterMap(i.getBooleanExtra("center_map", false))
             if (i.hasExtra("debug_visual")) com.bivaydi.premium.core.ui.VisualDebug.enabled = i.getBooleanExtra("debug_visual", false)
             // AR ekran modu (0 Kamera, 1 3D Harita, 2 Hibrit) — ArNavigationScreen'in kalıcı tercihi; ekran açılırken okunur.
