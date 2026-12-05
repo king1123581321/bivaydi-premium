@@ -31,3 +31,21 @@
 - [x] OverDrive (MIT): yerel launcher API'si ile gerçek araç verisi (salt okuma) bağlandı.
 - [x] DiPlay (GPL-3, kod kopyalanmaz): belgelenmiş EMBED_MAP protokolüyle canlı CarPlay haritası göstergede.
 - [ ] DiPlay docs/BYD_NAVIGATION.md: doğrulanmış BYD HUD extra anahtarlarını oku; doğrulanmışsa HUD yayınını aç.
+
+## Sürüş güvenliği (speed-safety)
+- [x] Hız kamerası uyarısı (OSM), göstergede + sesli.
+- [ ] Ortalama hız koridoru (OSM enforcement=average_speed) başlangıç/bitiş ve ortalama hız.
+- [ ] Kamera uyarısını AR ekranına ve harita paneline de ekle.
+
+## Enerji ve menzil (energy-range)
+- [ ] Kişisel menzil: OverDrive usableKwh×SoC / son 300 km tüketim; demo'da gösterme.
+- [ ] Eğim göstergesi (yokuş yukarı/aşağı %), güvenilmezse gizle.
+- [ ] Şarj oturumu kaydı (başlangıç/bitiş SoC, eklenen kWh, süre).
+
+## Kör nokta kamerası (blindspot-camera)
+- [ ] Camera2 kamera listesini tanılama ekranında göster; DiLink 5 sol/sağ kamera eşlemesini kullanıcıya seçtir.
+- [ ] Sinyal verince göstergede yuvarlak kamera penceresi (SealNav/Yoldaş tarzı), orta ekranda seçenek.
+
+## Araç verisi (vehicle-data)
+- [ ] OverDrive'dan sinyal, kapı/kilit durumu, lastik sıcaklığı, 12 V'yi salt okunur ekle.
+- [ ] CarPlay sekmesinde DiPlay canlı harita durumu (bağlı / paylaşım kapalı / kurulu değil).
