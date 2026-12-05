@@ -12,7 +12,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p out && cd out
+          rm -rf out && mkdir -p out && cd out
           get() { # repo, etiket (boşsa en son)
             url="https://api.github.com/repos/$1/releases${2:+/tags/$2}"; [ -z "$2" ] && url="$url/latest"
             curl -fsSL "$url" -o rel.json || { echo "$1: sürüm bilgisi alınamadı"; return 0; }
@@ -28,8 +28,9 @@ jobs:
           PY
           }
           get yash-srivastava/Overdrive-release alpha
-          get shihabal3amri/DiPlay ""
-          rm -f rel.json; ls -la; sha256sum *.apk > SHA256SUMS || true
+          get shihabal3amri/DiPlay v0.2.22
+          rm -f rel.json; sha256sum *.apk > SHA256SUMS || true
+          for f in *.apk; do [ $(stat -c%s "$f") -gt 90000000 ] && split -b 45m -d "$f" "$f.part" && rm "$f"; done; ls -la
       - name: Yayımla
         run: |
           cd out
