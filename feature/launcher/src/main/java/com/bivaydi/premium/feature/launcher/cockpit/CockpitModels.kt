@@ -246,3 +246,9 @@ object CockpitLaunchers {
 
 /** Klasik ana ekrandan Kokpit'e hızlı geçiş için `onOpen` kimliği (BivaydiRoot yakalar). */
 const val COCKPIT_TOGGLE_ID = "__cockpit"
+
+/** Kokpit "Hedef Ara" çubuğundaki rutin hedef önerisi (kendi rota geçmişimizden; yalnız cihazda). */
+@Immutable
+data class RouteSuggestionUi(val title: String, val subtitle: String, val kind: Kind) {
+    enum class Kind { HOME, WORK, OTHER }
+}

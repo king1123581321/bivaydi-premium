@@ -164,7 +164,8 @@ class VoiceAnnouncer(var turkish: Boolean = true) {
         }
     }
 
-    private fun action(ins: HudInstruction): String = if (turkish) {
+    /** Yalnız eylem ("sağa dönün"); AR üst hapı da bunu kullanır ([ArText.pill]). */
+    internal fun action(ins: HudInstruction): String = if (turkish) {
         when (ins.maneuver) {
             Maneuver.STRAIGHT -> "düz devam edin"
             Maneuver.LEFT -> "sola dönün"
@@ -230,7 +231,27 @@ class VoiceGuide(context: Context) {
         val phrase = announcer.phraseFor(stepIndex, ins)
         val lane = announcer.laneAdviceFor(stepIndex, ins.distanceMeters, lanes)
         // speak() QUEUE_FLUSH kullanır: iki cümle aynı anda çıkarsa biri diğerini kesmesin diye birleştir.
-        speak(listOfNotNull(phrase, lane).joinToString(". ").ifBlank { null })
+        val text = listOfNotNull(phrase, lane).joinToString(". ").ifBlank { null }
+        if (text != null) lastGuidanceMs = android.os.SystemClock.elapsedRealtime()
+        speak(text)
+    }
+
+    /** Son manevra anonsunun zamanı (elapsedRealtime). */
+    @Volatile private var lastGuidanceMs = 0L
+
+    /** TTS şu an konuşuyor mu ya da son [windowMs] içinde manevra anonsu yapıldı mı. */
+    fun guidanceBusy(windowMs: Long = 8_000L): Boolean =
+        runCatching { tts?.isSpeaking == true }.getOrDefault(false) ||
+            android.os.SystemClock.elapsedRealtime() - lastGuidanceMs < windowMs
+
+    /**
+     * Düşük öncelikli konuşma (mesaj okuma, mola önerisi): TTS meşgulse ya da az önce manevra anonsu yapıldıysa
+     * SÖYLEMEZ (false). Manevra anonsu QUEUE_FLUSH ile her zaman bunu keser.
+     */
+    fun speakLowPriority(text: String?): Boolean {
+        if (text.isNullOrBlank() || !enabled || !ready || guidanceBusy()) return false
+        return runCatching { tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "bivaydi-low-" + text.hashCode()) == TextToSpeech.SUCCESS }
+            .getOrDefault(false)
     }
 
     fun shutdown() {

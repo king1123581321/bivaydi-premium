@@ -10,6 +10,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +56,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
+import com.bivaydi.premium.core.vehicle.nav.CarPlayGuidanceHub
+import com.bivaydi.premium.core.vehicle.nav.CarPlayNotificationParser
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.LocalCarMetrics
 import com.bivaydi.premium.core.ui.MinLabelSize
@@ -105,6 +108,11 @@ object NowPlaying {
         val c = controller ?: return
         if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
     }
+    /** Etkin medya oturumu var mı (bildirim erişimi verilmiş ve bir uygulama oturum açmış). */
+    val hasSession: Boolean get() = controller != null
+    /** Açık durdur / oynat (sesli komut); oturum yoksa false. */
+    fun pause(): Boolean { val c = controller ?: return false; c.transportControls.pause(); return true }
+    fun play(): Boolean { val c = controller ?: return false; c.transportControls.play(); return true }
     fun next() { controller?.transportControls?.skipToNext() }
     fun previous() { controller?.transportControls?.skipToPrevious() }
 
@@ -132,10 +140,70 @@ object NowPlaying {
     }
 }
 
-/** Bildirim dinleyicisi: medya oturumlarını izler (bildirim içeriğini saklamaz/okumaz). */
+/**
+ * Bildirim dinleyicisi (uygulamanın TEK dinleyicisi):
+ *  - medya oturumlarını izler (medya bildirimlerinin içeriğini okumaz/saklamaz);
+ *  - yalnız navigasyon kaynaklarının (DiPlay `com.shihab.diplay`, AutoKit, Carlinkit, Google Haritalar —
+ *    [CarPlayNotificationParser.isNavSource]) bildirimlerinden yönlendirmeyi [CarPlayGuidanceHub]'a ayrıştırır.
+ *    Başka hiçbir uygulamanın bildirimi okunmaz; içerik yalnız bellekte (son 10, tanılama) tutulur.
+ *  - (isteğe bağlı, varsayılan KAPALI) "Mesajları sesli oku" açıkken WhatsApp/SMS/Telegram bildiriminin başlık+metni
+ *    [IncomingMessages] üzerinden yalnız seslendirilmek için iletilir; saklanmaz.
+ */
 class NowPlayingListenerService : NotificationListenerService() {
     private var msm: MediaSessionManager? = null
     private var current: MediaController? = null
+    private val navHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * Etkin navigasyon bildirimi varken 3 sn'de bir yeniden okunur: araç dururken mesafe değişmese de
+     * bildirim hâlâ duruyorsa yönlendirme "taze" kalır; bildirim kaybolduysa yönlendirme bırakılır.
+     */
+    private val navRefresh = object : Runnable {
+        override fun run() {
+            val found = scanActiveNavNotifications()
+            if (!found) CarPlayGuidanceHub.clear()
+            if (found) navHandler.postDelayed(this, NAV_REFRESH_MS)
+        }
+    }
+
+    private fun handleNav(sbn: StatusBarNotification): Boolean {
+        if (!CarPlayNotificationParser.isNavSource(sbn.packageName)) return false
+        val ex = sbn.notification?.extras ?: return false
+        fun cs(key: String) = runCatching { ex.getCharSequence(key)?.toString() }.getOrNull()
+        val g = CarPlayGuidanceHub.onNotification(
+            key = sbn.key, packageName = sbn.packageName,
+            title = cs(android.app.Notification.EXTRA_TITLE),
+            text = cs(android.app.Notification.EXTRA_TEXT),
+            subText = cs(android.app.Notification.EXTRA_SUB_TEXT),
+            bigText = cs(android.app.Notification.EXTRA_BIG_TEXT),
+            elapsedMs = android.os.SystemClock.elapsedRealtime(),
+            wallMs = System.currentTimeMillis(),
+        )
+        return g != null
+    }
+
+    /** Etkin bildirimlerden navigasyon olanları yeniden okur; en az biri yönlendirme içeriyorsa true. */
+    private fun scanActiveNavNotifications(): Boolean {
+        val list = runCatching { activeNotifications }.getOrNull() ?: return false
+        var found = false
+        for (sbn in list) if (runCatching { handleNav(sbn) }.getOrDefault(false)) found = true
+        return found
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        // Mesajları sesli okuma (varsayılan KAPALI): yalnız ayar açıkken ve yalnız mesajlaşma paketleri; saklanmaz.
+        runCatching { IncomingMessages.onPosted(sbn) }
+        if (runCatching { handleNav(sbn) }.getOrDefault(false)) {
+            navHandler.removeCallbacks(navRefresh)
+            navHandler.postDelayed(navRefresh, NAV_REFRESH_MS)
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        val key = sbn?.key ?: return
+        if (CarPlayNotificationParser.isNavSource(sbn.packageName)) CarPlayGuidanceHub.onRemoved(key)
+    }
 
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = NowPlaying.publish(this@NowPlayingListenerService, current)
@@ -165,6 +233,7 @@ class NowPlayingListenerService : NotificationListenerService() {
             m.addOnActiveSessionsChangedListener(sessionsListener, component())
             pick(m.getActiveSessions(component()))
         }
+        if (runCatching { scanActiveNavNotifications() }.getOrDefault(false)) navHandler.postDelayed(navRefresh, NAV_REFRESH_MS)
     }
 
     override fun onListenerDisconnected() {
@@ -173,7 +242,13 @@ class NowPlayingListenerService : NotificationListenerService() {
         current = null
         NowPlaying.controller = null
         NowPlaying.publish(this, null)
+        navHandler.removeCallbacks(navRefresh)
+        CarPlayGuidanceHub.clear()
         super.onListenerDisconnected()
+    }
+
+    private companion object {
+        const val NAV_REFRESH_MS = 3_000L
     }
 }
 

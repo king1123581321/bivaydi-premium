@@ -24,8 +24,14 @@ dependencies {
     implementation(libs.androidx.webkit)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
-    // Araç içi görüntü YZ (yalnız çekirdek yorumlayıcı; gpu/support/task YOK → APK < 15 MB)
+    // Araç içi görüntü YZ: çekirdek yorumlayıcı (NNAPI temsilcisi dahil) + GPU temsilcisi (yalnız arm64 .so,
+    // sıkıştırılmış ~1–2 MB). support/task kütüphaneleri YOK → APK < 15 MB.
     implementation(libs.tensorflow.lite)
+    implementation(libs.tensorflow.lite.gpu)
+    implementation(libs.tensorflow.lite.gpu.api)
+    // Sesli komut: Şimdi Çalınıyor medya denetimi + mikrofon izni (tıklanınca istenir)
+    implementation(project(":feature:media"))
+    implementation(libs.androidx.activity.compose)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)

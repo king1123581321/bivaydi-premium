@@ -73,12 +73,26 @@ class MainActivity : ComponentActivity() {
             i.getStringExtra("climate_pkg")?.let { st.setClimatePackage(it) }
             if (i.hasExtra("center_map")) st.setRingsCenterMap(i.getBooleanExtra("center_map", false))
             if (i.hasExtra("debug_visual")) com.bivaydi.premium.core.ui.VisualDebug.enabled = i.getBooleanExtra("debug_visual", false)
-            // AR ekran modu (0 Kamera, 1 3D Harita, 2 Hibrit) — ArNavigationScreen'in kalıcı tercihi; ekran açılırken okunur.
+            // AR ekran modu (0 Kamera, 1 3D Harita, 2 Hibrit, 3 Otomatik) — ArNavigationScreen'in kalıcı tercihi; ekran açılırken okunur.
             if (i.hasExtra("ar_mode")) {
                 getSharedPreferences("bivaydi_ar", MODE_PRIVATE).edit()
-                    .putInt("ar_mode", i.getIntExtra("ar_mode", 0).coerceIn(0, 2)).apply()
+                    .putInt("ar_mode", i.getIntExtra("ar_mode", 3).coerceIn(0, 3)).apply()
             }
-            i.getStringExtra("tab")?.let { TabRequests.pending.value = it }
+            // AR demo (simülasyon): ar_demo=true; ar_demo_hold_m=120 → dönüşe 120 m kala dondur (ekran görüntüsü), <0 → akan senaryo.
+            if (i.hasExtra("ar_demo") || i.hasExtra("ar_demo_hold_m")) {
+                val e = getSharedPreferences("bivaydi_ar", MODE_PRIVATE).edit()
+                if (i.hasExtra("ar_demo")) e.putBoolean("ar_demo", i.getBooleanExtra("ar_demo", false))
+                if (i.hasExtra("ar_demo_hold_m")) e.putInt("ar_demo_hold_m", i.getIntExtra("ar_demo_hold_m", -1))
+                e.apply()
+            }
+            i.getStringExtra("tab")?.let { tab ->
+                // 360° Görüş ayrı etkinliktir (kendi kamera yaşam döngüsü); sekme isteği onu açar.
+                if (tab == com.bivaydi.premium.surround.SurroundViewActivity.TAB_ID) {
+                    com.bivaydi.premium.surround.SurroundViewActivity.start(this)
+                } else {
+                    TabRequests.pending.value = tab
+                }
+            }
         }
     }
 
@@ -88,6 +102,9 @@ class MainActivity : ComponentActivity() {
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             add(Manifest.permission.CAMERA)
             add(Manifest.permission.RECORD_AUDIO)
+            // AAOS'ta CAR_SPEED çalışma anı iznidir (yalnız hız OKUMA). İzin bu cihazda tanımlı değilse istenmez.
+            val carSpeed = "android.car.permission.CAR_SPEED"
+            if (runCatching { packageManager.getPermissionInfo(carSpeed, 0) }.isSuccess) add(carSpeed)
         }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (wanted.isNotEmpty()) permissionLauncher.launch(wanted.toTypedArray())
     }

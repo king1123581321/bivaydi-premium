@@ -9,11 +9,18 @@ import kotlinx.coroutines.flow.asStateFlow
  * @property gapSeconds Öndeki araca ≈ zaman aralığı (sn); öndeki araç yoksa null.
  * @property laneOffsetFraction Şerit ortasına göre yanal konum (− sol, + sağ; şerit genişliği cinsinden); güvenilir değilse null.
  * @property elapsedRealtimeMs Tahminin `SystemClock.elapsedRealtime()` zamanı.
+ * @property leadDistanceM Öndeki araca yumuşatılmış ≈ mesafe (m; tek kamera tahmini); yoksa null.
+ * @property ttcSeconds ≈ çarpışma zamanı (sn); yaklaşma yoksa null. Tahminidir.
+ * @property collisionAlert Çarpışma UYARISI (deneysel, ayarlardan açılır) şu an etkin mi: Kokpit/HUD kırmızı
+ *   vurgu için. Yalnız uyarıdır; araca hiçbir komut gönderilmez.
  */
 data class AssistReading(
     val gapSeconds: Float?,
     val laneOffsetFraction: Float?,
     val elapsedRealtimeMs: Long,
+    val leadDistanceM: Float? = null,
+    val ttcSeconds: Float? = null,
+    val collisionAlert: Boolean = false,
 )
 
 /**

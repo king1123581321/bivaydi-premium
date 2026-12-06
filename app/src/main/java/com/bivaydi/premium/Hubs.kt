@@ -29,6 +29,9 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ThreeSixty
+import androidx.compose.material.icons.rounded.Tune
+import com.bivaydi.premium.surround.SurroundViewActivity
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -256,13 +259,16 @@ fun VehicleHubScreen(
     personalRangeKm: Double? = null,
 ) {
     val p = LocalApplePalette.current
+    val hubContext = LocalContext.current
     val tiles = listOf(
         HubTile("sentry", "Nöbetçi", if (sentryArmed) "İzliyor · $sentryEvents olay" else "Kapalı · $sentryEvents olay", Icons.Rounded.Shield, if (sentryArmed) p.green else p.gray),
+        HubTile("surround", "360° Görüş", "Çevre kameraları · park", Icons.Rounded.ThreeSixty, p.purple),
         HubTile("telemetry", "Sürüş ve enerji", "%.1f km bu yolculuk".format(tripKm), Icons.Rounded.Analytics, p.teal),
         HubTile("navigation", "Harita", "Rota, şarj istasyonları", Icons.Rounded.Map, p.green),
         HubTile("hud", "Gösterge ve HUD", "Yansıtma, boyut, ön cam", Icons.Rounded.Dashboard, p.indigo),
         HubTile("bridge", "Bağlantı", "Wi-Fi, USB, tanılama", Icons.Rounded.Cable, p.blue),
         HubTile("edit", "Görünüm", "Düzen, renk, gece/gündüz", Icons.Rounded.Palette, p.pink),
+        HubTile("extras", "Modlar ve ayarlar", "Vale, yıkama, mola, sesli komut", Icons.Rounded.Tune, p.gray),
     )
     val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->
         Box(m.appleMaterial(p, 40.dp)) {
@@ -305,7 +311,14 @@ fun VehicleHubScreen(
     val tile: @Composable (HubTile, Modifier) -> Unit = { t, m ->
         Row(
             m.appleMaterial(p, 32.dp)
-                .clickable { if (t.id == "edit") onEditHome() else onOpen(t.id) }
+                .clickable {
+                    when (t.id) {
+                        "edit" -> onEditHome()
+                        // 360° Görüş ayrı etkinlik: kamera yaşam döngüsünü kendisi yönetir.
+                        "surround" -> SurroundViewActivity.start(hubContext)
+                        else -> onOpen(t.id)
+                    }
+                }
                 .padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),

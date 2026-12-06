@@ -60,6 +60,7 @@ import com.bivaydi.premium.core.vehicle.camera.CameraTransform
 import com.bivaydi.premium.core.vehicle.camera.DashcamLoopController
 import com.bivaydi.premium.core.vehicle.camera.DashcamState
 import com.bivaydi.premium.core.vehicle.camera.PreviewState
+import com.bivaydi.premium.core.vehicle.model.CarPropertyField
 import com.bivaydi.premium.core.vehicle.model.VehicleState
 import com.bivaydi.premium.core.vehicle.settings.AppSettings
 import kotlinx.coroutines.delay
@@ -67,7 +68,8 @@ import kotlinx.coroutines.delay
 /**
  * Kör nokta kamerası penceresi: aracın KENDİ kör nokta radarı (OverDrive `blindSpot`, salt okunur)
  * bir tarafta taşıt bildirince o tarafa seçilen kameranın canlı görüntüsü köşede yuvarlak pencerede açılır;
- * uyarı bitince 2 sn sonra kapanır. Güvenlik önizlemesidir (kayıt yok, eğlence videosu değil);
+ * uyarı bitince 2 sn sonra kapanır. Ayar açıksa GERÇEK sinyal okuması da (CarPropertyManager) o tarafın kamerasını
+ * açar (yeşil kenar; radar uyarısı turuncu ve önceliklidir). Güvenlik önizlemesidir (kayıt yok, eğlence videosu değil);
  * araca hiçbir komut gönderilmez. Kamera eşlemesi doğrulanmadığı için kimlik seçilmeden açılmaz.
  */
 @Composable
@@ -84,23 +86,31 @@ fun BlindSpotCameraOverlay(
     val leftId by settings.blindSpotLeftCameraId.collectAsState()
     val rightId by settings.blindSpotRightCameraId.collectAsState()
     val position by settings.blindSpotPosition.collectAsState()
+    val onSignal by settings.blindSpotOnSignal.collectAsState()
     val demo = state.isDemo
-    val latestSnap by rememberUpdatedState(state.snapshot)
+    val latestState by rememberUpdatedState(state)
 
     val hold = remember { BlindSpotHold() }
     var display by remember { mutableStateOf<BlindSpotDisplay?>(null) }
-    LaunchedEffect(enabled, leftId, rightId, demo) {
+    LaunchedEffect(enabled, leftId, rightId, demo, onSignal) {
         hold.reset()
         display = null
-        if (!enabled || demo || (leftId.isBlank() && rightId.isBlank())) return@LaunchedEffect
-        // 4 Hz yeterli: OverDrive özeti ~2 sn'de bir gelir; döngü bayatlığı ve 2 sn kapanmayı da yakalar.
+        if (!enabled || (leftId.isBlank() && rightId.isBlank())) return@LaunchedEffect
+        // Demo kaynakta radar verisi sahte olduğundan kullanılmaz; gerçek sinyal okuması (turnSignal) yine kullanılabilir.
+        if (demo && !onSignal) return@LaunchedEffect
+        // 4 Hz yeterli: OverDrive özeti ~2 sn'de bir, CarProperty ~4 Hz gelir; döngü bayatlığı ve 2 sn kapanmayı da yakalar.
         while (true) {
-            val s = latestSnap
-            val side = hold.alertingSide(
-                s.blindSpotLeft, s.blindSpotRight, leftId.isNotBlank(), rightId.isNotBlank(),
-                s.timestampMs, System.currentTimeMillis(),
+            val st = latestState
+            val s = st.snapshot
+            val now = System.currentTimeMillis()
+            val radar = if (st.isDemo) null else hold.alertingSide(
+                s.blindSpotLeft, s.blindSpotRight, leftId.isNotBlank(), rightId.isNotBlank(), s.timestampMs, now,
             )
-            display = hold.update(SystemClock.elapsedRealtime(), side)
+            val signal = if (!onSignal) null else BlindSpotHold.signalSide(
+                st.turnSignal, leftId.isNotBlank(), rightId.isNotBlank(),
+                if (CarPropertyField.TURN_SIGNAL in s.carPropertyFields) s.carPropertyAtMs else s.timestampMs, now,
+            )
+            display = hold.update(SystemClock.elapsedRealtime(), radar ?: signal, alerting = radar != null)
             delay(250)
         }
     }

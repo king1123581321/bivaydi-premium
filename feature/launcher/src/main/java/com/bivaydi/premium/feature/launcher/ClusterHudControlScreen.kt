@@ -104,6 +104,8 @@ fun ClusterHudControlScreen(
     val broadcast by settings.hudBroadcastEnabled.collectAsState()
     val assistLane by settings.assistLaneWarning.collectAsState()
     val assistHeadway by settings.assistHeadwayWarning.collectAsState()
+    val assistCollision by settings.assistCollisionWarning.collectAsState()
+    val assistLeadDeparted by settings.assistLeadDeparted.collectAsState()
     val active by manager.active.collectAsState()
     val layout = ClusterLayout.entries.getOrElse(layoutIdx) { ClusterLayout.MAP }
     val profile = ClusterSizeProfile.entries.getOrElse(profileIdx) { ClusterSizeProfile.INCH_10_25 }
@@ -245,12 +247,16 @@ fun ClusterHudControlScreen(
             }
             GroupedSection(
                 header = "Sürüş asistanı",
-                footer = "Tahmine dayalı uyarılardır; aracı kontrol etmez. Şerit uyarısı, araçtan sinyal bilgisi alınamadığı için sinyal verseniz de çalabilir; bu yüzden varsayılan kapalıdır.",
+                footer = "Tahmine dayalı uyarılardır; aracı kontrol etmez. Şerit uyarısı, araçtan sinyal bilgisi alınamadığı için sinyal verseniz de çalabilir; bu yüzden varsayılan kapalıdır. Çarpışma uyarısı ve öndeki araç bildirimi tek kameranın ≈ mesafe tahminine dayanır; geç kalabilir ya da yanılabilir, varsayılan kapalıdır.",
             ) {
                 GroupedRow("Şerit uyarısı", subtitle = "AR kamerada · 60 km/s üstü · kısa ton",
                     trailing = { CupertinoSwitch(assistLane, settings::setAssistLaneWarning) })
-                GroupedRow("Takip mesafesi uyarısı", subtitle = "≈ 1 sn'den yakın takipte ton + sesli uyarı", divider = false,
+                GroupedRow("Takip mesafesi uyarısı", subtitle = "≈ 1 sn'den yakın takipte ton + sesli uyarı",
                     trailing = { CupertinoSwitch(assistHeadway, settings::setAssistHeadwayWarning) })
+                GroupedRow("Çarpışma uyarısı (deneysel)", subtitle = "Tahmini · yalnız uyarı · ≈ 2 sn'den kısa çarpışma zamanında, 30 km/s üstü",
+                    trailing = { CupertinoSwitch(assistCollision, settings::setAssistCollisionWarning) })
+                GroupedRow("Öndeki araç kalktı", subtitle = "Dururken öndeki araç ≈ 3 m uzaklaşınca kısa ton + sesli bildirim", divider = false,
+                    trailing = { CupertinoSwitch(assistLeadDeparted, settings::setAssistLeadDeparted) })
             }
             BlindSpotCameraSettings(settings, blindSpotCameras)
         }

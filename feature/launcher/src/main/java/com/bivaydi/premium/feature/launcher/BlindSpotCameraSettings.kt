@@ -56,6 +56,7 @@ fun BlindSpotCameraSettings(settings: AppSettings, cameras: CameraRepository) {
     val leftId by settings.blindSpotLeftCameraId.collectAsState()
     val rightId by settings.blindSpotRightCameraId.collectAsState()
     val position by settings.blindSpotPosition.collectAsState()
+    val onSignal by settings.blindSpotOnSignal.collectAsState()
     var picking by remember { mutableStateOf<BlindSpotSide?>(null) }
     var scanKey by remember { mutableIntStateOf(0) }
     val list = remember(scanKey) { cameras.cameras() }
@@ -66,11 +67,14 @@ fun BlindSpotCameraSettings(settings: AppSettings, cameras: CameraRepository) {
     GroupedSection(
         header = "Kör nokta kamerası",
         footer = "Aracın kendi kör nokta radarı (OverDrive üzerinden) uyarınca seçili kamera köşede açılır. " +
+            "Sinyal seçeneği yalnız sinyal araçtan gerçekten okunabiliyorsa (CarPropertyManager; Tanılama'da görünür) çalışır. " +
             "Yalnız görüntü; araca komut gönderilmez.",
     ) {
         GroupedRow("Kör nokta kamerası", subtitle = "Radar uyarısında köşede yuvarlak canlı görüntü",
             icon = Icons.Rounded.Videocam, iconTint = p.green,
             trailing = { CupertinoSwitch(enabled, settings::setBlindSpotCameraEnabled) })
+        GroupedRow("Sinyalde göster", subtitle = "Sinyal verilen tarafın kamerası (radar uyarısı yokken yeşil kenar)",
+            trailing = { CupertinoSwitch(onSignal, settings::setBlindSpotOnSignal) })
         GroupedRow("Sol kamera", value = labelOf(leftId), icon = Icons.Rounded.CameraAlt, iconTint = p.blue,
             onClick = { picking = if (picking == BlindSpotSide.LEFT) null else BlindSpotSide.LEFT })
         if (picking == BlindSpotSide.LEFT) CameraPicker(list, leftId, settings::setBlindSpotLeftCameraId, { scanKey++ }, { picking = null })

@@ -131,11 +131,18 @@ fun ArNavigationScreen(
     modifier: Modifier = Modifier,
     assistLane: Boolean = true,
     assistHeadway: Boolean = true,
+    assistCollision: Boolean = false,
+    assistLeadDeparted: Boolean = false,
 ) {
     val c = controller
     val context = LocalContext.current
     val camList = remember { cameras.cameras() }
-    var camIndex by rememberSaveable { mutableStateOf(0) }
+    var camIndex by rememberSaveable {
+        // Kokpit'teki küçük AR görünümü de aynı kamerayı kullanır (ar_camera_id).
+        val saved = context.getSharedPreferences(ArAutoController.PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(ArAutoController.KEY_CAMERA, null)
+        mutableStateOf(camList.indexOfFirst { it.id == saved }.coerceAtLeast(0))
+    }
     var recording by rememberSaveable { mutableStateOf(true) }
     var voiceOn by rememberSaveable { mutableStateOf(voice.enabled) }
     // Elle ufuk değeri (▲▼); otomatik moddayken etkin ufuk YZ'den gelir (aşağıda `horizon`).
@@ -143,10 +150,13 @@ fun ArNavigationScreen(
     var texture by remember { mutableStateOf<SurfaceTexture?>(null) }
     var gotFrames by remember { mutableStateOf(false) }
     val camState by dashcam.state.collectAsState()
+    // "Otomatik" mod (harita ↔ AR, MINI/MBUX tarzı) + AR demo: ArAutoView.kt
+    val arAuto = rememberArAutoController()
     // Cihaz üstü görüntü YZ (araç algılama + şerit); yalnız görsel ipucu, araca komut yok.
     val vision = remember { VisionEngine(context.applicationContext) }
     val visionModel by vision.modelState.collectAsState()
     val visionResult by vision.result.collectAsState()
+    val visionStatus by vision.status.collectAsState()
 
     // Sürüş asistanı UYARILARI (tahmine dayalı): yalnız kısa ton / TTS / görsel; araca hiçbir komut yok.
     val assist = remember { AssistBrain(laneEdgeFraction = 0.22f) }
@@ -158,16 +168,27 @@ fun ArNavigationScreen(
     val signalNow by rememberUpdatedState(state.snapshot.turnSignal)
     val laneOn by rememberUpdatedState(assistLane)
     val headwayOn by rememberUpdatedState(assistHeadway)
+    val collisionOn by rememberUpdatedState(assistCollision)
+    val departOn by rememberUpdatedState(assistLeadDeparted)
+    var collisionAlertAt by remember { mutableStateOf(0L) }
+    var collisionAlert by remember { mutableStateOf(false) }
+    var departNoticeAt by remember { mutableStateOf(0L) }
     val tone = remember { runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull() }
     DisposableEffect(tone) { onDispose { runCatching { tone?.release() } } }
     LaunchedEffect(vision) {
         vision.result.collect { r ->
             val now = SystemClock.elapsedRealtime()
-            val s = assist.update(now, speedNow, signalNow, r, laneEnabled = laneOn, headwayEnabled = headwayOn)
+            val s = assist.update(
+                now, speedNow, signalNow, r, laneEnabled = laneOn, headwayEnabled = headwayOn,
+                collisionEnabled = collisionOn, departEnabled = departOn,
+            )
             assistState = s
-            // Ekran HUD'u (ADAS Şerit) için yalnız okunur tahmin: takip aralığı + şerit konumu.
+            // Ekran HUD'u / Kokpit için yalnız okunur tahmin: takip aralığı, şerit konumu, ≈ mesafe/TTC, çarpışma uyarısı.
             com.bivaydi.premium.core.vehicle.hud.AssistLive.publish(
-                com.bivaydi.premium.core.vehicle.hud.AssistReading(s.gapSeconds, s.laneOffsetFraction, now),
+                com.bivaydi.premium.core.vehicle.hud.AssistReading(
+                    s.gapSeconds, s.laneOffsetFraction, now, s.leadDistanceM, s.ttcSeconds,
+                    collisionAlert = collisionOn && (s.collisionRisk || collisionAlert),
+                ),
             )
             when (s.warning) {
                 AssistWarning.LANE_LEFT, AssistWarning.LANE_RIGHT -> {
@@ -180,12 +201,34 @@ fun ArNavigationScreen(
                     voice.speak("Mesafeyi açın")
                     headwayAlert = true
                 }
+                // ≈ çarpışma zamanı kısa (deneysel, tahmini): yalnız ton + kısa TTS + kırmızı üst şerit.
+                AssistWarning.COLLISION -> {
+                    runCatching { tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 400) }
+                    voice.speak("Dikkat, öndeki araç")
+                    collisionAlert = true
+                    collisionAlertAt = now
+                }
+                AssistWarning.LEAD_DEPARTED -> {
+                    runCatching { tone?.startTone(ToneGenerator.TONE_PROP_ACK, 150) }
+                    voice.speak("Öndeki araç kalktı")
+                    departNoticeAt = now
+                }
                 null -> Unit
             }
         }
     }
     DisposableEffect(vision) { onDispose { com.bivaydi.premium.core.vehicle.hud.AssistLive.publish(null) } }
     LaunchedEffect(laneGlow, laneGlowAt) { if (laneGlow != null) { delay(1_500); laneGlow = null } }
+    // Çarpışma vurgusu: en az 2,5 sn; koşul sürdükçe (en fazla 8 sn) korunur.
+    LaunchedEffect(collisionAlertAt) {
+        if (collisionAlert) {
+            delay(2_500)
+            var held = 0L
+            while (assistState.collisionRisk && held < 5_500L) { delay(200); held += 200 }
+            collisionAlert = false
+        }
+    }
+    LaunchedEffect(departNoticeAt) { if (departNoticeAt != 0L) { delay(3_000); departNoticeAt = 0L } }
     LaunchedEffect(headwayAlert) {
         if (headwayAlert) {
             delay(3_000)
@@ -243,10 +286,13 @@ fun ArNavigationScreen(
     LaunchedEffect(voiceOn) { voice.enabled = voiceOn }
     // Ekran modu (kalıcı): 0 Kamera, 1 3D Harita, 2 Hibrit. 3D'de kamera/kayıt sürer, yalnız çizilmez.
     val arPrefs = remember { context.getSharedPreferences("bivaydi_ar", android.content.Context.MODE_PRIVATE) }
-    var arMode by remember { mutableIntStateOf(arPrefs.getInt("ar_mode", 0).coerceIn(0, 2)) }
+    // 3 = Otomatik (varsayılan): harita, manevraya yaklaşınca kamera + AR. AR demo da Otomatik'te çalışır.
+    var arMode by remember { mutableIntStateOf(arPrefs.getInt("ar_mode", 3).coerceIn(0, 3)) }
+    val autoMode = arMode == 3 || arAuto.demoOn
+    val demoFrame = arAuto.demoFrame
     val mapDay = !LocalApplePalette.current.dark
 
-    val ins = c.liveInstruction
+    val ins = demoFrame?.instruction ?: c.liveInstruction
     val g = state.gps
     val maneuverSign = ins?.maneuver?.sign() ?: 0
     val targetBend = ins?.let {
@@ -278,6 +324,7 @@ fun ArNavigationScreen(
                         }
                         override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
                             if (!gotFrames) gotFrames = true
+                            arAuto.frames.onFrame()
                         }
                     }
                 }
@@ -308,17 +355,25 @@ fun ArNavigationScreen(
         }
 
         // 1a) 3D Harita modu: kameranın yerine tam ekran MapLibre 3D harita (kamera arkada çalışmaya devam eder)
-        if (arMode == 1) Map3DPanel(g, c.route?.coordinates, mapDay, Modifier.fillMaxSize())
+        if (arMode == 1 && !autoMode) Map3DPanel(g, c.route?.coordinates, mapDay, Modifier.fillMaxSize())
+
+        // 1a') Otomatik: 3D harita ↔ canlı kamera + AR katmanı (ArAutoView.kt), demo, AR düğmesi
+        if (autoMode) ArAutoLayer(
+            auto = arAuto, state = state, controller = c, textureView = { textureView },
+            hasCamera = camId != null, cameraError = camState is DashcamState.Error, cameraKey = camId to recording,
+            horizon = horizon, yawFraction = if (simulated) 0f else yawOffset, laneShiftM = laneShiftM,
+            vision = visionResult, day = mapDay, wide = wide, modifier = Modifier.fillMaxSize(),
+        )
 
         // 1b) Görüntü YZ katmanı (kameranın üstünde, manevra kartının altında)
-        if (!simulated && arMode != 1) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
+        if (!simulated && arMode != 1 && !autoMode) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
         if (arMode != 1) VisionStatusChip(
-            visionModel, visionResult, cameraLive = !simulated,
+            visionModel, visionResult, cameraLive = !simulated, status = visionStatus,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 104.dp),
         )
 
         // 2) AR katmanı (yalnız kamera görünürken)
-        if (arMode != 1) Canvas(Modifier.fillMaxSize()) {
+        if (arMode != 1 && !autoMode) Canvas(Modifier.fillMaxSize()) {
             val cam = ArCamera(horizonFraction = horizon.toDouble(), lateralOffsetM = -laneShiftM.toDouble())
             val r = c.route
             val real = if (r != null && g != null && g.speedKmh > 4f && g.accuracyM in 0f..35f) {
@@ -361,7 +416,10 @@ fun ArNavigationScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            ManeuverCard(ins, hasRoute = c.route != null, status = c.status, gpsReady = g != null, onOpenMap = onOpenMap, lanes = c.liveLanes)
+            if (!autoMode || arAuto.view == ArView.MAP) ManeuverCard(
+                ins, hasRoute = c.route != null || demoFrame != null, status = c.status, gpsReady = g != null || demoFrame != null,
+                onOpenMap = onOpenMap, lanes = demoFrame?.lanes ?: c.liveLanes,
+            )
         }
 
         // Sağ üst: hız sınırı + şarj önerisi
@@ -372,7 +430,7 @@ fun ArNavigationScreen(
         ) {
             // Görünüm: Kamera · 3D · Hibrit (kalıcı)
             CupertinoSegmented(
-                options = listOf("Kamera", "3D", "Hibrit"),
+                options = listOf("Kamera", "3D", "Hibrit", if (wide) "Otomatik" else "Oto"),
                 selected = arMode,
                 onSelect = { m -> arMode = m; arPrefs.edit().putInt("ar_mode", m).apply() },
                 modifier = Modifier.liquidGlass(16.dp),
@@ -431,7 +489,10 @@ fun ArNavigationScreen(
             RoundIcon(Icons.Rounded.FiberManualRecord, if (recording) DiLinkColors.Red else DiLinkColors.TextSecondary) {
                 recording = !recording
             }
-            if (camList.size > 1) RoundIcon(Icons.Rounded.Cameraswitch, DiLinkColors.TextPrimary) { camIndex = (camIndex + 1) % camList.size }
+            if (camList.size > 1) RoundIcon(Icons.Rounded.Cameraswitch, DiLinkColors.TextPrimary) {
+                camIndex = (camIndex + 1) % camList.size
+                camList.getOrNull(camIndex)?.let { arPrefs.edit().putString(ArAutoController.KEY_CAMERA, it.id).apply() }
+            }
             // Kamera yan/ters görünüyorsa: her dokunuş 90° döndürür, kamera başına kaydedilir (kayıt da aynı yönde olur).
             if (camId != null) RoundIcon(Icons.Rounded.ScreenRotation, DiLinkColors.TextPrimary) {
                 rotation = CameraRotationStore.normalize(rotation + 90)
@@ -442,7 +503,7 @@ fun ArNavigationScreen(
         }
 
         // Ufuk kalibrasyonu (kamera montaj yüksekliğine göre) — 3D Harita modunda gizli
-        if (arMode != 1) Column(
+        if (arMode != 1 && (!autoMode || arAuto.view == ArView.AR)) Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.End,
@@ -472,15 +533,22 @@ fun ArNavigationScreen(
             RoundIcon(null, DiLinkColors.TextPrimary, label = "▼") { nudge(0.02f) }
         }
 
+        // 4b) ≈ çarpışma uyarısı (kırmızı üst şerit, tahmini) / "öndeki araç kalktı" bildirimi — yalnız uyarı
+        if (collisionAlert) com.bivaydi.premium.core.ui.CollisionAlertBar(Modifier.align(Alignment.TopCenter))
+        else if (departNoticeAt != 0L) Text(
+            "Öndeki araç kalktı", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp).liquidGlass(14.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+        )
+
         // 5) Sağ alt: Kamera modunda etkileşimli mini harita (dokun: yakınlaştır, basılı tut: tam harita);
         //    Hibrit modda büyük yuvarlak 3D harita; 3D modda harita zaten tam ekran.
-        if (arMode == 0) MiniMap(
+        if (arMode == 0 && !autoMode) MiniMap(
             state = state, controller = c, onOpenMap = onOpenMap,
             modifier = Modifier.align(Alignment.BottomEnd)
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
                 .size(if (wide) 220.dp else 180.dp),
         )
-        if (arMode == 2) Map3DPanel(
+        if (arMode == 2 && !autoMode) Map3DPanel(
             g, c.route?.coordinates, mapDay,
             Modifier.align(Alignment.BottomEnd)
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
@@ -492,7 +560,7 @@ fun ArNavigationScreen(
 }
 
 /** Kamerasız mod: gökyüzü/ufuk, perspektif yol yüzeyi, akan şerit çizgileri ve zemin ızgarası. */
-private fun DrawScope.drawSimulatedRoad(cam: ArCamera, phase: Float) {
+internal fun DrawScope.drawSimulatedRoad(cam: ArCamera, phase: Float) {
     val w = size.width
     val h = size.height
     val hy = (h * cam.horizonFraction).toFloat()

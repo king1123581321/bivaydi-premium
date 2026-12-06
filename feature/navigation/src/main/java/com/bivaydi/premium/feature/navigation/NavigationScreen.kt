@@ -93,6 +93,9 @@ class NavigationController {
     var arrived by mutableStateOf(false)
     internal var offRouteCount = 0
 
+    /** Yeni hedef için rota istendiğinde (yeniden rotalama hariç) çağrılır; kök yerel rota geçmişine yazar. */
+    var onRouteRequested: ((RouteRequest) -> Unit)? = null
+
     fun clear() {
         destination = null; route = null; stepIndex = 0; liveInstruction = null; liveLanes = emptyList(); status = null; offRouteCount = 0
         nearestIndex = 0; remainingM = 0.0; remainingS = 0.0; arrived = false
@@ -116,6 +119,8 @@ class NavigationController {
      */
     fun requestRoute(from: GpsSample, req: RouteRequest, reroute: Boolean = false) {
         if (busy && destination == req) return
+        // Rutin hedef tahmini için yerel geçmiş (yeniden rotalama sayılmaz; tekrarları kaydedici ayıklar).
+        if (!reroute) runCatching { onRouteRequested?.invoke(req) }
         routeJob?.cancel()
         destination = req
         busy = true
@@ -234,6 +239,8 @@ fun NavigationScreen(
     phoneRouteUrls: List<String>,
     onInstruction: (HudInstruction?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Bozuk yol hafızasındaki noktalar (yalnız yerel); haritada küçük turuncu noktalar. */
+    hazards: List<Pair<Double, Double>> = emptyList(),
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -316,6 +323,8 @@ fun NavigationScreen(
         if (ready) js("bv.setPosition(${g.latitude}, ${g.longitude}, ${g.accuracyM}, ${c.follow})")
         emit(c.liveInstruction)
     }
+
+    LaunchedEffect(hazards, ready) { if (ready) js("bv.setHazards && bv.setHazards(${hazardsJson(hazards)})") }
 
     DisposableEffect(Unit) { onDispose { webView?.destroy(); webView = null } }
 

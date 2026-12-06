@@ -97,23 +97,29 @@ fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier, leadAlert
     }
 }
 
-/** Küçük durum çipi: "AI: model indiriliyor %…" / "AI: 4 araç · 31 ms" / "AI: kapalı (model yok)". */
+/**
+ * Küçük durum çipi: "AI: model indiriliyor %…" / "AI: 4 araç · 31 ms · GPU" / "AI: ısı koruması 4 fps · 2 araç" /
+ * "AI: devre dışı (hata)" / "AI: kapalı (model yok)". Metin [AiStatusText.chip]'te (birim test edilir).
+ * Isı/bellek koruması ve hata durumları turuncu, diğerleri gri.
+ */
 @Composable
-fun VisionStatusChip(model: ModelState, result: VisionResult, cameraLive: Boolean, modifier: Modifier = Modifier) {
-    val text = when (model) {
-        is ModelState.Downloading -> if (model.progress >= 0) "AI: model indiriliyor %${model.progress}" else "AI: model indiriliyor…"
-        is ModelState.Ready -> when {
-            !cameraLive -> "AI: beklemede (kamera yok)"
-            result.running -> "AI: ${result.detections.size} araç · ${result.inferenceMs} ms"
-            else -> "AI: başlatılıyor…"
-        }
-        ModelState.Missing, is ModelState.Failed -> "AI: kapalı (model yok)"
-    }
+fun VisionStatusChip(
+    model: ModelState,
+    result: VisionResult,
+    cameraLive: Boolean,
+    modifier: Modifier = Modifier,
+    status: AiStatus? = null,
+) {
+    val text = AiStatusText.chip(model, result, cameraLive, status)
+    val warn = status != null && model is ModelState.Ready && (
+        status.thermalLimited || status.phase == AiPhase.DISABLED ||
+            status.phase == AiPhase.PAUSED_THERMAL || status.phase == AiPhase.PAUSED_MEMORY
+        )
     Text(
         text,
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
-        color = DiLinkColors.TextSecondary,
+        color = if (warn) DiLinkColors.Orange else DiLinkColors.TextSecondary,
         maxLines = 1,
         modifier = modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
     )

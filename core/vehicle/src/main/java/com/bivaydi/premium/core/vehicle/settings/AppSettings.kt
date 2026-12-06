@@ -121,6 +121,16 @@ class AppSettings(context: Context) {
     val assistHeadwayWarning: StateFlow<Boolean> = _assistHeadwayWarning.asStateFlow()
     fun setAssistHeadwayWarning(v: Boolean) { prefs.edit().putBoolean("assist_headway_warning", v).apply(); _assistHeadwayWarning.value = v }
 
+    /** AR ekranında ≈ çarpışma zamanı uyarısı (deneysel). Varsayılan kapalı: mesafeler tek kamera tahminidir. */
+    private val _assistCollisionWarning = boolFlow("assist_collision_warning", false)
+    val assistCollisionWarning: StateFlow<Boolean> = _assistCollisionWarning.asStateFlow()
+    fun setAssistCollisionWarning(v: Boolean) { prefs.edit().putBoolean("assist_collision_warning", v).apply(); _assistCollisionWarning.value = v }
+
+    /** Dururken "öndeki araç kalktı" bildirimi. Varsayılan kapalı. */
+    private val _assistLeadDeparted = boolFlow("assist_lead_departed", false)
+    val assistLeadDeparted: StateFlow<Boolean> = _assistLeadDeparted.asStateFlow()
+    fun setAssistLeadDeparted(v: Boolean) { prefs.edit().putBoolean("assist_lead_departed", v).apply(); _assistLeadDeparted.value = v }
+
     // ---- Kör nokta kamerası (aracın kendi radarı uyarınca; yalnız görüntü, araca komut yok) ----
     private fun stringFlow(key: String, def: String) = MutableStateFlow(prefs.getString(key, def) ?: def)
 
@@ -143,6 +153,17 @@ class AppSettings(context: Context) {
     val blindSpotPosition: StateFlow<Int> = _blindSpotPosition.asStateFlow()
     fun setBlindSpotPosition(v: Int) { prefs.edit().putInt("blind_spot_position", v).apply(); _blindSpotPosition.value = v }
 
+    /** Sinyal verilince o tarafın kamerasını göster (yalnız sinyal GERÇEKTEN okunuyorsa, ör. CarPropertyManager). */
+    private val _blindSpotOnSignal = boolFlow("blind_spot_on_signal", true)
+    val blindSpotOnSignal: StateFlow<Boolean> = _blindSpotOnSignal.asStateFlow()
+    fun setBlindSpotOnSignal(v: Boolean) { prefs.edit().putBoolean("blind_spot_on_signal", v).apply(); _blindSpotOnSignal.value = v }
+
+    // ---- CarPlay yönlendirmesi (bildirimden; ikincil kaynak) ----
+    /** Kendi rotamız yokken CarPlay talimatlarını da sesli oku. Varsayılan KAPALI: CarPlay zaten kendi sesiyle okur. */
+    private val _carPlayVoice = boolFlow("carplay_voice", false)
+    val carPlayVoice: StateFlow<Boolean> = _carPlayVoice.asStateFlow()
+    fun setCarPlayVoice(v: Boolean) { prefs.edit().putBoolean("carplay_voice", v).apply(); _carPlayVoice.value = v }
+
     // ---- Kokpit (Tesla tarzı ana ekran) ----
     /** Hızlı "Klasik / Kokpit" geçişi: true → ana ekran (yatayda) her sürüş durumunda Kokpit. */
     private val _homeCockpit = boolFlow("home_cockpit", false)
@@ -156,4 +177,18 @@ class AppSettings(context: Context) {
     private val _climatePackage = stringFlow("climate_package", "")
     val climatePackage: StateFlow<String> = _climatePackage.asStateFlow()
     fun setClimatePackage(v: String) { prefs.edit().putString("climate_package", v.trim()).apply(); _climatePackage.value = v.trim() }
+
+    // ---- Sesli komut (deneysel; varsayılan KAPALI; yalnız bas-konuş, sürekli mikrofon yok) ----
+    private val _voiceCommandsEnabled = boolFlow("voice_commands", false)
+    val voiceCommandsEnabled: StateFlow<Boolean> = _voiceCommandsEnabled.asStateFlow()
+    fun setVoiceCommandsEnabled(v: Boolean) { prefs.edit().putBoolean("voice_commands", v).apply(); _voiceCommandsEnabled.value = v }
+
+    /** Kayıtlı yerler "enlem,boylam" (ör. "41.0151,28.9795"); "" = kayıtlı değil. Biçim: navigation.voice.SavedPlace. */
+    private val _homePlace = stringFlow("place_home", "")
+    val homePlace: StateFlow<String> = _homePlace.asStateFlow()
+    fun setHomePlace(v: String) { prefs.edit().putString("place_home", v.trim()).apply(); _homePlace.value = v.trim() }
+
+    private val _workPlace = stringFlow("place_work", "")
+    val workPlace: StateFlow<String> = _workPlace.asStateFlow()
+    fun setWorkPlace(v: String) { prefs.edit().putString("place_work", v.trim()).apply(); _workPlace.value = v.trim() }
 }

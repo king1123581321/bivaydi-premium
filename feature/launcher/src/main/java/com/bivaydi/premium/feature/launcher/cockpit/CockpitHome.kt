@@ -38,6 +38,9 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Search
@@ -78,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.ApplePalette
 import com.bivaydi.premium.core.ui.CarLayoutMetrics
 import com.bivaydi.premium.core.ui.CupertinoSegmented
+import com.bivaydi.premium.core.ui.IconTile
 import com.bivaydi.premium.core.ui.LocalCarMetrics
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.StatusBadge
@@ -164,6 +168,15 @@ fun CockpitHome(
     modifier: Modifier = Modifier,
     climatePackage: String = "",
     mediaSlot: (@Composable (Modifier) -> Unit)? = null,
+    /** Dock'un sağında bas-konuş mikrofon düğmesi (56dp); null = gizli (ayar kapalı / tanıma servisi yok). */
+    voiceSlot: (@Composable () -> Unit)? = null,
+    /** "Aracım" kartının altına eklenen içerik (mod seçici, P-Kilidi satırı). */
+    carCardExtra: (@Composable () -> Unit)? = null,
+    /** Rutin hedef önerisi ("Eve mi gidiyorsunuz?"); null = yok / Vale modu. */
+    suggestion: RouteSuggestionUi? = null,
+    onSuggestion: () -> Unit = {},
+    /** Önümüzdeki bozuk yol / çukur çipi metni ("ÇUKUR · 120 m"); null = yok. */
+    hazardChip: String? = null,
 ) {
     val p = palette
     val assist by AssistLive.reading.collectAsState()
@@ -182,16 +195,19 @@ fun CockpitHome(
                     DrivingPanel(
                         state, fresh?.gapSeconds?.takeIf { it.isFinite() && it >= 0f }, fresh?.laneOffsetFraction?.takeIf { it.isFinite() },
                         p, cm, paint, onOpen, Modifier.width(leftW).fillMaxHeight(),
+                        collision = fresh?.collisionAlert == true,
                     )
                     MapArea(
                         state, p, cm, mapSlot, mediaSlot, onOpen, onCancelRoute,
                         showCar = showCar, onCloseCar = { showCar = false },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
+                        carCardExtra = carCardExtra, suggestion = suggestion, onSuggestion = onSuggestion, hazardChip = hazardChip,
                     )
                 }
                 CockpitDock(
                     state, p, cm, climatePackage, showCar,
                     onToggleCar = { showCar = !showCar }, onOpen = onOpen, onClassic = onClassic, onDrawer = { drawer = true },
+                    voiceSlot = voiceSlot,
                 )
             }
             if (drawer) CockpitAppDrawer(p, m) { drawer = false }
@@ -205,6 +221,7 @@ fun CockpitHome(
 private fun DrivingPanel(
     s: CockpitHomeState, leadGap: Float?, laneOffset: Float?, p: ApplePalette, cm: CockpitMetrics, paint: Color,
     onOpen: (String) -> Unit, modifier: Modifier,
+    collision: Boolean = false,
 ) {
     val m = cm.base
     Column(
@@ -217,7 +234,15 @@ private fun DrivingPanel(
         BatteryRow(s, p, m)
         Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
             CockpitRoadView(p, paint, leadGap, laneOffset, s.blindSpotLeft, s.blindSpotRight, Modifier.fillMaxSize())
+            // ≈ çarpışma uyarısı (AR kamerası tahmini; deneysel, yalnız uyarı): üstte nabız gibi kırmızı şerit
+            if (collision) com.bivaydi.premium.core.ui.CollisionAlertBar(
+                Modifier.align(Alignment.TopCenter), showLabel = false, color = p.red,
+            )
             when {
+                collision -> Text(
+                    "≈ Çarpışma riski · Tahmini · yalnız uyarı", style = m.labelStyle(p.red), maxLines = 1,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
+                )
                 leadGap != null -> Text(
                     "Öndeki araç · ${"%.1f".format(leadGap).replace('.', ',')} sn",
                     style = m.labelStyle(if (leadGap < 1f) p.orange else p.secondaryLabel), maxLines = 1,
@@ -460,6 +485,10 @@ private fun MapArea(
     s: CockpitHomeState, p: ApplePalette, cm: CockpitMetrics, mapSlot: MapSlot,
     mediaSlot: (@Composable (Modifier) -> Unit)?, onOpen: (String) -> Unit, onCancelRoute: () -> Unit,
     showCar: Boolean, onCloseCar: () -> Unit, modifier: Modifier,
+    carCardExtra: (@Composable () -> Unit)? = null,
+    suggestion: RouteSuggestionUi? = null,
+    onSuggestion: () -> Unit = {},
+    hazardChip: String? = null,
 ) {
     val m = cm.base
     BoxWithConstraints(modifier.clipToBounds()) {
@@ -483,10 +512,17 @@ private fun MapArea(
             verticalArrangement = Arrangement.spacedBy(m.gutter / 2),
         ) {
             if (s.routeActive) NavCard(s, p, cm, onOpen, onCancelRoute, Modifier.fillMaxWidth())
-            else SearchBar(p, m, Modifier.fillMaxWidth()) { onOpen("navigation") }
+            else SearchBar(p, m, Modifier.fillMaxWidth(), suggestion, onSuggestion) { onOpen("navigation") }
             s.nav.cameraAheadM?.let { dist ->
                 Text(
                     "HIZ KAMERASI · $dist m", style = eyebrow(m.labelSize, Color.White), maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(p.orange).padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            // Bozuk yol hafızası: yalnız yerel, ≥3 kez hissedilmiş noktaya yaklaşırken (turuncu = uyarı).
+            hazardChip?.let { chip ->
+                Text(
+                    chip, style = eyebrow(m.labelSize, Color.White), maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(p.orange).padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
@@ -497,7 +533,7 @@ private fun MapArea(
             modifier = Modifier.align(Alignment.TopEnd).padding(end = m.gutter, top = top).width(carW),
             enter = fadeIn(appleSpring()), exit = fadeOut(appleSpring()),
         ) {
-            CarInfoCard(s, p, m, onCloseCar, Modifier.fillMaxWidth().heightIn(max = carMaxH))
+            CarInfoCard(s, p, m, onCloseCar, Modifier.fillMaxWidth().heightIn(max = carMaxH), carCardExtra)
         }
 
         mediaSlot?.invoke(Modifier.align(Alignment.BottomStart).padding(m.gutter).width(mediaW).height(cm.mediaHeight))
@@ -553,48 +589,93 @@ private fun NavCard(
                 else Icon(Icons.Rounded.Navigation, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
             Column(Modifier.weight(1f)) {
+                // Kaynak etiketi: yönlendirme CarPlay bildiriminden geliyorsa (kendi rotamız yokken).
+                if (s.nav.fromCarPlay) {
+                    Text("CARPLAY", style = eyebrow(m.labelSize, p.secondaryLabel), maxLines = 1)
+                }
                 if (ins != null) {
                     Text(distanceText(ins.distanceMeters), style = displayNumber(cm.navDistanceSize, FontWeight.SemiBold, p.label), maxLines = 1)
                     if (ins.street.isNotBlank()) {
                         Text(ins.street, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
-                    Text("Rota hazırlanıyor", style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val t = s.nav.sourceText?.takeIf { s.nav.fromCarPlay && it.isNotBlank() } ?: "Rota hazırlanıyor"
+                    Text(t, style = m.titleStyle(p.label), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         val eta = CockpitText.etaLine(s.nav)
         if (eta.isNotBlank()) Text(eta, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val shape = RoundedCornerShape(m.innerCorner)
-        Row(
-            Modifier.fillMaxWidth().height(m.secondaryTarget).clip(shape).background(p.surfaceElevated).border(1.dp, p.border, shape)
-                .clickable(onClick = onCancelRoute),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        ) {
-            Icon(Icons.Rounded.Close, null, tint = p.red, modifier = Modifier.size(22.dp))
-            Text("Rotayı İptal Et", style = textStyle(m.secondarySize, FontWeight.SemiBold, p.red), maxLines = 1)
+        // CarPlay rotası bu uygulamadan iptal edilemez (iPhone'da yönetilir): düğme yalnız kendi rotamızda.
+        if (!s.nav.fromCarPlay) {
+            val shape = RoundedCornerShape(m.innerCorner)
+            Row(
+                Modifier.fillMaxWidth().height(m.secondaryTarget).clip(shape).background(p.surfaceElevated).border(1.dp, p.border, shape)
+                    .clickable(onClick = onCancelRoute),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(Icons.Rounded.Close, null, tint = p.red, modifier = Modifier.size(22.dp))
+                Text("Rotayı İptal Et", style = textStyle(m.secondarySize, FontWeight.SemiBold, p.red), maxLines = 1)
+            }
         }
     }
 }
 
-/** Rota yokken kompakt arama çubuğu (64dp): haritadaki aramayı açar. */
+/**
+ * Rota yokken kompakt arama çubuğu (64dp): haritadaki aramayı açar. Rutin hedef önerisi varsa aynı cam kartın
+ * altında ince ayraçla ikinci satır (64dp): "Eve mi gidiyorsunuz?" — dokununca rota başlar.
+ */
 @Composable
-private fun SearchBar(p: ApplePalette, m: CarLayoutMetrics, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.height(TouchTarget).appleMaterial(p, m.cardCorner).clickable(onClick = onClick).padding(horizontal = m.cardPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Icons.Rounded.Search, null, tint = p.secondaryLabel, modifier = Modifier.size(26.dp))
-        Text("Hedef Ara", style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel, modifier = Modifier.size(24.dp))
+private fun SearchBar(
+    p: ApplePalette, m: CarLayoutMetrics, modifier: Modifier,
+    suggestion: RouteSuggestionUi? = null, onSuggestion: () -> Unit = {}, onClick: () -> Unit,
+) {
+    Column(modifier.appleMaterial(p, m.cardCorner)) {
+        Row(
+            Modifier.fillMaxWidth().height(TouchTarget).clickable(onClick = onClick).padding(horizontal = m.cardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Rounded.Search, null, tint = p.secondaryLabel, modifier = Modifier.size(26.dp))
+            Text("Hedef Ara", style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel, modifier = Modifier.size(24.dp))
+        }
+        AnimatedVisibility(visible = suggestion != null, enter = fadeIn(appleSpring()), exit = fadeOut(appleSpring())) {
+            val sg = suggestion ?: return@AnimatedVisibility
+            Column {
+                Box(Modifier.fillMaxWidth().padding(start = m.cardPadding).height(1.dp).background(p.separator))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = TouchTarget).clickable(onClick = onSuggestion)
+                        .padding(horizontal = m.cardPadding, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    IconTile(
+                        when (sg.kind) {
+                            RouteSuggestionUi.Kind.HOME -> Icons.Rounded.Home
+                            RouteSuggestionUi.Kind.WORK -> Icons.Rounded.Work
+                            RouteSuggestionUi.Kind.OTHER -> Icons.Rounded.Place
+                        },
+                        p.blue, 36.dp,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(sg.title, style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sg.subtitle, style = m.labelStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel, modifier = Modifier.size(24.dp))
+                }
+            }
+        }
     }
 }
 
 /** Kapatılabilir "Aracım" kartı: model, batarya/menzil (yalnız gerçek), Nöbetçi, yolculuk, lastik özeti. */
 @Composable
-private fun CarInfoCard(s: CockpitHomeState, p: ApplePalette, m: CarLayoutMetrics, onClose: () -> Unit, modifier: Modifier) {
+private fun CarInfoCard(
+    s: CockpitHomeState, p: ApplePalette, m: CarLayoutMetrics, onClose: () -> Unit, modifier: Modifier,
+    extra: (@Composable () -> Unit)? = null,
+) {
     Column(
         modifier.appleMaterial(p, m.cardCorner).verticalScroll(rememberScrollState()).padding(m.cardPadding),
         verticalArrangement = Arrangement.spacedBy(m.gutter / 2),
@@ -617,6 +698,7 @@ private fun CarInfoCard(s: CockpitHomeState, p: ApplePalette, m: CarLayoutMetric
             val warn = t.all().any { (_, tire) -> tire.isLow || tire.isHigh }
             InfoLine("Lastikler", if (warn) "Kontrol edin" else "Normal", if (warn) p.orange else p.green, p, m)
         }
+        extra?.invoke()
     }
 }
 
@@ -634,6 +716,7 @@ private fun InfoLine(label: String, value: String, valueColor: Color?, p: AppleP
 private fun CockpitDock(
     s: CockpitHomeState, p: ApplePalette, cm: CockpitMetrics, climatePackage: String, showCar: Boolean,
     onToggleCar: () -> Unit, onOpen: (String) -> Unit, onClassic: () -> Unit, onDrawer: () -> Unit,
+    voiceSlot: (@Composable () -> Unit)? = null,
 ) {
     val m = cm.base
     val ctx = LocalContext.current
@@ -671,7 +754,8 @@ private fun CockpitDock(
             }
         }
 
-        // Sağ: uygulamalar · müzik · telefon · ses (ünitenin medya akışı)
+        // Sağ: (sesli komut) · uygulamalar · müzik · telefon · ses (ünitenin medya akışı)
+        voiceSlot?.invoke()
         DockButton(Icons.Rounded.Apps, "Uygulamalar", p, m, onClick = onDrawer)
         DockButton(Icons.Rounded.MusicNote, "Müzik", p, m) { onOpen("media") }
         DockButton(Icons.Rounded.Call, "Telefon", p, m) { CockpitLaunchers.openPhone(ctx) }

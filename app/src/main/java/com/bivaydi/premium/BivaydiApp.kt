@@ -39,6 +39,16 @@ class AppContainer(app: Application) {
     /** Türkçe/İngilizce TextToSpeech sesli yönlendirme (ilk kullanımda başlatılır). */
     val voice by lazy { VoiceGuide(app) }
 
+    // ---- Aşama 6 ekstraları (hepsi uygulama içi; araca yazma yok) ----
+    /** Ekstraların tercihleri (yorgunluk, bozuk yol, rutin hedef, mesaj okuma, Home Assistant). */
+    val extras = com.bivaydi.premium.core.vehicle.extras.ExtrasSettings(app)
+    /** Vale / Oto Yıkama / Mola modları (PIN yalnız SHA-256 + tuz). */
+    val modes = com.bivaydi.premium.core.vehicle.extras.CockpitModes(app)
+    /** Bozuk yol hafızası (ivmeölçer + GPS; yalnız bu cihazda JSON dosyası). */
+    val hazards = com.bivaydi.premium.core.vehicle.extras.RoadHazardRecorder(app, scope)
+    /** Kendi rota geçmişimiz (rutin hedef önerisi; yalnız bu cihazda). */
+    val routes = com.bivaydi.premium.core.vehicle.extras.RouteHistoryStore(app)
+
     fun start() {
         vehicle.start()
         routeServer.start()
@@ -46,6 +56,7 @@ class AppContainer(app: Application) {
 
     fun onPermissionsChanged() {
         vehicle.restartGps()
+        vehicle.restartCarProperty()
     }
 }
 

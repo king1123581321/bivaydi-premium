@@ -81,9 +81,19 @@ class DashcamLoopController(
     /** Kayıt dosyasına yazılacak dönüş (derece); null = kameranın bildirdiği SENSOR_ORIENTATION. */
     @Volatile var orientationOverride: Int? = null
 
-    fun start(cameraId: String, texture: SurfaceTexture, record: Boolean, preferHevc: Boolean) {
+    /**
+     * Kamerayı en son açan (yalnız [start]'a `by` verildiyse; AR ekranı/Nöbetçi null verir). Paylaşılan tek
+     * kamera sahibi kuralı: Kokpit'in küçük AR görünümü kamerayı yalnız boştayken açar ve [stopIfOwner] ile
+     * yalnız kendi oturumunu kapatır (geçiş animasyonunda AR ekranının oturumunu düşürmez).
+     */
+    @Volatile private var owner: Any? = null
+
+    fun isOwnedBy(by: Any): Boolean = owner === by
+
+    fun start(cameraId: String, texture: SurfaceTexture, record: Boolean, preferHevc: Boolean, by: Any? = null) {
         handler.post {
             closeInternal()
+            owner = by
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 _state.value = DashcamState.Error("Kamera izni yok"); return@post
             }
@@ -114,6 +124,17 @@ class DashcamLoopController(
     fun stop() {
         handler.post {
             closeInternal()
+            owner = null
+            _state.value = DashcamState.Idle
+        }
+    }
+
+    /** Yalnız kamerayı en son [by] açtıysa kapatır; başkası devraldıysa hiçbir şey yapmaz. */
+    fun stopIfOwner(by: Any) {
+        handler.post {
+            if (owner !== by) return@post
+            closeInternal()
+            owner = null
             _state.value = DashcamState.Idle
         }
     }

@@ -67,6 +67,7 @@
 
   var car = null, accuracy = null, route = null, dest = null, follow = true;
   var stations = L.layerGroup().addTo(map);
+  var hazards = L.layerGroup().addTo(map);
 
   map.on('dragstart', function () { follow = false; var n = native(); if (n) n.onFollowChanged(false); });
   map.on('click', function (e) { var n = native(); if (n) n.onMapTap(e.latlng.lat, e.latlng.lng); });
@@ -126,6 +127,14 @@
     setRouteLine: function (coords) {
       if (route) map.removeLayer(route);
       route = coords && coords.length ? L.polyline(coords, { color: '#0A84FF', weight: 9, opacity: .95, lineJoin: 'round' }).addTo(map) : null;
+    },
+    // Bozuk yol hafızası (yalnız yerel): küçük turuncu noktalar, dokunulmaz. list = [[lat, lon], …]
+    setHazards: function (list) {
+      hazards.clearLayers();
+      (list || []).forEach(function (h) {
+        L.circleMarker([h[0], h[1]], { radius: 4, stroke: false, fillColor: '#FF9F0A', fillOpacity: .9, interactive: false })
+          .addTo(hazards);
+      });
     }
   };
   var n = native(); if (n) n.onReady();

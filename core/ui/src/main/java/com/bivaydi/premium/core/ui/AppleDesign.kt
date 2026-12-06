@@ -271,3 +271,23 @@ fun rememberHour(): Int {
     val clock = rememberClockText("HH")
     return clock.toIntOrNull() ?: 12
 }
+
+/**
+ * Kokpit modları (Vale / Oto Yıkama / Mola) ve uyarı çipleri için belirteçler — ekranlara sabit serpiştirilmez.
+ */
+object ModeTokens {
+    /** Mola modu: pencere parlaklığı (0..1; sistem ayarını yalnız bu pencere için geçersiz kılar). */
+    const val RestWindowBrightness = 0.12f
+    /** Mola modu: arayüzü karartan siyah örtünün opaklığı. */
+    const val RestDimAlpha = 0.35f
+    /** Oto Yıkama "Bitir": büyük, basılı tutulan düğme (su damlası/fırça yanlış dokunmasın). */
+    val FinishButtonHeight: Dp = 112.dp
+    /** PIN tuşu çapı (eldivenli parmak; ≥ [TouchTarget]). */
+    val PinKey: Dp = 76.dp
+    /** PIN noktası çapı. */
+    val PinDot: Dp = 16.dp
+    /** Mod kutucuğu yüksekliği (Aracım kartı 2×2 ızgara). */
+    val ModeTile: Dp = 64.dp
+    /** Mola modu saat rakamı. */
+    val RestClockSize: TextUnit = 120.sp
+}

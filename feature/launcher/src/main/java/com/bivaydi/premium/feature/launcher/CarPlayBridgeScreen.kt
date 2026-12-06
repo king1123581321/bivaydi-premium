@@ -38,6 +38,7 @@ import com.bivaydi.premium.core.ui.GroupedRow
 import com.bivaydi.premium.core.ui.GroupedSection
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.PillButton
+import com.bivaydi.premium.core.vehicle.data.CarPropertySource
 import com.bivaydi.premium.core.vehicle.net.ConnectivityDiagnostics
 import com.bivaydi.premium.core.vehicle.net.ConnectivityReport
 import com.bivaydi.premium.core.vehicle.net.MdnsDiagnosticsScanner
@@ -72,6 +73,8 @@ fun CarPlayBridgeScreen(
     hevcEncoderAvailable: Boolean,
     onMirrorToCluster: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Verilirse CarPropertyManager tanılaması gösterilir (salt okunur). */
+    carProperty: CarPropertySource? = null,
 ) {
     val context = LocalContext.current
     val p = LocalApplePalette.current
@@ -135,6 +138,7 @@ fun CarPlayBridgeScreen(
                 }
                 scan.errors.forEachIndexed { i, e -> GroupedRow(e, divider = i < scan.errors.lastIndex) }
             }
+            if (carProperty != null) CarPropertyDiagnosticsSection(carProperty)
         }
     }
 
@@ -165,6 +169,7 @@ fun CarPlayBridgeScreen(
                 )
                 GroupedRow("Göstergeye yansıt", icon = Icons.Rounded.Cast, iconTint = p.blue, divider = false, onClick = onMirrorToCluster)
             }
+            CarPlayNotificationsSection(settings)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PillButton("Yenile", { refresh++ })
             }

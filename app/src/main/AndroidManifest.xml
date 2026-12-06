@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android Automotive CarPropertyManager: YALNIZ OKUMA (hız, vites, sinyal, direksiyon açısı).
+         AAOS olmayan DiLink'te bu izinler tanımsızdır ve etkisizdir; araca hiçbir değer yazılmaz. -->
+    <uses-permission android:name="android.car.permission.CAR_SPEED" />
+    <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
+    <uses-permission android:name="android.car.permission.CAR_EXTERIOR_LIGHTS" />
+    <uses-permission android:name="android.car.permission.READ_CAR_STEERING" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.external" android:required="false" />
@@ -34,6 +40,8 @@
         </intent>
         <!-- HUD yayın alıcısı (com.byd.cluster.spi) -->
         <package android:name="com.byd.clusterdebug" />
+        <!-- 360° Görüş tanılaması: çevre kameralarını yöneten sistem uygulaması kurulu mu (yalnız varlık sorgusu) -->
+        <package android:name="com.byd.cameramanager" />
         <!-- Kokpit "Klima" / "Telefon": BYD'nin kendi ekranlarını yalnız AÇMAK için (araca komut yok).
              Paket adları DiLink sürümüne göre değişir; doğrulanmamış adaylar (CockpitLaunchers). -->
         <package android:name="com.byd.airconditioner" />
@@ -58,6 +66,10 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Sesli komut (deneysel): konuşma tanıma servisi görünürlüğü (targetSdk 30+ zorunlu) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application
@@ -69,6 +81,9 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Bivaydi">
+
+        <!-- İsteğe bağlı: varsa Android Automotive kütüphanesi yüklenir (CarPropertySource yansıma ile okur); yoksa kurulum engellenmez. -->
+        <uses-library android:name="android.car" android:required="false" />
 
         <activity
             android:name=".MainActivity"
@@ -96,6 +111,14 @@
                 <data android:scheme="geo" />
             </intent-filter>
         </activity>
+
+        <!-- 360° Görüş (yalnız kamera görüntüsü okur; araca komut yok) -->
+        <activity
+            android:name=".surround.SurroundViewActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|density" />
 
         <service
             android:name=".SentryForegroundService"

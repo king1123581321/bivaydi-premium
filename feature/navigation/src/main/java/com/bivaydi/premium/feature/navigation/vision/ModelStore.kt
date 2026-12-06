@@ -42,6 +42,9 @@ class ModelStore private constructor(context: Context) {
     private val _state = MutableStateFlow<ModelState>(if (isValid(file)) ModelState.Ready(file) else ModelState.Missing)
     val state: StateFlow<ModelState> = _state.asStateFlow()
 
+    /** Hızlandırıcı önbelleği anahtarı için model sürümü (ETag + boyut); model değişince zincir yeniden denenir. */
+    fun modelVersion(): String = "${prefs.getString(KEY_ETAG, null) ?: "-"}:${file.length()}"
+
     /** Model yoksa indirir; varsa ve son kontrolün üzerinden bir hafta geçtiyse güncelleme denetler. Engellemez. */
     fun ensure() {
         val now = System.currentTimeMillis()

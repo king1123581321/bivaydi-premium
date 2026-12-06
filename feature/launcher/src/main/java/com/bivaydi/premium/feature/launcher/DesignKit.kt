@@ -26,7 +26,17 @@ data class NavSummary(
     val speedLimit: Int? = null,
     /** Önümüzdeki hız kamerasına kalan metre (OSM), yoksa null. */
     val cameraAheadM: Int? = null,
-)
+    /** Yönlendirmenin kaynağı: null = kendi rotamız, "CarPlay" = CarPlay bildirimi (ikincil kaynak; UI etiketler). */
+    val source: String? = null,
+    /** Kaynağın okunur talimatı (manevra/mesafe tam ayrıştırılamadığında gösterilir); yoksa null. */
+    val sourceText: String? = null,
+) {
+    val fromCarPlay: Boolean get() = source == SOURCE_CARPLAY
+
+    companion object {
+        const val SOURCE_CARPLAY = "CarPlay"
+    }
+}
 
 /**
  * Gösterge tasarımları. Sıra (ordinal) AppSettings'te saklanır: yeni tasarımlar yalnız SONA eklenir.

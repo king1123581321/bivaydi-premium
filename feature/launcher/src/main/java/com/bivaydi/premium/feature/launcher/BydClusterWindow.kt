@@ -73,6 +73,7 @@ fun BydClusterWindow(p: ApplePalette, nav: NavSummary, mapSlot: MapSlot, modifie
                         contentAlignment = Alignment.Center,
                     ) { TurnGlyph(ins.maneuver, Color.White, Modifier.size(28.dp)) }
                     Column {
+                        if (nav.fromCarPlay) SourceTag()
                         Text(distanceText(ins.distanceMeters), style = textStyle(22.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
                         if (ins.street.isNotBlank()) {
                             Text(
@@ -81,6 +82,18 @@ fun BydClusterWindow(p: ApplePalette, nav: NavSummary, mapSlot: MapSlot, modifie
                             )
                         }
                     }
+                }
+            } else if (nav.fromCarPlay && !nav.sourceText.isNullOrBlank()) {
+                // CarPlay talimatı manevra/mesafe olarak ayrıştırılamadı: metni olduğu gibi göster (ok uydurulmaz).
+                Column(
+                    Modifier.clusterPill(18.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    SourceTag()
+                    Text(
+                        nav.sourceText, style = textStyle(MinLabelSize, FontWeight.SemiBold, CarTokens.TextPrimary),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             nav.cameraAheadM?.let {
@@ -114,6 +127,12 @@ fun BydClusterWindow(p: ApplePalette, nav: NavSummary, mapSlot: MapSlot, modifie
             }
         }
     }
+}
+
+/** "CARPLAY" kaynak etiketi (yönlendirme CarPlay bildiriminden geliyorsa). */
+@Composable
+private fun SourceTag() {
+    Text("CARPLAY", style = textStyle(11.sp, FontWeight.Bold, CarTokens.TextSecondary), maxLines = 1)
 }
 
 /** Gösterge kapsülü: harita üstünde okunur SurfaceCard (%92) + 1dp BorderSubtle; gece/gündüz aynı (BYD göstergesi koyu). */

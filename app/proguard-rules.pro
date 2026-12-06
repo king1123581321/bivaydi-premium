@@ -24,7 +24,7 @@
 -keepclassmembers enum * { public static **[] values(); public static ** valueOf(java.lang.String); }
 
 
-# TensorFlow Lite (JNI; GPU temsilcisi bilerek eklenmedi → eksik sınıf uyarıları susturulur)
+# TensorFlow Lite (JNI; NNAPI + GPU temsilcileri yansıma/JNI ile yüklenir)
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.gpu.**
 

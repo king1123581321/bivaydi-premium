@@ -75,6 +75,8 @@ fun AdaptiveDiLinkScaffold(
     onHome: () -> Unit,
     networkLabel: String,
     socPercent: Int?,
+    /** İsteğe bağlı dock eki (ör. bas-konuş mikrofon düğmesi, 56dp); yan dock'ta Ana Ekran'ın üstünde, alt dock'ta saatin solunda. */
+    dockAccessory: (@Composable () -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val tokens = LocalDiLinkTokens.current
@@ -86,13 +88,13 @@ fun AdaptiveDiLinkScaffold(
             if (landscape) {
                 Row(Modifier.fillMaxSize().padding(m.gutter), horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
                     SideDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
-                        Modifier.width(m.dockWidth).fillMaxHeight())
+                        Modifier.width(m.dockWidth).fillMaxHeight(), dockAccessory)
                     content(Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(m.gutter), verticalArrangement = Arrangement.spacedBy(m.gutter)) {
                     content(Modifier.weight(1f).fillMaxWidth())
-                    BottomDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, m, Modifier.fillMaxWidth())
+                    BottomDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, m, Modifier.fillMaxWidth(), dockAccessory)
                 }
             }
         }
@@ -120,6 +122,7 @@ private fun SideDock(
     socPercent: Int?,
     m: CarLayoutMetrics,
     modifier: Modifier,
+    accessory: (@Composable () -> Unit)? = null,
 ) {
     val clock = rememberClockText()
     Column(
@@ -142,8 +145,11 @@ private fun SideDock(
                 DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m) { onSelect(item.id) }
             }
         }
-        // Alt: birincil eylem (64dp, AccentPrimary)
-        HomeAction(homeSelected, onHome)
+        // Alt: (varsa) dock eki + birincil eylem (64dp, AccentPrimary)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            accessory?.invoke()
+            HomeAction(homeSelected, onHome)
+        }
     }
 }
 
@@ -156,6 +162,7 @@ private fun BottomDock(
     homeSelected: Boolean,
     m: CarLayoutMetrics,
     modifier: Modifier,
+    accessory: (@Composable () -> Unit)? = null,
 ) {
     val clock = rememberClockText()
     Row(
@@ -167,6 +174,7 @@ private fun BottomDock(
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
             items.forEach { item -> DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m) { onSelect(item.id) } }
         }
+        accessory?.invoke()
         // Dikey ekranda kompakt durum: yalnız saat (dock'u kalabalıklaştırmaz)
         Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
     }

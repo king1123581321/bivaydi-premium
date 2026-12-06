@@ -4,6 +4,15 @@ enum class Gear { P, R, N, D, UNKNOWN }
 
 enum class TurnSignal { NONE, LEFT, RIGHT }
 
+/**
+ * Gerçek sinyal durumu (dörtlü dahil). [VehicleState.turnSignal] bunu `null` = bilinmiyor ile taşır.
+ * Eski [TurnSignal] alanı (asistan / Nöbetçi simülasyonu) geriye dönük uyumluluk için korunur.
+ */
+enum class TurnSignalState { NONE, LEFT, RIGHT, HAZARD }
+
+/** CarPropertyManager'dan (salt okunur) gelebilen alanlar; hangisinin gerçekten oradan geldiğini işaretler. */
+enum class CarPropertyField { SPEED, GEAR, TURN_SIGNAL, STEERING }
+
 /** Verinin nereden geldiği. UI, MOCK verisini her zaman "DEMO" olarak işaretler. */
 enum class DataSourceKind { MOCK, ADB_BRIDGE, OVERDRIVE }
 
@@ -44,6 +53,14 @@ data class VehicleSnapshot(
      */
     val blindSpotLeft: Boolean? = null,
     val blindSpotRight: Boolean? = null,
+    /** Sinyal (dörtlü dahil); null = kaynak bilmiyor. Şimdilik yalnız CarPropertyManager doldurur. */
+    val turnSignalState: TurnSignalState? = null,
+    /** Direksiyon açısı (derece, VHAL `PERF_STEERING_ANGLE`); null = bilinmiyor. */
+    val steeringAngleDeg: Float? = null,
+    /** Bu anlık görüntüde değeri CarPropertyManager'ın GERÇEK okumasından gelen alanlar. */
+    val carPropertyFields: Set<CarPropertyField> = emptySet(),
+    /** Son başarılı CarProperty okumasının duvar saati (ms); yoksa null. */
+    val carPropertyAtMs: Long? = null,
 )
 
 /** Gerçek `LocationManager` örneği. */
@@ -69,10 +86,17 @@ data class VehicleState(
 ) {
     val isDemo: Boolean get() = snapshot.source == DataSourceKind.MOCK
 
+    /**
+     * Gerçek sinyal durumu: Sol / Sağ / Yok / Dörtlü; null = bilinmiyor.
+     * Demo kaynakta yalnız CarPropertyManager'dan gerçekten okunduysa dolu (simülasyon burada görünmez).
+     */
+    val turnSignal: TurnSignalState?
+        get() = snapshot.turnSignalState?.takeIf { !isDemo || CarPropertyField.TURN_SIGNAL in snapshot.carPropertyFields }
+
     /** Ekranda gösterilen hız: önce gerçek GPS, yoksa (doğrulanmış kaynaktan) OEM hızı. */
     val displaySpeedKmh: Float
         get() = gps?.takeIf { (gpsFixAgeMs ?: Long.MAX_VALUE) < 5_000 }?.speedKmh
-            ?: snapshot.oemSpeedKmh?.takeIf { !isDemo }
+            ?: snapshot.oemSpeedKmh?.takeIf { !isDemo || CarPropertyField.SPEED in snapshot.carPropertyFields }
             ?: 0f
 }
 

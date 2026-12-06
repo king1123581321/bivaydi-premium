@@ -75,12 +75,26 @@ shot 13-carplay 12
 # AR 3D Harita modu: tercih AR sekmesi kapalıyken yazılır, sekme yeniden açılınca okunur
 go --ei ar_mode 1 --es tab ar
 shot 12b-ar-navigasyon-3d 14
-go --ei ar_mode 0 --es tab carplay
+# AR Otomatik + AR demo (sentetik yol, emülatörde kamerasız): dönüşe ~400 m (harita) ve ~120 m (AR açık)
+go --es tab carplay
+sleep 2
+go --ei ar_mode 3 --ez ar_demo true --ei ar_demo_hold_m 400 --es tab ar
+shot 12c-ar-demo-400m-harita 14
+go --es tab carplay
+sleep 2
+go --ei ar_demo_hold_m 120 --es tab ar
+shot 12d-ar-demo-120m-ar 10
+go --ez ar_demo false --ei ar_demo_hold_m -1 --ei ar_mode 0 --es tab carplay
 sleep 2
 go --es tab media
 shot 14-medya 8
 go --es tab vehicle
 shot 15-arac 10
+# 360° Görüş (ayrı etkinlik; emülatörde kamera eşlemesi yok → etiketli simülasyon)
+go --es tab surround
+shot 15c-360-gorus-simulasyon 14
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 sleep 3
 go --ez debug_visual true --es tab navigation
 shot 17b-harita-tani 14

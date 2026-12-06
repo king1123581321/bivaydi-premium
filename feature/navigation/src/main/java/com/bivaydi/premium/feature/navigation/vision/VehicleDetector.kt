@@ -6,7 +6,11 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.util.Log
 import org.tensorflow.lite.DataType
+import org.tensorflow.lite.Delegate
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.CompatibilityList
+import org.tensorflow.lite.gpu.GpuDelegate
+import org.tensorflow.lite.nnapi.NnApiDelegate
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -15,10 +19,14 @@ import java.nio.ByteOrder
 /**
  * EfficientDet-Lite0 (int8, girdi uint8 [1,320,320,3]) ile araç/yaya algılama.
  * Çıktı tensörleri (TFLite_Detection_PostProcess) sıraya güvenilmeden şekillerinden tanınır.
- * Tek iş parçacığından kullanılmalıdır (VisionEngine döngüsü).
+ * Tek iş parçacığından kullanılmalıdır (LocalAiEngine'in özel iş parçacığı): GPU temsilcisi oluşturulduğu
+ * iş parçacığına bağlıdır; açma, ısınma, çıkarım ve kapatma aynı iş parçacığında yapılır.
  */
 class VehicleDetector private constructor(
     private val interpreter: Interpreter,
+    /** Yorumlayıcıdan SONRA kapatılır. */
+    private val delegate: Delegate?,
+    val accelerator: Accelerator,
     private val inW: Int,
     private val inH: Int,
     private val boxesIdx: Int,
@@ -53,20 +61,8 @@ class VehicleDetector private constructor(
     fun detect(frame: Bitmap, horizonFraction: Float, minScore: Float = MIN_SCORE): List<Detection> {
         scaleCanvas.drawBitmap(frame, null, dst, scalePaint)
         scaled.getPixels(pixels, 0, inW, 0, 0, inW, inH)
-        input.rewind()
-        for (p in pixels) {
-            input.put(((p shr 16) and 0xFF).toByte())
-            input.put(((p shr 8) and 0xFF).toByte())
-            input.put((p and 0xFF).toByte())
-        }
-        input.rewind()
-
-        val outputs = HashMap<Int, Any>(4)
-        outputs[boxesIdx] = outBoxes
-        outputs[pairIdx[0]] = outA
-        outputs[pairIdx[1]] = outB
-        outputs[countIdx] = outCount
-        interpreter.runForMultipleInputsOutputs(arrayOf<Any>(input), outputs)
+        fillInput()
+        runModel()
 
         val count = outCount[0].toInt().coerceIn(0, maxDet)
         if (firstIsClasses == null) {
@@ -93,8 +89,45 @@ class VehicleDetector private constructor(
         )
     }
 
+    private val inputs = arrayOf<Any>(input)
+    private val outputs = HashMap<Int, Any>(4).apply {
+        put(boxesIdx, outBoxes)
+        put(pairIdx[0], outA)
+        put(pairIdx[1], outB)
+        put(countIdx, outCount)
+    }
+
+    private fun fillInput() {
+        input.rewind()
+        for (p in pixels) {
+            input.put(((p shr 16) and 0xFF).toByte())
+            input.put(((p shr 8) and 0xFF).toByte())
+            input.put((p and 0xFF).toByte())
+        }
+        input.rewind()
+    }
+
+    private fun runModel() = interpreter.runForMultipleInputsOutputs(inputs, outputs)
+
+    /**
+     * Isınma: belirlenimci yapay kare (yatay/dikey gradyan + gri blok) ile bir çıkarım ve çıktı tutarlılığı.
+     * İstisna fırlatabilir; çağıran yakalar. Tutarsızsa false.
+     */
+    fun warmUp(): Boolean {
+        for (y in 0 until inH) for (x in 0 until inW) {
+            val r = (x * 255) / maxOf(1, inW - 1)
+            val g = (y * 255) / maxOf(1, inH - 1)
+            val b = if (x in inW / 3 until 2 * inW / 3 && y in inH / 2 until 5 * inH / 6) 90 else 160
+            pixels[y * inW + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        fillInput()
+        runModel()
+        return OutputSanity.isSane(outCount[0], maxDet, outBoxes[0], outA[0], outB[0])
+    }
+
     override fun close() {
         runCatching { interpreter.close() }
+        runCatching { (delegate as? AutoCloseable)?.close() }
         scaled.recycle()
     }
 
@@ -103,9 +136,18 @@ class VehicleDetector private constructor(
         const val MIN_SCORE = 0.45f
 
         /** Modeli açar ve tensörleri tanır; uyumsuzsa IOException. Arka plan iş parçacığında çağırın. */
-        fun open(model: File, threads: Int = 2): VehicleDetector {
-            val opts = Interpreter.Options().apply { setNumThreads(threads) }
-            val interp = Interpreter(model, opts)
+        fun open(model: File, accelerator: Accelerator = Accelerator.CPU, threads: Int = 2): VehicleDetector {
+            val delegate = createDelegate(accelerator)
+            val interp = try {
+                val opts = Interpreter.Options().apply {
+                    setNumThreads(threads)
+                    if (delegate != null) addDelegate(delegate) else setUseXNNPACK(true)
+                }
+                Interpreter(model, opts)
+            } catch (t: Throwable) {
+                runCatching { (delegate as? AutoCloseable)?.close() }
+                throw t
+            }
             try {
                 val inT = interp.getInputTensor(0)
                 val inShape = inT.shape()
@@ -135,10 +177,30 @@ class VehicleDetector private constructor(
                     val n = interp.getOutputTensor(i).shape()[1]
                     if (n != maxDet) throw IOException("Çıktı #$i boyu $n ≠ $maxDet")
                 }
-                return VehicleDetector(interp, inShape[2], inShape[1], boxes, count, pair.toIntArray(), maxDet)
+                Log.i(TAG, "Yorumlayıcı açıldı: ${accelerator.label}")
+                return VehicleDetector(interp, delegate, accelerator, inShape[2], inShape[1], boxes, count, pair.toIntArray(), maxDet)
             } catch (t: Throwable) {
                 interp.close()
+                runCatching { (delegate as? AutoCloseable)?.close() }
                 throw t
+            }
+        }
+
+        /** NNAPI: yalnız donanım hızlandırıcısı (nnapi-reference CPU yolu kapalı). GPU: uyumluluk listesi onaylarsa. */
+        private fun createDelegate(a: Accelerator): Delegate? = when (a) {
+            Accelerator.CPU -> null
+            Accelerator.NNAPI -> NnApiDelegate(
+                NnApiDelegate.Options()
+                    .setUseNnapiCpu(false)
+                    .setExecutionPreference(NnApiDelegate.Options.EXECUTION_PREFERENCE_SUSTAINED_SPEED),
+            )
+            Accelerator.GPU -> {
+                val supported = runCatching {
+                    val c = CompatibilityList()
+                    try { c.isDelegateSupportedOnThisDevice } finally { c.close() }
+                }.getOrDefault(false)
+                if (!supported) throw IOException("GPU temsilcisi bu cihazda desteklenmiyor")
+                GpuDelegate()
             }
         }
     }

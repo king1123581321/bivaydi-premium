@@ -105,6 +105,7 @@ private val SUBPAGE_PARENT = mapOf(
     "telemetry" to "vehicle",
     "sentry" to "vehicle",
     "hud" to "vehicle",
+    "extras" to "vehicle",
 )
 private val SUBPAGE_TITLE = mapOf(
     "navigation" to "Harita",
@@ -112,6 +113,7 @@ private val SUBPAGE_TITLE = mapOf(
     "telemetry" to "Sürüş ve enerji",
     "sentry" to "Nöbetçi",
     "hud" to "Gösterge ve HUD",
+    "extras" to "Modlar ve akıllı özellikler",
 )
 private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehicle" to "Araç")
 
@@ -129,6 +131,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val hudBroadcast by container.settings.hudBroadcastEnabled.collectAsStateWithLifecycle()
     val pendingRoute by RouteInbox.pending.collectAsStateWithLifecycle()
     val nav = remember { NavigationController() }
+    // Aşama 6 ekstraları (modlar, sesli komut, yorgunluk, bozuk yol, rutin hedef, mesaj okuma, HA) — uygulama içi.
+    val extras = remember { com.bivaydi.premium.extras.ExtrasController(context, container, nav) }
+    extras.openTab = { selected = it }
     var networkLabel by remember { mutableStateOf("—") }
     var connReport by remember { mutableStateOf<com.bivaydi.premium.core.vehicle.net.ConnectivityReport?>(null) }
     var phoneUrls by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -149,6 +154,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val iceL100 by st.iceConsumption.collectAsStateWithLifecycle()
     val assistLane by st.assistLaneWarning.collectAsStateWithLifecycle()
     val assistHeadway by st.assistHeadwayWarning.collectAsStateWithLifecycle()
+    val assistCollision by st.assistCollisionWarning.collectAsStateWithLifecycle()
+    val assistLeadDeparted by st.assistLeadDeparted.collectAsStateWithLifecycle()
     val homeCockpit by st.homeCockpit.collectAsStateWithLifecycle()
     val climatePkg by st.climatePackage.collectAsStateWithLifecycle()
     val hour = rememberHour()
@@ -157,7 +164,24 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     var editing by remember { mutableStateOf(false) }
     var weather by remember { mutableStateOf<WeatherNow?>(null) }
 
-    val navSummary = NavSummary(
+    // CarPlay yönlendirmesi (bildirimden, ikincil kaynak): yalnız kendi rotamız yokken kullanılır.
+    // Dinleyici bildirim kaybolunca / 3 sn'lik yeniden okumada bulamayınca temizler; HUD döngüsü ayrıca 10 sn tazeliğe bakar.
+    val carPlayGuidance by com.bivaydi.premium.core.vehicle.nav.CarPlayGuidanceHub.guidance.collectAsStateWithLifecycle()
+    val carPlayVoice by st.carPlayVoice.collectAsStateWithLifecycle()
+    val ownRouteActive = nav.route != null || nav.destination != null
+    val carPlayNav = carPlayGuidance?.takeIf { !ownRouteActive }
+    val navSummary = if (carPlayNav != null) {
+        NavSummary(
+            instruction = carPlayNav.toHudInstruction(),
+            remainingKm = carPlayNav.remainingKm,
+            remainingMin = carPlayNav.remainingMin,
+            eta = carPlayNav.eta,
+            speedLimit = nav.speedLimitKmh,
+            cameraAheadM = nav.cameraAhead?.distanceM,
+            source = NavSummary.SOURCE_CARPLAY,
+            sourceText = carPlayNav.instruction ?: carPlayNav.street,
+        )
+    } else NavSummary(
         instruction = nav.liveInstruction,
         remainingKm = if (nav.route != null) nav.remainingM / 1000.0 else null,
         remainingMin = if (nav.route != null) (nav.remainingS / 60).toInt() else null,
@@ -169,7 +193,17 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         val s by container.vehicle.state.collectAsStateWithLifecycle()
         // CarPlay bağlı ve DiPlay canlı haritayı paylaşıyorsa (gösterge + ana ekran) CarPlay haritası ve rotası,
         // değilse kendi haritamız. DiPlay her görünüm için ayrı çözücü açar; ekranda aynı anda en fazla 2 harita olur.
-        com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m -> MapPanel(s.gps, nav.route?.coordinates, day, m) }
+        com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m -> MapPanel(s.gps, nav.route?.coordinates, day, m, hazards = extras.mapHazards) }
+    }
+    // Kokpit'in sağ harita alanı: manevraya yaklaşınca küçük canlı AR kamera görünümüne geçer (tek kamera sahibi:
+    // paylaşılan dashcam yalnız boştayken açılır). Kör nokta radarı uyarırken kamera kör nokta balonuna bırakılır.
+    val cockpitMapSlot: MapSlot = { mod, day ->
+        val s by container.vehicle.state.collectAsStateWithLifecycle()
+        com.bivaydi.premium.feature.navigation.ArCockpitMapSlot(
+            state = s, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
+            yieldCamera = s.snapshot.blindSpotLeft == true || s.snapshot.blindSpotRight == true,
+            modifier = mod,
+        ) { m -> mapSlot(m, day) }
     }
 
     // Hava durumu (Open-Meteo), 20 dk'da bir.
@@ -201,6 +235,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     // Sesli yönlendirme (uzak / yakın / şimdi bantları)
     LaunchedEffect(nav.liveInstruction, nav.stepIndex) {
         container.voice.onInstruction(nav.stepIndex, nav.liveInstruction, nav.liveLanes)
+    }
+    // CarPlay talimatı (isteğe bağlı, varsayılan kapalı: CarPlay kendi sesiyle de okur). Adım kimliği kendi rotamızla çakışmaz.
+    LaunchedEffect(carPlayNav, carPlayVoice) {
+        if (!carPlayVoice) return@LaunchedEffect
+        val ins = carPlayNav?.toHudInstruction() ?: return@LaunchedEffect
+        container.voice.onInstruction(com.bivaydi.premium.core.vehicle.nav.CarPlayGuidanceHub.stepKey, ins)
     }
 
     // Yeni rota: anonsları sıfırla, menzil yeterli mi bir kez söyle (yalnızca doğrulanmış veriyle).
@@ -275,8 +315,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     LaunchedEffect(hudBroadcast) {
         if (!hudBroadcast) { withContext(Dispatchers.IO) { container.hud.clear(force = true) }; return@LaunchedEffect }
         while (true) {
-            val ins = nav.liveInstruction
-            withContext(Dispatchers.IO) { if (ins != null && !nav.arrived) container.hud.send(ins) else container.hud.clear() }
+            // Kendi rotamız öncelikli; yoksa taze (<10 sn) CarPlay talimatı. Aynı izinli HUD paketleri (ok/mesafe/sokak).
+            val own = nav.liveInstruction?.takeIf { !nav.arrived }
+            val carPlay = if (nav.route == null && nav.destination == null) {
+                com.bivaydi.premium.core.vehicle.nav.CarPlayGuidanceHub
+                    .fresh(android.os.SystemClock.elapsedRealtime())?.toHudInstruction()
+            } else null
+            val ins = own ?: carPlay
+            withContext(Dispatchers.IO) { if (ins != null) container.hud.send(ins) else container.hud.clear() }
             delay(1_000)
         }
     }
@@ -366,6 +412,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         if (id != COCKPIT_TOGGLE_ID) selected = id
     }
 
+    com.bivaydi.premium.extras.ExtrasRuntime(extras, state, palette, classic = !cockpitOn)
+    // Oto Yıkama / Mola: yalnız tam ekran mod ekranı (altındaki kameralar/harita çizilmez; nav/HUD döngüleri sürer).
+    if (com.bivaydi.premium.extras.rememberFullScreenMode(container)) {
+        com.bivaydi.premium.extras.ExtrasModeScreen(extras, state, palette)
+        return
+    }
+
     CompositionLocalProvider(LocalApplePalette provides palette) {
     Crossfade(targetState = cockpitOn, animationSpec = appleSpring(), label = "homeCockpit") { cockpit ->
     if (cockpit) {
@@ -373,12 +426,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             val avgKwhPerKm = remember(trip) { container.vehicle.consumption.avgKwhPerKm() }
             CockpitHome(
                 state = CockpitHomeState.from(
-                    state, navSummary, routeActive = nav.route != null || nav.destination != null, trip = trip,
+                    state, navSummary, routeActive = ownRouteActive || carPlayNav != null, trip = trip,
                     avgKwhPerKm = avgKwhPerKm, personalRangeKm = personalRangeKm, sentryArmed = sentryArmed,
                     network = CockpitNetwork(networkLabel, connReport?.wifiEnabled, connReport?.bluetoothEnabled),
                     weatherTempC = weather?.tempC,
                 ),
-                palette = palette, paintArgb = paint, mapSlot = mapSlot,
+                palette = palette, paintArgb = paint, mapSlot = cockpitMapSlot,
                 onOpen = homeOpen,
                 onCancelRoute = { nav.clear() },
                 onClassic = {
@@ -388,6 +441,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 },
                 climatePackage = climatePkg,
                 mediaSlot = { mod -> NowPlayingStrip(mod, onOpenMedia = { selected = "media" }) },
+                voiceSlot = {
+                    com.bivaydi.premium.extras.VoiceDockButton(extras, com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Above)
+                },
+                carCardExtra = { com.bivaydi.premium.extras.CockpitCarCardModes(extras, state) },
+                suggestion = extras.suggestion?.let { extras.suggestionUi(it).first },
+                onSuggestion = { extras.suggestion?.let { sg -> extras.startSuggestedRoute(sg, extras.suggestionUi(sg).second) } },
+                hazardChip = extras.hazardAhead?.let { extras.hazardChipText(it) },
             )
             UpdateBanner(container.updater)
             com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
@@ -400,6 +460,16 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         onHome = { selected = "home" },
         networkLabel = networkLabel,
         socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
+        // Klasik dock'ta bas-konuş mikrofonu (dock her zaman koyu katmanlı → koyu palet).
+        dockAccessory = {
+            CompositionLocalProvider(LocalApplePalette provides com.bivaydi.premium.core.ui.ApplePalette.Dark) {
+                com.bivaydi.premium.extras.VoiceDockButton(
+                    extras,
+                    if (landscape) com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.End
+                    else com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Above,
+                )
+            }
+        },
     ) { modifier ->
         val outer = modifier.then(Modifier.fillMaxSize())
         val parent = SUBPAGE_PARENT[selected]
@@ -412,7 +482,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             ) { body(Modifier.fillMaxWidth().weight(1f)) }
         }
         val m = outer
-        when (selected) {
+        // Vale açıkken ayarlar, yolculuk geçmişi, Nöbetçi olayları PIN ister (yalnız bu uygulamada).
+        if (com.bivaydi.premium.extras.valetLocks(container, selected)) {
+            subPage { sm -> com.bivaydi.premium.extras.ValetLockedScreen(container, sm) }
+        } else when (selected) {
             "carplay" -> CarPlayHomeScreen(
                 state = state, nav = navSummary, mapSlot = mapSlot, onOpen = { selected = it },
                 onHandClusterToCarPlay = ::handClusterToCarPlay, modifier = m,
@@ -450,10 +523,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
                 voice = container.voice, onOpenMap = { selected = "navigation" }, modifier = m,
                 assistLane = assistLane, assistHeadway = assistHeadway,
+                assistCollision = assistCollision, assistLeadDeparted = assistLeadDeparted,
             )
             "navigation" -> subPage { sm ->
                 NavigationScreen(
                     state = state, controller = nav, phoneRouteUrls = phoneUrls,
+                    hazards = extras.mapHazards,
                     onInstruction = { /* nav.liveInstruction üzerinden izleniyor */ }, modifier = sm,
                 )
             }
@@ -474,10 +549,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             ) }
             // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
             "media" -> MediaScreen(state, m)
+            "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
             "bridge" -> subPage { sm ->
                 CarPlayBridgeScreen(
                     container.connectivity, container.mdns, container.settings, hevcAvailable,
                     onMirrorToCluster = ::mirrorToCluster, modifier = sm,
+                    carProperty = container.vehicle.carProperty,
                 )
             }
             "hud" -> subPage { sm ->

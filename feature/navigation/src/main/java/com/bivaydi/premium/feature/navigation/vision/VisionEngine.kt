@@ -6,108 +6,55 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.TextureView
 import android.view.View
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 
 /**
- * AR kamerası için cihaz üstü görüntü YZ döngüsü: en fazla 5 kare/sn, TextureView'dan küçük kare
- * (480×270) ana iş parçacığında hızlıca alınır, algılama + şerit uydurma Dispatchers.Default'ta yapılır.
- * Yalnızca [runWhileVisible] çağrısı etkinken (AR ekranı görünürken) ve model hazırken çalışır; durunca yorumlayıcı
- * serbest bırakılır. Araca hiçbir komut göndermez; sonuçlar yalnız görsel ipucudur.
+ * AR ön kamerası için [LocalAiEngine] kaynağı (geriye uyumlu API). Yalnız [runWhileVisible] etkinken
+ * (AR ekranı görünür, gerçek kamera karesi var) TextureView'dan küçük kare (480×270) ana iş parçacığında alınır
+ * ve motora verilir; motor istemiyorsa (hız tavanı, ısı/bellek duraklatması, hata) kare hiç alınmaz.
+ * Çıkarım motorun özel düşük öncelikli iş parçacığında yapılır. Araca hiçbir komut göndermez.
  */
-class VisionEngine(context: Context) {
-    private val store = ModelStore.get(context)
-    val modelState: StateFlow<ModelState> get() = store.state
+class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE_AR_FRONT) {
+    val engine: LocalAiEngine = LocalAiEngine.get(context)
+    val modelState: StateFlow<ModelState> get() = engine.modelState
 
-    private val _result = MutableStateFlow(VisionResult.EMPTY)
-    val result: StateFlow<VisionResult> = _result.asStateFlow()
+    /** Bu kaynağın sonuçları: araç kutuları, ≈ mesafe (TAHMİN), şerit uydurması. */
+    val result: StateFlow<VisionResult> = engine.resultFor(sourceId)
+
+    /** Motor durumu (ısı koruması, hızlandırıcı, devre dışı…). */
+    val status: StateFlow<AiStatus> get() = engine.status
 
     /** AR ekranındaki ufuk kalibrasyonu (0.2..0.7). */
     @Volatile var horizonFraction: Float = 0.42f
 
     /** Model yoksa arka planda indirmeyi başlatır / haftalık güncellemeyi denetler (engellemez). */
-    fun prepare() = store.ensure()
+    fun prepare() = engine.prepare()
 
     /**
      * İptal edilene kadar çalışır (Compose'da LaunchedEffect içinden). [view] her karede çağrılır;
-     * görünür ve hazır bir TextureView döndürmüyorsa o kare atlanır.
+     * görünür ve hazır bir TextureView döndürmüyorsa o kare atlanır. Çıkınca kaynak ayrılır; son kaynaksa
+     * yorumlayıcı kapanır.
      */
-    suspend fun runWhileVisible(view: () -> TextureView?) {
-        store.ensure()
-        try {
-            store.state.collectLatest { st ->
-                when (st) {
-                    is ModelState.Ready -> loop(st, view)
-                    else -> _result.value = VisionResult.EMPTY
-                }
-            }
-        } finally {
-            _result.value = VisionResult.EMPTY
-        }
-    }
-
-    private suspend fun loop(model: ModelState.Ready, view: () -> TextureView?) {
-        val detector = try {
-            withContext(Dispatchers.Default) { VehicleDetector.open(model.file) }
-        } catch (c: CancellationException) {
-            throw c
-        } catch (t: Throwable) {
-            Log.w(TAG, "Yorumlayıcı açılamadı", t)
-            _result.value = VisionResult.EMPTY
-            return
-        }
-        val frame = Bitmap.createBitmap(FRAME_W, FRAME_H, Bitmap.Config.ARGB_8888)
-        val lanes = LaneDetector()
-        val smoother = LaneSmoother()
-        val px = IntArray(FRAME_W * FRAME_H)
-        val lum = IntArray(FRAME_W * FRAME_H)
+    suspend fun runWhileVisible(view: () -> TextureView?) = withContext(Dispatchers.Main.immediate) {
+        val handle = engine.attach(sourceId)
+        val grab = Bitmap.createBitmap(LocalAiEngine.FRAME_W, LocalAiEngine.FRAME_H, Bitmap.Config.ARGB_8888)
         try {
             while (coroutineContext.isActive) {
-                val t0 = SystemClock.elapsedRealtime()
-                val grabbed = withContext(Dispatchers.Main.immediate) { grab(view(), frame) }
-                if (!grabbed) {
-                    delay(IDLE_MS)
+                if (!engine.wantsFrame(sourceId)) {
+                    delay(engine.suggestedDelayMs().coerceAtMost(250L))
                     continue
                 }
-                val horizon = horizonFraction
-                val res = withContext(Dispatchers.Default) {
-                    val ti = SystemClock.elapsedRealtime()
-                    val dets = detector.detect(frame, horizon)
-                    val inferMs = SystemClock.elapsedRealtime() - ti
-                    frame.getPixels(px, 0, FRAME_W, 0, 0, FRAME_W, FRAME_H)
-                    for (i in px.indices) {
-                        val p = px[i]
-                        // Rec.601 yaklaşık parlaklık
-                        lum[i] = (((p shr 16) and 0xFF) * 77 + ((p shr 8) and 0xFF) * 150 + (p and 0xFF) * 29) shr 8
-                    }
-                    val lane = smoother.update(lanes.detect(lum, FRAME_W, FRAME_H, horizon))
-                    VisionResult(
-                        detections = dets,
-                        laneLeft = lane.left?.polyline().orEmpty(),
-                        laneRight = lane.right?.polyline().orEmpty(),
-                        laneConfidence = lane.confidence,
-                        inferenceMs = inferMs,
-                        leftFit = lane.left,
-                        rightFit = lane.right,
-                        running = true,
-                    )
-                }
-                _result.value = res
-                val spent = SystemClock.elapsedRealtime() - t0
-                delay((MIN_PERIOD_MS - spent).coerceAtLeast(20L))
+                val ok = grab(view(), grab) &&
+                    engine.offer(grab, SystemClock.elapsedRealtimeNanos(), sourceId, FrameOptions(horizonFraction = horizonFraction))
+                delay(if (ok) engine.suggestedDelayMs() else IDLE_MS)
             }
         } finally {
-            detector.close()
-            frame.recycle()
-            _result.value = VisionResult.EMPTY
+            handle.close()
+            grab.recycle()
         }
     }
 
@@ -126,10 +73,8 @@ class VisionEngine(context: Context) {
 
     companion object {
         private const val TAG = "BivaydiVision"
-        const val FRAME_W = 480
-        const val FRAME_H = 270
-        /** ≤ 5 kare/sn (ısınma/pil). */
-        private const val MIN_PERIOD_MS = 200L
+        const val FRAME_W = LocalAiEngine.FRAME_W
+        const val FRAME_H = LocalAiEngine.FRAME_H
         private const val IDLE_MS = 500L
     }
 }

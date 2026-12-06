@@ -2,9 +2,12 @@ package com.bivaydi.premium.core.vehicle
 
 import android.os.SystemClock
 import com.bivaydi.premium.core.vehicle.data.AdbBridgeDataSource
+import com.bivaydi.premium.core.vehicle.data.CarPropertyReading
+import com.bivaydi.premium.core.vehicle.data.CarPropertySource
 import com.bivaydi.premium.core.vehicle.data.MockVehicleDataSource
 import com.bivaydi.premium.core.vehicle.data.OverDriveDataSource
 import com.bivaydi.premium.core.vehicle.data.VehicleDataSource
+import com.bivaydi.premium.core.vehicle.data.VehicleSourceMerge
 import com.bivaydi.premium.core.vehicle.model.DataSourceKind
 import com.bivaydi.premium.core.vehicle.model.GpsSample
 import com.bivaydi.premium.core.vehicle.model.TelemetryPoint
@@ -23,7 +26,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * OEM kaynağı (ADB köprüsü varsa o, yoksa mock) + gerçek GPS'i tek bir [VehicleState]'te birleştirir.
+ * OEM kaynağı (OverDrive > ADB köprüsü > demo) + CarPropertyManager (salt okunur; alan bazında OverDrive'dan sonra,
+ * ADB'den önce — [VehicleSourceMerge]) + gerçek GPS'i tek bir [VehicleState]'te birleştirir.
  * Ayrıca grafikler için son 10 dakikalık geçmişi ve yolculuk enerji/mesafe toplamını tutar.
  */
 class VehicleTelemetryRepository(
@@ -34,6 +38,8 @@ class VehicleTelemetryRepository(
     private val overDrive: OverDriveDataSource = OverDriveDataSource(),
     /** Son ~300 km gerçek tüketim (kalıcı). Varsayılan: GPS izleyicisinin Context'iyle SharedPreferences. */
     val consumption: ConsumptionTracker = ConsumptionTracker(SharedPreferencesKeyValueStore(gps.context.applicationContext)),
+    /** Android Automotive CarPropertyManager (yalnız okuma; DiLink AAOS değilse tanılamada "yok" görünür). */
+    val carProperty: CarPropertySource = CarPropertySource(gps.context.applicationContext),
 ) {
     private val _state = MutableStateFlow(VehicleState(mock.snapshotAt(0), null, null))
     val state: StateFlow<VehicleState> = _state.asStateFlow()
@@ -59,6 +65,9 @@ class VehicleTelemetryRepository(
     val personalRangeKm: StateFlow<Double?> = _personalRangeKm.asStateFlow()
 
     private var vehicleJob: Job? = null
+    private var carPropertyJob: Job? = null
+    @Volatile private var lastPrimary: VehicleSnapshot = _state.value.snapshot
+    @Volatile private var lastCarReading: CarPropertyReading? = null
     private var gpsJob: Job? = null
     private var tickerJob: Job? = null
     private var lastIntegrationMs = 0L
@@ -84,6 +93,7 @@ class VehicleTelemetryRepository(
                 }
             }
         }
+        if (carPropertyJob == null) restartCarProperty()
         if (tickerJob == null) {
             // GPS fix yaşını güncel tutmak için.
             tickerJob = scope.launch {
@@ -94,6 +104,25 @@ class VehicleTelemetryRepository(
             }
         }
         restartGps()
+    }
+
+    /**
+     * CarPropertyManager okuma döngüsü (yalnız okuma): okunabilir özellik varsa ~4 Hz (sinyal için);
+     * yoksa 60 sn'de bir yeniden denenir. İzin verildikten sonra da çağrılır.
+     */
+    fun restartCarProperty() {
+        carPropertyJob?.cancel()
+        carPropertyJob = scope.launch {
+            while (isActive) {
+                carProperty.readings().collect { r ->
+                    lastCarReading = r
+                    publishMerged()
+                }
+                lastCarReading = null
+                publishMerged()
+                delay(if (carProperty.probe.value.anyReadable) 5_000L else 60_000L)
+            }
+        }
     }
 
     /** İzin verildikten sonra çağrılır. */
@@ -113,7 +142,15 @@ class VehicleTelemetryRepository(
         lastIntegrationMs = 0L
     }
 
-    private fun onSnapshot(snap: VehicleSnapshot) {
+    /** Son birincil anlık görüntüyü son CarProperty okumasıyla yeniden birleştirir (sinyal 2 sn beklemesin). */
+    private fun publishMerged() {
+        val merged = VehicleSourceMerge.merge(lastPrimary, lastCarReading, System.currentTimeMillis())
+        _state.update { it.copy(snapshot = merged) }
+    }
+
+    private fun onSnapshot(primary: VehicleSnapshot) {
+        lastPrimary = primary
+        val snap = VehicleSourceMerge.merge(primary, lastCarReading, System.currentTimeMillis())
         _state.update { it.copy(snapshot = snap, gpsFixAgeMs = fixAge(it.gps)) }
         val s = _state.value
         val point = TelemetryPoint(snap.timestampMs, s.displaySpeedKmh, snap.powerKw, snap.socPercent)

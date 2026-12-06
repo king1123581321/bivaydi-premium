@@ -15,6 +15,7 @@ import android.os.HandlerThread
 import android.util.Size
 import android.view.Surface
 import androidx.core.content.ContextCompat
+import com.bivaydi.premium.core.vehicle.model.TurnSignalState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,8 @@ data class BlindSpotDisplay(val side: BlindSpotSide, val alerting: Boolean)
  * - Uyarı bitince pencere [closeDelayMs] (2 sn) daha açık kalır, sonra kapanır.
  * - İki taraf birden uyarırsa açık olan taraf korunur; ilk açılışta SOL (sollama tarafı) öncelikli.
  * - Bayat veri (OverDrive yanıtı [staleAfterMs]'den eski) uyarı sayılmaz: kopan bağlantı pencereyi açık tutmaz.
+ * - Sinyal (gerçek okuma, [signalSide]) o tarafa kamera seçiliyse pencereyi radar uyarısı olmadan da açar
+ *   (yeşil kenar); radar uyarısı her zaman önceliklidir (turuncu kenar).
  */
 class BlindSpotHold(
     private val closeDelayMs: Long = CLOSE_DELAY_MS,
@@ -56,12 +59,15 @@ class BlindSpotHold(
         }
     }
 
-    /** [nowMs] monoton saat (elapsedRealtime). [side] = şu an uyaran taraf ya da null. */
-    fun update(nowMs: Long, side: BlindSpotSide?): BlindSpotDisplay? {
+    /**
+     * [nowMs] monoton saat (elapsedRealtime). [side] = şu an gösterilmesi gereken taraf ya da null.
+     * [alerting] = aracın radarı uyarıyor mu (false: yalnız sinyal açık).
+     */
+    fun update(nowMs: Long, side: BlindSpotSide?, alerting: Boolean = side != null): BlindSpotDisplay? {
         if (side != null) {
             shown = side
             lastAlertMs = nowMs
-            return BlindSpotDisplay(side, alerting = true)
+            return BlindSpotDisplay(side, alerting = alerting)
         }
         val s = shown ?: return null
         if (nowMs - lastAlertMs >= closeDelayMs) {
@@ -80,6 +86,27 @@ class BlindSpotHold(
     companion object {
         const val CLOSE_DELAY_MS = 2_000L
         const val STALE_AFTER_MS = 6_000L
+        /** Sinyal okuması (~4 Hz) bu süreden eskiyse yok sayılır. */
+        const val SIGNAL_STALE_AFTER_MS = 3_000L
+
+        /**
+         * Sinyalin gösterdiği ve kamerası seçili taraf. Dörtlü / yok / bilinmiyor (null) / bayat okuma → null.
+         * [signalAtMs] = sinyalin okunduğu duvar saati (CarProperty); null ise bilinmiyor sayılır.
+         */
+        fun signalSide(
+            signal: TurnSignalState?,
+            leftCameraChosen: Boolean, rightCameraChosen: Boolean,
+            signalAtMs: Long?, nowWallMs: Long,
+            staleAfterMs: Long = SIGNAL_STALE_AFTER_MS,
+        ): BlindSpotSide? {
+            val at = signalAtMs ?: return null
+            if (nowWallMs - at > staleAfterMs) return null
+            return when (signal) {
+                TurnSignalState.LEFT -> BlindSpotSide.LEFT.takeIf { leftCameraChosen }
+                TurnSignalState.RIGHT -> BlindSpotSide.RIGHT.takeIf { rightCameraChosen }
+                TurnSignalState.NONE, TurnSignalState.HAZARD, null -> null
+            }
+        }
     }
 }
 

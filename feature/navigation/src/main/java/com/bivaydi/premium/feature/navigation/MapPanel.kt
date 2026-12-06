@@ -27,6 +27,10 @@ private class PanelBridge(private val main: Handler, private val onReady: () -> 
     @JavascriptInterface fun onFollowChanged(f: Boolean) = Unit
 }
 
+/** `[[enlem,boylam],…]` — haritanın `bv.setHazards` girdisi (en fazla 500 nokta). */
+internal fun hazardsJson(points: List<Pair<Double, Double>>): String =
+    points.take(500).joinToString(",", "[", "]") { String.format(java.util.Locale.US, "[%.6f,%.6f]", it.first, it.second) }
+
 /**
  * Salt izleme amaçlı canlı harita (launcher "Bölünmüş" düzeni ve gösterge tasarımları).
  * Aynı Leaflet + OSM sayfasını panel modunda kullanır: sürükleme kapalı, araç takip edilir.
@@ -39,10 +43,14 @@ fun MapPanel(
     day: Boolean,
     modifier: Modifier = Modifier,
     zoom: Int = 16,
+    /** Bozuk yol hafızasındaki noktalar (yalnız yerel); haritada küçük turuncu noktalar. */
+    hazards: List<Pair<Double, Double>> = emptyList(),
 ) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
     fun js(code: String) { web?.evaluateJavascript("window.bv && $code", null) }
+
+    LaunchedEffect(ready, hazards) { if (ready) js("bv.setHazards && bv.setHazards(${hazardsJson(hazards)})") }
 
     LaunchedEffect(ready, day) { if (ready) js("bv.setDay($day)") }
     LaunchedEffect(ready, routeCoords) {
