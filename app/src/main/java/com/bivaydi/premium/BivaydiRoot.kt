@@ -88,6 +88,9 @@ import com.bivaydi.premium.feature.sentry.SentryScreen
 import com.bivaydi.premium.feature.telemetry.TelemetryScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+
+/** Dock / ana ekran / `--es tab apps` kimliği: Uygulama Arşivi'ni açar, seçili sekmeyi değiştirmez. */
+private const val APPS_ID = "apps"
 import kotlinx.coroutines.withContext
 
 /** Dock: 5 temel sekme + Uygulamalar (+ ayrı Ana Ekran düğmesi). İkincil sayfalar alt sayfa olarak açılır. */
@@ -98,11 +101,9 @@ private val DOCK = listOf(
     DockItem("media", "Medya", Icons.Rounded.PlayCircle),
     DockItem("vehicle", "Araç", Icons.Rounded.DirectionsCar),
     // Sekme değil: Uygulama Arşivi katmanını açar (bkz. APPS_ID).
-    DockItem(APPS_ID, "Uygulamalar", Icons.Rounded.Apps),
+    DockItem("apps", "Uygulamalar", Icons.Rounded.Apps),
 )
 
-/** Dock / ana ekran / `--es tab apps` kimliği: Uygulama Arşivi'ni açar, seçili sekmeyi değiştirmez. */
-private const val APPS_ID = "apps"
 
 /** Alt sayfa → üst sekme (dock vurgusu ve geri düğmesi için). */
 private val SUBPAGE_PARENT = mapOf(

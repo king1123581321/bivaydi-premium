@@ -155,7 +155,7 @@ object CommandParser {
             }
             "open_screen" -> {
                 val t = argString(args, "tab", "")
-                if (t in OPEN_SCREEN_TABS) CarLinkCommand.OpenScreen(id, t)
+                if (t != null && t in OPEN_SCREEN_TABS) CarLinkCommand.OpenScreen(id, t)
                 else RejectedCommand(id, type, "bilinmeyen sekme")
             }
             "ui_override" -> when (val v = UiOverrideValidator.validate(args, limits)) {
