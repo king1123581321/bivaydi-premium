@@ -193,7 +193,10 @@ class CarLinkStatusCollector(private val app: Context, private val c: AppContain
             .put("javaMaxMb", rt.maxMemory() / MB)
             .put("nativeHeapMb", Debug.getNativeHeapAllocatedSize() / MB)
             .put("systemAvailMb", mi.availMem / MB)
+            .put("systemTotalMb", mi.totalMem / MB)
             .put("systemLowMemory", mi.lowMemory)
+            // Bellek Temizleyici özeti (paket adı yok); ekran hiç açılmadıysa null.
+            .put("cleaner", com.bivaydi.premium.memory.MemoryCleaner.peek()?.carLinkSummary() ?: JSONObject.NULL)
     }
 
     private inline fun safe(root: JSONObject, key: String, block: () -> JSONObject) {

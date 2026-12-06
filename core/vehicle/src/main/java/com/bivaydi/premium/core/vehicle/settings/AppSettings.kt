@@ -105,6 +105,11 @@ class AppSettings(context: Context) {
     fun setCarPaint(v: Int) { prefs.edit().putInt("car_paint", v).apply(); _carPaint.value = v }
 
     /** CarPlay (DiPlay) aktifken göstergeyi ona bırak. */
+    /** Aracın göstergesinde ne çizilsin: false = yalnız harita (BYD penceresi), true = seçili kadran tasarımı. */
+    private val _clusterShowDesign = boolFlow("cluster_show_design", false)
+    val clusterShowDesign: StateFlow<Boolean> = _clusterShowDesign.asStateFlow()
+    fun setClusterShowDesign(v: Boolean) { prefs.edit().putBoolean("cluster_show_design", v).apply(); _clusterShowDesign.value = v }
+
     private val _yieldClusterToCarPlay = boolFlow("yield_cluster_carplay", true)
     val yieldClusterToCarPlay: StateFlow<Boolean> = _yieldClusterToCarPlay.asStateFlow()
     fun setYieldClusterToCarPlay(v: Boolean) { prefs.edit().putBoolean("yield_cluster_carplay", v).apply(); _yieldClusterToCarPlay.value = v }
@@ -169,6 +174,14 @@ class AppSettings(context: Context) {
     private val _homeCockpit = boolFlow("home_cockpit", false)
     val homeCockpit: StateFlow<Boolean> = _homeCockpit.asStateFlow()
     fun setHomeCockpit(v: Boolean) { prefs.edit().putBoolean("home_cockpit", v).apply(); _homeCockpit.value = v }
+
+    /** Klasik dock'un yatay ekrandaki yeri: 0 = Sol (varsayılan), 1 = Alt (yüzen yatay çubuk). Dikey/Kokpit etkilenmez. */
+    private val _dockPosition = intFlow("dock_position", 0)
+    val dockPosition: StateFlow<Int> = _dockPosition.asStateFlow()
+    fun setDockPosition(v: Int) {
+        val c = v.coerceIn(0, 1)
+        prefs.edit().putInt("dock_position", c).apply(); _dockPosition.value = c
+    }
 
     /**
      * Kokpit "Klima" düğmesinin açacağı BYD paketi ("" = aday listesi + otomatik arama).

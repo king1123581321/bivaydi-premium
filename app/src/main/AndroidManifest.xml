@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Uygulama içi güncelleme: her kurulumu kullanıcı sistem penceresinde onaylar -->
@@ -11,6 +12,16 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Bellek ve Depolama (hepsi API 29–31'de geçerli; Android 13/14'e özgü değil):
+         - KILL_BACKGROUND_PROCESSES: normal izin; yalnız ARKA PLANDAKİ önbellekli süreçleri kapatır (force-stop değil).
+         - PACKAGE_USAGE_STATS: Ayarlar'daki "Kullanım erişimi" anahtarı (çalışma zamanı izni değil); vermek isteğe bağlı.
+         - READ_EXTERNAL_STORAGE / MANAGE_EXTERNAL_STORAGE: İndirilenler taraması ve "Tüm dosyalara erişim" (isteğe bağlı, API 30+).
+         - REQUEST_DELETE_PACKAGES: kullanılmayan uygulamayı sistemin KENDİ onay penceresiyle kaldırmak (sessiz kaldırma yok). -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Android Automotive CarPropertyManager: YALNIZ OKUMA (hız, vites, sinyal, direksiyon açısı).
          AAOS olmayan DiLink'te bu izinler tanımsızdır ve etkisizdir; araca hiçbir değer yazılmaz. -->
     <uses-permission android:name="android.car.permission.CAR_SPEED" />

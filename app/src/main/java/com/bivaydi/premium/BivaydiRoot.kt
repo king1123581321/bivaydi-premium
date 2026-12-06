@@ -1,6 +1,7 @@
 package com.bivaydi.premium
 
 import com.bivaydi.premium.core.ui.PillButton
+import com.bivaydi.premium.core.ui.floatingDockReserve
 import com.bivaydi.premium.core.ui.textStyle
 import com.bivaydi.premium.core.ui.appleMaterial
 import kotlinx.coroutines.launch
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -99,6 +101,7 @@ private val DOCK = listOf(
     DockItem("ar", "AR Nav", Icons.Rounded.Navigation),
     DockItem("carplay", "CarPlay", Icons.Rounded.CastConnected),
     DockItem("media", "Medya", Icons.Rounded.PlayCircle),
+    DockItem("iptv", "TV", Icons.Rounded.LiveTv),
     DockItem("vehicle", "Araç", Icons.Rounded.DirectionsCar),
     // Sekme değil: Uygulama Arşivi katmanını açar (bkz. APPS_ID).
     DockItem("apps", "Uygulamalar", Icons.Rounded.Apps),
@@ -114,6 +117,7 @@ private val SUBPAGE_PARENT = mapOf(
     "hud" to "vehicle",
     "extras" to "vehicle",
     "devchat" to "vehicle",
+    "memory" to "vehicle",
 )
 private val SUBPAGE_TITLE = mapOf(
     "navigation" to "Harita",
@@ -123,6 +127,7 @@ private val SUBPAGE_TITLE = mapOf(
     "hud" to "Gösterge ve HUD",
     "extras" to "Modlar ve akıllı özellikler",
     "devchat" to "Geliştirici",
+    "memory" to "Bellek ve Depolama",
 )
 private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehicle" to "Araç")
 
@@ -167,12 +172,25 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val assistCollision by st.assistCollisionWarning.collectAsStateWithLifecycle()
     val assistLeadDeparted by st.assistLeadDeparted.collectAsStateWithLifecycle()
     val homeCockpit by st.homeCockpit.collectAsStateWithLifecycle()
+    // Klasik dock yatayda Sol / Alt (dikey ve Kokpit etkilenmez). Üst katmanlar alt dock payı kadar yukarıda durur.
+    val dockPosIdx by st.dockPosition.collectAsStateWithLifecycle()
+    val dockBottomLandscape = dockPosIdx == 1 &&
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val dockReserve = com.bivaydi.premium.core.ui.CarLayoutMetrics
+        .fromHeight(LocalConfiguration.current.screenHeightDp.dp).floatingDockReserve
     val climatePkg by st.climatePackage.collectAsStateWithLifecycle()
     val hour = rememberHour()
     val palette = paletteFor(appearance, hour)
     val clusterDesign = ClusterDesign.entries.getOrElse(clusterDesignIdx) { ClusterDesign.RINGS }
+    val clusterShowDesignUi by container.settings.clusterShowDesign.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var weather by remember { mutableStateOf<WeatherNow?>(null) }
+
+    // IPTV: tek oynatıcı; "Mini" ya da sekmeden çıkınca yüzen mini oynatıcı önceki sekmenin üstünde sürer.
+    val iptvMode by container.iptv.mode.collectAsStateWithLifecycle()
+    var lastNonIptvTab by rememberSaveable { mutableStateOf("home") }
+    LaunchedEffect(selected) { if (selected != "iptv") lastNonIptvTab = selected }
+    val iptvToMini: () -> Unit = { selected = lastNonIptvTab.takeIf { it != "iptv" } ?: "home" }
 
     // CarPlay yönlendirmesi (bildirimden, ikincil kaynak): yalnız kendi rotamız yokken kullanılır.
     // Dinleyici bildirim kaybolunca / 3 sn'lik yeniden okumada bulamayınca temizler; HUD döngüsü ayrıca 10 sn tazeliğe bakar.
@@ -250,7 +268,15 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
 
     val tabRequest by TabRequests.pending.collectAsStateWithLifecycle()
     LaunchedEffect(tabRequest) {
-        tabRequest?.let { if (it == APPS_ID) appLibrary = true else selected = it; TabRequests.pending.value = null }
+        tabRequest?.let {
+            when (it) {
+                APPS_ID -> appLibrary = true
+                // "wallpaper": ana ekran + düzenleyici (Duvar kâğıdı seçicisi) — kısayol ve ekran görüntüsü testleri için
+                "wallpaper" -> { selected = "home"; editing = true }
+                else -> selected = container.tv.routeTab(it)
+            }
+            TabRequests.pending.value = null
+        }
     }
 
     // Rotada ilerleme + yeniden rota + hız uyarısı: hangi sekme açık olursa olsun çalışır.
@@ -361,7 +387,15 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         val s by container.vehicle.state.collectAsStateWithLifecycle()
         val h = rememberHour()
         // Aracın göstergesi (BYD harita penceresi): hız/batarya BYD'de zaten var → yalnız harita + yönlendirme.
-        com.bivaydi.premium.feature.launcher.BydClusterWindow(paletteFor(appearance, h), navSummary, mapSlot, Modifier.fillMaxSize())
+        val showDesign by container.settings.clusterShowDesign.collectAsStateWithLifecycle()
+        if (showDesign) {
+            // Seçili kadran tasarımı (1920×720 tuvali göstergeye ölçeklenir).
+            com.bivaydi.premium.feature.launcher.ClusterDesignView(
+                clusterDesign, paletteFor(appearance, h), s, navSummary, paint, ringsCenterMap, mapSlot, Modifier.fillMaxSize(),
+            )
+        } else {
+            com.bivaydi.premium.feature.launcher.BydClusterWindow(paletteFor(appearance, h), navSummary, mapSlot, Modifier.fillMaxSize())
+        }
     }
 
     fun handClusterToCarPlay() {
@@ -428,6 +462,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         LayoutEditorDialog(
             p = palette, layouts = listOf(layoutPark, layoutDrive, layoutCharge), appearance = appearance, paintArgb = paint,
             onLayout = st::setLayout, onAppearance = st::setAppearance, onPaint = st::setCarPaint, onDismiss = { editing = false },
+            dockPosition = dockPosIdx, onDockPosition = st::setDockPosition,
         )
     }
 
@@ -498,12 +533,20 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         onHome = { selected = "home" },
         networkLabel = networkLabel,
         socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
+        dockPosition = if (dockPosIdx == 1) com.bivaydi.premium.core.ui.DockPosition.Bottom else com.bivaydi.premium.core.ui.DockPosition.Side,
+        // Ana ekran duvar kâğıdı (dock ve kartların altında; diğer sekmelerde yayla söner, OLED zemin kalır).
+        backdrop = {
+            com.bivaydi.premium.core.ui.WallpaperBackdrop(
+                palette = palette, modifier = Modifier.fillMaxSize(),
+                drive = homeMode == DriveMode.DRIVE, visible = selected == "home",
+            )
+        },
         // Klasik dock'ta bas-konuş mikrofonu (dock her zaman koyu katmanlı → koyu palet).
         dockAccessory = {
             CompositionLocalProvider(LocalApplePalette provides com.bivaydi.premium.core.ui.ApplePalette.Dark) {
                 com.bivaydi.premium.extras.VoiceDockButton(
                     extras,
-                    if (landscape) com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.End
+                    if (landscape && !dockBottomLandscape) com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.End
                     else com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Above,
                 )
             }
@@ -553,7 +596,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             "cluster" -> ClusterDialScreen(
                 p = palette, state = state, nav = navSummary, paintArgb = paint, design = clusterDesign,
                 appearance = appearance, centerMap = ringsCenterMap, yieldToCarPlay = yieldToCarPlay, mapSlot = mapSlot,
-                onDesign = { st.setClusterDesign(it.ordinal) }, onAppearance = st::setAppearance,
+                onDesign = { st.setClusterDesign(it.ordinal); container.settings.setClusterShowDesign(true) }, onAppearance = st::setAppearance,
+                showDesignOnCar = clusterShowDesignUi, onShowDesignOnCar = container.settings::setClusterShowDesign,
                 onCenterMap = st::setRingsCenterMap, onYieldToCarPlay = st::setYieldClusterToCarPlay,
                 onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay,
                 clusterStatus = clusterStatus, modifier = m,
@@ -588,7 +632,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             ) }
             // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
             "media" -> MediaScreen(state, m)
+            // IPTV Orta (bölünmüş) görünüm; Tam ekran aşağıda dock'un da üstünde ayrı katman olarak çizilir.
+            // TV merkezi: Canlı TV (Orta görünüm) · Film & Dizi; tam ekran katmanlar aşağıda TvOverlays'te.
+            "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
             "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
+            "memory" -> subPage { sm -> com.bivaydi.premium.memory.MemoryHubScreen(container.settings, sm) }
             "bridge" -> subPage { sm ->
                 CarPlayBridgeScreen(
                     container.connectivity, container.mdns, container.settings, hevcAvailable,
@@ -621,10 +669,23 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
     }
     }
+    // TV: Canlı TV tam ekran / VOD oynatıcı (sinematik, dock'un da üstünde) ve yüzen mini oynatıcı (tek paylaşılan oynatıcı).
+    run {
+        com.bivaydi.premium.feature.media.tv.TvOverlays(
+            container.tv, state, tvSelected = selected == "iptv", onMini = iptvToMini, onOpenTv = { selected = "iptv" },
+            lockedBadge = { LocksOffBadge(container.settings) },
+            miniInsets = when {
+                cockpitOn -> androidx.compose.foundation.layout.PaddingValues(bottom = 112.dp)
+                dockBottomLandscape -> androidx.compose.foundation.layout.PaddingValues(bottom = dockReserve)
+                landscape -> androidx.compose.foundation.layout.PaddingValues(start = 120.dp)
+                else -> androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp)
+            },
+        )
+    }
     // Uygulama Arşivi (klasik dock "Uygulamalar"): tam ekran, dock tarafından yayla büyür. Kokpit kendi dock'undan açar.
     com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay(
         visible = appLibrary, onDismiss = { appLibrary = false }, palette = palette,
-        origin = if (landscape) androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
+        origin = if (landscape && !dockBottomLandscape) androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
         else androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
     )
     }

@@ -27,6 +27,8 @@ jobs:
       # İkinci seçenek (yalnız CARLINK_URL boşsa): GitHub röle deposu, Contents okuma/yazma izinli ince taneli belirteç.
       CARLINK_TOKEN: ${{ secrets.CARLINK_TOKEN }}
       CARLINK_REPO: ${{ vars.CARLINK_REPO || secrets.CARLINK_REPO }}
+      # İsteğe bağlı: Film & Dizi afiş/özet/trend için TMDB anahtarı (v3 API Key ya da v4 Read Access Token). Tanımsızsa TMDB kapalı.
+      TMDB_KEY: ${{ secrets.TMDB_KEY }}
       # Ücretsiz Sketchfab hesabı → Ayarlar → Password & API → API Token
       # "Byd Song Plus" (Seal U EV'nin ikizi) — MattDoesBlender, CC BY 4.0
     steps:

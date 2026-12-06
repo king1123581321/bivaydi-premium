@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -184,17 +185,26 @@ fun CockpitHome(
     var showCar by rememberSaveable { mutableStateOf(false) }
     var drawer by rememberSaveable { mutableStateOf(false) }
     val paint = remember(paintArgb) { Color(paintArgb) }
+    // Duvar kâğıdı panellerin arkasında: sol panel ve dock Park'ta hafif saydam, sürüşte neredeyse opak.
+    val drive = state.mode == DriveMode.DRIVE
+    val wallpaperOn = com.bivaydi.premium.core.ui.rememberWallpaper(p) != null
+    val panelP = if (!wallpaperOn) p else p.copy(surface = with(com.bivaydi.premium.core.ui.WallpaperTokens) {
+        p.surface.copy(alpha = if (drive) PanelAlphaDrive else PanelAlpha)
+    })
 
     BoxWithConstraints(modifier.fillMaxSize().background(p.background)) {
         val m = remember(maxHeight) { CarLayoutMetrics.fromHeight(maxHeight) }
         val cm = remember(m) { CockpitMetrics.from(m) }
         val leftW = maxWidth * cm.leftFraction
+        com.bivaydi.premium.core.ui.WallpaperBackdrop(
+            p, Modifier.fillMaxSize(), com.bivaydi.premium.core.ui.WallpaperSurface.Cockpit, drive = drive,
+        )
         CompositionLocalProvider(LocalCarMetrics provides m) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     DrivingPanel(
                         state, fresh?.gapSeconds?.takeIf { it.isFinite() && it >= 0f }, fresh?.laneOffsetFraction?.takeIf { it.isFinite() },
-                        p, cm, paint, onOpen, Modifier.width(leftW).fillMaxHeight(),
+                        panelP, cm, paint, onOpen, Modifier.width(leftW).fillMaxHeight(),
                         collision = fresh?.collisionAlert == true,
                     )
                     MapArea(
@@ -205,7 +215,7 @@ fun CockpitHome(
                     )
                 }
                 CockpitDock(
-                    state, p, cm, climatePackage, showCar,
+                    state, panelP, cm, climatePackage, showCar,
                     onToggleCar = { showCar = !showCar }, onOpen = onOpen, onClassic = onClassic, onDrawer = { drawer = true },
                     voiceSlot = voiceSlot,
                 )
@@ -762,6 +772,7 @@ private fun CockpitDock(
         voiceSlot?.invoke()
         DockButton(Icons.Rounded.Apps, "Uygulamalar", p, m, onClick = onDrawer)
         DockButton(Icons.Rounded.MusicNote, "Müzik", p, m) { onOpen("media") }
+        DockButton(Icons.Rounded.LiveTv, "TV", p, m) { onOpen("iptv") }
         DockButton(Icons.Rounded.Call, "Telefon", p, m) { CockpitLaunchers.openPhone(ctx) }
         DockButton(Icons.Rounded.VolumeDown, "Sesi azalt", p, m) { CockpitLaunchers.adjustMediaVolume(ctx, up = false) }
         DockButton(Icons.Rounded.VolumeUp, "Sesi artır", p, m) { CockpitLaunchers.adjustMediaVolume(ctx, up = true) }

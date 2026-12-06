@@ -1,0 +1,147 @@
+{
+ "version": 1,
+ "default": "wp01",
+ "defaultLight": "wp17",
+ "wallpapers": [
+  {
+   "id": "wp01",
+   "name": "Gece Mavisi",
+   "dark": true,
+   "pair": "wp20",
+   "accent": "#2357EB"
+  },
+  {
+   "id": "wp02",
+   "name": "Kuzey Işığı",
+   "dark": true,
+   "pair": "wp17",
+   "accent": "#25EB9C"
+  },
+  {
+   "id": "wp03",
+   "name": "Lav",
+   "dark": true,
+   "pair": "wp16",
+   "accent": "#EB712F"
+  },
+  {
+   "id": "wp04",
+   "name": "İpek Gece",
+   "dark": true,
+   "pair": "wp18",
+   "accent": "#81A3EB"
+  },
+  {
+   "id": "wp05",
+   "name": "Boğaz Sisi",
+   "dark": true,
+   "pair": "wp17",
+   "accent": "#54C8EB"
+  },
+  {
+   "id": "wp06",
+   "name": "Mor Saat",
+   "dark": true,
+   "pair": "wp19",
+   "accent": "#7128EB"
+  },
+  {
+   "id": "wp07",
+   "name": "Okyanus Derinliği",
+   "dark": true,
+   "pair": "wp20",
+   "accent": "#23B6EB"
+  },
+  {
+   "id": "wp08",
+   "name": "Bakır Dalga",
+   "dark": true,
+   "pair": "wp16",
+   "accent": "#EB8E50"
+  },
+  {
+   "id": "wp09",
+   "name": "Grafit",
+   "dark": true,
+   "pair": "wp20",
+   "accent": "#81ADEB"
+  },
+  {
+   "id": "wp10",
+   "name": "Gün Batımı",
+   "dark": true,
+   "pair": "wp19",
+   "accent": "#EB7A5C"
+  },
+  {
+   "id": "wp11",
+   "name": "Zümrüt",
+   "dark": true,
+   "pair": "wp17",
+   "accent": "#2AEBA3"
+  },
+  {
+   "id": "wp12",
+   "name": "Nebula",
+   "dark": true,
+   "pair": "wp19",
+   "accent": "#8E47EB"
+  },
+  {
+   "id": "wp13",
+   "name": "İnci Gece",
+   "dark": true,
+   "pair": "wp18",
+   "accent": "#81A6EB"
+  },
+  {
+   "id": "wp14",
+   "name": "Lacivert Prizma",
+   "dark": true,
+   "pair": "wp20",
+   "accent": "#2373EB"
+  },
+  {
+   "id": "wp15",
+   "name": "Ay Işığı",
+   "dark": true,
+   "pair": "wp16",
+   "accent": "#799CEB"
+  },
+  {
+   "id": "wp16",
+   "name": "Kum Tepesi",
+   "dark": false,
+   "pair": "wp15",
+   "accent": "#9E694C"
+  },
+  {
+   "id": "wp17",
+   "name": "Boğaz Sabahı",
+   "dark": false,
+   "pair": "wp05",
+   "accent": "#577C9E"
+  },
+  {
+   "id": "wp18",
+   "name": "İnci",
+   "dark": false,
+   "pair": "wp13",
+   "accent": "#57689E"
+  },
+  {
+   "id": "wp19",
+   "name": "Şafak",
+   "dark": false,
+   "pair": "wp06",
+   "accent": "#9E5795"
+  },
+  {
+   "id": "wp20",
+   "name": "Buzul",
+   "dark": false,
+   "pair": "wp14",
+   "accent": "#577D9E"
+  }
+ ]
+}

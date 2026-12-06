@@ -54,11 +54,24 @@ class AppContainer(app: Application) {
     /** Geliştiriciye Yaz (CarLink üzerinden; yalnız bağlantı açıkken gönderir/yoklar). */
     val devChat by lazy { com.bivaydi.premium.carlink.DevChatManager(app, this) }
 
+    /** IPTV kanal listesi: açılışta önbellekten anında, arka planda iptv-org'dan yenileme (uygulama açıkken 6 sa'te bir). */
+    val iptvRepository = com.bivaydi.premium.feature.media.iptv.IptvRepository(app, scope)
+    /** Uygulama ölçeğinde tek IPTV oynatıcısı (tam / orta / mini aynı örnek). Oynatıcı ilk kanalda oluşturulur. */
+    val iptv by lazy { com.bivaydi.premium.feature.media.iptv.IptvPlayerController(app, iptvRepository, player) }
+    /** Paylaşılan tek ExoPlayer (Canlı TV + Film & Dizi; Tam / Orta / Mini aynı örnek). */
+    val player by lazy { com.bivaydi.premium.feature.media.player.MediaPlayerController(app) }
+    /** Film & Dizi kataloğu (yalnız kamu malı / açık lisans + kullanıcının kendi sunucuları); TV sekmesi açılınca eşitlenir. */
+    val vodRepository by lazy { com.bivaydi.premium.feature.media.vod.VodRepository(app, scope) }
+    val vod by lazy { com.bivaydi.premium.feature.media.vod.VodController(app, vodRepository, player) }
+    /** "TV" merkezi: Canlı TV · Film & Dizi. */
+    val tv by lazy { com.bivaydi.premium.feature.media.tv.TvHub(app, iptv, vod, player) }
+
     fun start() {
         vehicle.start()
         routeServer.start()
         carLink.start()
         devChat.start()
+        iptvRepository.start()
     }
 
     fun onPermissionsChanged() {
@@ -76,9 +89,17 @@ class BivaydiApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            com.bivaydi.premium.core.vehicle.memory.MemoryTrimRegistry.trimAll(aggressive = level >= TRIM_MEMORY_COMPLETE)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         container.start()
+        com.bivaydi.premium.memory.MemoryCleaner.get(this).start()
     }
 }

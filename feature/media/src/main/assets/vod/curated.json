@@ -1,0 +1,504 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "big-buck-bunny",
+      "title": "Big Buck Bunny",
+      "kind": "movie",
+      "year": 2008,
+      "runtime": 10,
+      "featured": 1,
+      "overview": "Koca yürekli tavşan, ormandaki sevimli dostlarına musallat olan üç haylaz kemirgene unutamayacakları bir ders verir. Blender Vakfı'nın efsanevi açık filmi.",
+      "genres": [
+        "ANIMASYON",
+        "KOMEDI",
+        "AILE"
+      ],
+      "poster": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
+      "backdrop": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/BigBuckBunny.jpg",
+      "license": "CC BY 3.0",
+      "credit": "© Blender Foundation · peach.blender.org",
+      "streams": [
+        {
+          "url": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+          "label": "HLS (uyarlanabilir)",
+          "format": "hls"
+        },
+        {
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+          "label": "MP4"
+        },
+        {
+          "url": "https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_720p_h264.mov",
+          "label": "720p (blender.org)",
+          "format": "mp4"
+        }
+      ]
+    },
+    {
+      "id": "sintel",
+      "title": "Sintel",
+      "kind": "movie",
+      "year": 2010,
+      "runtime": 15,
+      "featured": 2,
+      "overview": "Genç Sintel, yaralı bir yavru ejderhayı iyileştirir; ejderha kaçırılınca onu bulmak için tehlikeli bir yolculuğa çıkar. Blender Vakfı'nın fantastik açık filmi.",
+      "genres": [
+        "ANIMASYON",
+        "FANTASTIK",
+        "MACERA"
+      ],
+      "poster": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "backdrop": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+      "license": "CC BY 3.0",
+      "credit": "© Blender Foundation · durian.blender.org",
+      "streams": [
+        {
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+          "label": "MP4"
+        },
+        {
+          "url": "https://download.blender.org/durian/movies/Sintel.2010.720p.mkv",
+          "label": "720p MKV (blender.org)",
+          "format": "mkv"
+        }
+      ]
+    },
+    {
+      "id": "tears-of-steel",
+      "title": "Tears of Steel",
+      "kind": "movie",
+      "year": 2012,
+      "runtime": 12,
+      "featured": 3,
+      "overview": "Gelecekteki Amsterdam'da bir grup bilim insanı, dünyayı robotlardan kurtarmak için geçmişteki bir ayrılığın anısına geri döner. Blender Vakfı'nın bilim kurgu açık filmi.",
+      "genres": [
+        "BILIM_KURGU",
+        "AKSIYON"
+      ],
+      "poster": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+      "backdrop": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+      "license": "CC BY 3.0",
+      "credit": "© Blender Foundation · mango.blender.org",
+      "streams": [
+        {
+          "url": "https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8",
+          "label": "HLS (çoklu ses/altyazı)",
+          "format": "hls"
+        },
+        {
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+          "label": "MP4"
+        }
+      ]
+    },
+    {
+      "id": "elephants-dream",
+      "title": "Elephants Dream",
+      "kind": "movie",
+      "year": 2006,
+      "runtime": 11,
+      "featured": 6,
+      "overview": "Proog ve Emo, sonsuz bir makinenin içinde gerçekliği bambaşka gören iki adam. Dünyanın ilk açık kaynaklı animasyon filmi.",
+      "genres": [
+        "ANIMASYON",
+        "BILIM_KURGU"
+      ],
+      "poster": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg",
+      "backdrop": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ElephantsDream.jpg",
+      "license": "CC BY 2.5",
+      "credit": "© Blender Foundation / Netherlands Media Art Institute · orange.blender.org",
+      "streams": [
+        {
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+          "label": "MP4"
+        }
+      ]
+    },
+    {
+      "id": "nosferatu",
+      "title": "Nosferatu",
+      "kind": "movie",
+      "year": 1922,
+      "runtime": 94,
+      "featured": 7,
+      "overview": "Emlakçı Hutter, Transilvanya'daki gizemli Kont Orlok'a ev satmaya gider; kont ise kasabaya vebayla birlikte gelir. Alman dışavurumculuğunun simge vampir filmi.",
+      "genres": [
+        "KORKU",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/nosferatu",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "F. W. Murnau · Internet Archive",
+      "archive": {
+        "id": "nosferatu",
+        "query": "title:(nosferatu) AND year:1922"
+      }
+    },
+    {
+      "id": "superman-fleischer",
+      "title": "Superman (Fleischer)",
+      "kind": "series",
+      "year": 1941,
+      "featured": 8,
+      "overview": "Fleischer Stüdyoları'nın Superman çizgi filmleri: Metropolis'i dev robotlardan, yanardağlardan ve çılgın bilim insanlarından koruyan Çelik Adam.",
+      "genres": [
+        "ANIMASYON",
+        "AKSIYON",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/superman_1941",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Fleischer Studios / Famous Studios · Internet Archive",
+      "seasons": [
+        {
+          "number": 1,
+          "title": "1. Sezon (1941–42)",
+          "episodes": [
+            {
+              "number": 1,
+              "title": "The Mad Scientist",
+              "runtime": 10,
+              "archive": {
+                "query": "title:(superman mad scientist) AND collection:(classic_cartoons)"
+              }
+            },
+            {
+              "number": 2,
+              "title": "The Mechanical Monsters",
+              "runtime": 10,
+              "archive": {
+                "query": "title:(superman mechanical monsters)"
+              }
+            },
+            {
+              "number": 3,
+              "title": "Billion Dollar Limited",
+              "runtime": 9,
+              "archive": {
+                "query": "title:(superman billion dollar limited)"
+              }
+            },
+            {
+              "number": 4,
+              "title": "The Arctic Giant",
+              "runtime": 9,
+              "archive": {
+                "query": "title:(superman arctic giant)"
+              }
+            },
+            {
+              "number": 5,
+              "title": "The Bulleteers",
+              "runtime": 8,
+              "archive": {
+                "query": "title:(superman bulleteers)"
+              }
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "title": "2. Sezon (1942–43)",
+          "episodes": [
+            {
+              "number": 1,
+              "title": "Showdown",
+              "runtime": 8,
+              "archive": {
+                "query": "title:(superman showdown)"
+              }
+            },
+            {
+              "number": 2,
+              "title": "The Mummy Strikes",
+              "runtime": 8,
+              "archive": {
+                "query": "title:(superman mummy strikes)"
+              }
+            },
+            {
+              "number": 3,
+              "title": "Secret Agent",
+              "runtime": 8,
+              "archive": {
+                "query": "title:(superman secret agent)"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan-9",
+      "title": "Plan 9 from Outer Space",
+      "kind": "movie",
+      "year": 1959,
+      "runtime": 79,
+      "featured": 10,
+      "overview": "Uzaylılar, insanlığın yıkıcı silahlarını durdurmak için ölüleri diriltme planını devreye sokar. 'Tüm zamanların en kötü filmi' unvanlı kült klasik.",
+      "genres": [
+        "BILIM_KURGU",
+        "KORKU",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/Plan_9_from_Outer_Space_1959",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "Plan_9_from_Outer_Space_1959",
+        "query": "title:(plan 9 from outer space)"
+      }
+    },
+    {
+      "id": "carnival-of-souls",
+      "title": "Carnival of Souls",
+      "kind": "movie",
+      "year": 1962,
+      "runtime": 78,
+      "featured": 11,
+      "overview": "Bir kazadan mucizevi biçimde kurtulan genç org sanatçısı, yeni kasabasında solgun bir adamın hayaletiyle takip edilir.",
+      "genres": [
+        "KORKU",
+        "GERILIM",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/CarnivalofSouls",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "CarnivalofSouls",
+        "query": "title:(carnival of souls) AND year:1962"
+      }
+    },
+    {
+      "id": "little-shop-of-horrors",
+      "title": "The Little Shop of Horrors",
+      "kind": "movie",
+      "year": 1960,
+      "runtime": 72,
+      "featured": 12,
+      "overview": "Çiçekçide çalışan sakar Seymour'un yetiştirdiği tuhaf bitki, yalnız insan kanıyla beslenmektedir. Roger Corman'ın kara komedisi.",
+      "genres": [
+        "KOMEDI",
+        "KORKU",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/the_little_shop_of_horrors",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "the_little_shop_of_horrors",
+        "query": "title:(little shop of horrors) AND year:1960"
+      }
+    },
+    {
+      "id": "house-on-haunted-hill",
+      "title": "House on Haunted Hill",
+      "kind": "movie",
+      "year": 1959,
+      "runtime": 75,
+      "featured": 13,
+      "overview": "Eksantrik bir milyoner, perili bir evde geceyi geçirmeyi göze alan beş konuğa servet vaat eder. Vincent Price'lı klasik.",
+      "genres": [
+        "KORKU",
+        "GERILIM",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/house_on_haunted_hill_ipod",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "house_on_haunted_hill_ipod",
+        "query": "title:(house on haunted hill) AND year:1959"
+      }
+    },
+    {
+      "id": "last-man-on-earth",
+      "title": "The Last Man on Earth",
+      "kind": "movie",
+      "year": 1964,
+      "runtime": 86,
+      "featured": 14,
+      "overview": "Bir salgından sonra hayatta kalan tek insan, geceleri vampire dönüşen kalabalığa karşı yalnız mücadele eder. Ben Efsaneyim uyarlaması.",
+      "genres": [
+        "BILIM_KURGU",
+        "KORKU",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/TheLastManOnEarth1964",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "TheLastManOnEarth1964",
+        "query": "title:(last man on earth) AND year:1964"
+      }
+    },
+    {
+      "id": "his-girl-friday",
+      "title": "His Girl Friday",
+      "kind": "movie",
+      "year": 1940,
+      "runtime": 92,
+      "featured": 15,
+      "overview": "Usta gazeteci Hildy evlenip meslekten ayrılmak üzeredir; eski kocası ve patronu Walter onu son bir büyük haberle geri kazanmaya çalışır.",
+      "genres": [
+        "KOMEDI",
+        "ROMANTIK",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/his_girl_friday",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "his_girl_friday",
+        "query": "title:(his girl friday) AND year:1940"
+      }
+    },
+    {
+      "id": "detour",
+      "title": "Detour",
+      "kind": "movie",
+      "year": 1945,
+      "runtime": 68,
+      "featured": 17,
+      "overview": "Kaliforniya'ya otostopla giden piyanist, bir talihsizlikten sonra kendini çözülmesi imkânsız bir suç ağının içinde bulur. Kara filmin simgesi.",
+      "genres": [
+        "SUC",
+        "GERILIM",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/Detour1945",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "Detour1945",
+        "query": "title:(detour) AND year:1945"
+      }
+    },
+    {
+      "id": "doa",
+      "title": "D.O.A.",
+      "kind": "movie",
+      "year": 1950,
+      "runtime": 83,
+      "featured": 18,
+      "overview": "Zehirlendiğini ve birkaç gün ömrü kaldığını öğrenen muhasebeci, kendi cinayetini çözmek için zamana karşı yarışır.",
+      "genres": [
+        "SUC",
+        "GERILIM",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/DOA_1950",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "DOA_1950",
+        "query": "title:(d.o.a.) AND year:(1949 OR 1950)"
+      }
+    },
+    {
+      "id": "phantom-of-the-opera",
+      "title": "The Phantom of the Opera",
+      "kind": "movie",
+      "year": 1925,
+      "runtime": 93,
+      "featured": 22,
+      "overview": "Paris Operası'nın altındaki mahzenlerde yaşayan maskeli dahi, genç bir şarkıcıya saplantıyla bağlanır. Lon Chaney'nin unutulmaz makyajı.",
+      "genres": [
+        "KORKU",
+        "DRAM",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/ThePhantomOfTheOpera1925",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "ThePhantomOfTheOpera1925",
+        "query": "title:(phantom of the opera) AND year:1925"
+      }
+    },
+    {
+      "id": "caligari",
+      "title": "Das Cabinet des Dr. Caligari",
+      "kind": "movie",
+      "year": 1920,
+      "runtime": 76,
+      "featured": 24,
+      "overview": "Gizemli Dr. Caligari ve uyurgezer Cesare kasabaya geldiğinde cinayetler başlar. Dışavurumcu sinemanın temel taşı.",
+      "genres": [
+        "KORKU",
+        "GERILIM",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/CabinetOfDrCaligari",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "CabinetOfDrCaligari",
+        "query": "title:(cabinet of dr caligari) AND year:1920"
+      }
+    },
+    {
+      "id": "trip-to-the-moon",
+      "title": "Le Voyage dans la Lune",
+      "kind": "movie",
+      "year": 1902,
+      "runtime": 14,
+      "featured": 25,
+      "overview": "Bir grup gökbilimci top mermisiyle Ay'a gider ve Selenitlerle karşılaşır. Georges Méliès'in sinema tarihindeki ilk bilim kurgu filmi.",
+      "genres": [
+        "BILIM_KURGU",
+        "ANIMASYON",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/LeVoyageDansLaLune",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "LeVoyageDansLaLune",
+        "query": "title:(voyage dans la lune) AND year:1902"
+      }
+    },
+    {
+      "id": "nanook",
+      "title": "Nanook of the North",
+      "kind": "movie",
+      "year": 1922,
+      "runtime": 79,
+      "featured": 26,
+      "overview": "Kuzey Kanada'da bir İnuit ailesinin zorlu doğada hayatta kalma mücadelesi. Belgesel sinemanın öncü yapıtı.",
+      "genres": [
+        "BELGESEL",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/NanookOfTheNorth",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "NanookOfTheNorth",
+        "query": "title:(nanook of the north) AND year:1922"
+      }
+    },
+    {
+      "id": "man-with-a-movie-camera",
+      "title": "Man with a Movie Camera",
+      "kind": "movie",
+      "year": 1929,
+      "runtime": 68,
+      "featured": 27,
+      "overview": "Bir kameramanın gözünden Sovyet şehirlerinde bir gün; ara yazısız, deneysel kurguyla sinemanın kendisi üzerine bir film.",
+      "genres": [
+        "BELGESEL",
+        "KLASIK"
+      ],
+      "poster": "https://archive.org/services/img/ManWithAMovieCamera",
+      "license": "Kamu malı (Public Domain)",
+      "credit": "Internet Archive",
+      "archive": {
+        "id": "ManWithAMovieCamera",
+        "query": "title:(man with a movie camera) AND year:1929"
+      }
+    }
+  ]
+}

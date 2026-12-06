@@ -103,6 +103,9 @@ object AppIconCache {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
 
+    // Bellek Temizleyici simgeleri boşaltabilsin (görünenler bir sonraki çizimde yeniden yüklenir).
+    init { com.bivaydi.premium.core.vehicle.memory.MemoryTrimRegistry.registerLru("app-icons", cache) }
+
     fun peek(packageName: String): ImageBitmap? = cache.get(packageName)
 
     suspend fun load(context: Context, app: AppEntry, px: Int): ImageBitmap? {

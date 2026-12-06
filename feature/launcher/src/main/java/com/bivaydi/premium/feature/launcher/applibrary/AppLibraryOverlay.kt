@@ -205,24 +205,33 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
     }
 
     val glows = remember(p) { Tk.backdropGlows(p) }
+    // Zemin: seçili duvar kâğıdının buzlu (bulanık + perdeli) hâli; "Düz" seçiliyse paletten yumuşak ışık lekeleri.
+    val wallpaper = com.bivaydi.premium.core.ui.rememberWallpaper(p)
     Box(
         Modifier.fillMaxSize()
             .background(p.background)
-            .drawBehind {
-                val centers = listOf(
-                    Offset(size.width * 0.12f, size.height * 0.08f),
-                    Offset(size.width * 0.88f, size.height * 0.40f),
-                    Offset(size.width * 0.40f, size.height * 1.00f),
-                )
-                glows.forEachIndexed { i, c ->
-                    drawRect(Brush.radialGradient(listOf(c, Color.Transparent), center = centers[i], radius = size.maxDimension * 0.55f))
-                }
-            }
+            .then(
+                if (wallpaper != null) Modifier else Modifier.drawBehind {
+                    val centers = listOf(
+                        Offset(size.width * 0.12f, size.height * 0.08f),
+                        Offset(size.width * 0.88f, size.height * 0.40f),
+                        Offset(size.width * 0.40f, size.height * 1.00f),
+                    )
+                    glows.forEachIndexed { i, c ->
+                        drawRect(Brush.radialGradient(listOf(c, Color.Transparent), center = centers[i], radius = size.maxDimension * 0.55f))
+                    }
+                },
+            )
             // Boş alana dokunuş alttaki ekrana geçmesin; aramadayken klavyeyi kapatır.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (searching && query.isEmpty()) exitSearch() else focus.clearFocus()
             },
     ) {
+        if (wallpaper != null) {
+            com.bivaydi.premium.core.ui.WallpaperBackdrop(
+                p, Modifier.matchParentSize(), com.bivaydi.premium.core.ui.WallpaperSurface.Library,
+            )
+        }
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = Tk.ScreenEdge, end = Tk.ScreenEdge, top = Tk.ScreenEdge, bottom = 16.dp),

@@ -2,6 +2,7 @@ package com.bivaydi.premium.core.ui
 
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,9 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,12 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -77,6 +82,10 @@ fun AdaptiveDiLinkScaffold(
     socPercent: Int?,
     /** İsteğe bağlı dock eki (ör. bas-konuş mikrofon düğmesi, 56dp); yan dock'ta Ana Ekran'ın üstünde, alt dock'ta saatin solunda. */
     dockAccessory: (@Composable () -> Unit)? = null,
+    /** Yalnız yatay ekranda: [DockPosition.Bottom] → tam genişlikte yüzen alt çubuk. Dikey her zaman alt dock. */
+    dockPosition: DockPosition = DockPosition.Side,
+    /** OLED zeminin üstüne, dock ve içeriğin altına tam ekran çizilen katman (ör. ana ekran duvar kâğıdı). */
+    backdrop: (@Composable () -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val tokens = LocalDiLinkTokens.current
@@ -84,16 +93,51 @@ fun AdaptiveDiLinkScaffold(
     BoxWithConstraints(Modifier.fillMaxSize().background(tokens.background)) {
         val m = remember(maxHeight) { CarLayoutMetrics.fromHeight(maxHeight) }
         OledBackdrop(Modifier.fillMaxSize())
+        backdrop?.invoke()
         CompositionLocalProvider(LocalCarMetrics provides m) {
             if (landscape) {
-                Row(Modifier.fillMaxSize().padding(m.gutter), horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
-                    SideDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
-                        Modifier.width(m.dockWidth).fillMaxHeight(), dockAccessory)
-                    content(Modifier.weight(1f).fillMaxHeight())
+                // Sol ↔ Alt geçişi: içerik aynı kompozisyon yuvasında kalır (harita/kamera yeniden açılmaz); yalnız
+                // içerik payı yayla değişir, eski dock kayarak çıkar, yenisi kayarak girer.
+                val anim by animateFloatAsState(
+                    if (dockPosition == DockPosition.Bottom) 1f else 0f, appleSpring(), label = "dockPosition",
+                )
+                val f = anim.coerceIn(0f, 1f)
+                val sideInset = m.dockWidth + m.gutter * 2
+                val margin = DockTokens.FloatingMargin
+                // İçerik kendi kutusunda: üst katmanlar (çip, rozet, kör nokta) bu kutuya göre konumlanır, dock'la çakışmaz.
+                Box(
+                    Modifier.fillMaxSize().padding(
+                        start = lerp(sideInset, m.gutter, f), top = m.gutter, end = m.gutter,
+                        bottom = lerp(m.gutter, m.floatingDockReserve, f),
+                    ),
+                ) { content(Modifier.fillMaxSize()) }
+                if (f < 1f) {
+                    SideDock(
+                        items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
+                        Modifier.padding(m.gutter).width(m.dockWidth).fillMaxHeight().graphicsLayer {
+                            translationX = -sideInset.toPx() * f
+                            alpha = 1f - f
+                        },
+                        dockAccessory,
+                    )
+                }
+                if (f > 0f) {
+                    FloatingBottomDock(
+                        items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(start = margin, end = margin, bottom = margin)
+                            .fillMaxWidth().height(m.floatingDockHeight)
+                            .graphicsLayer {
+                                translationY = (m.floatingDockHeight + margin).toPx() * (1f - f)
+                                alpha = f
+                            },
+                        dockAccessory,
+                    )
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(m.gutter), verticalArrangement = Arrangement.spacedBy(m.gutter)) {
-                    content(Modifier.weight(1f).fillMaxWidth())
+                    // İçerik ve üst katmanları tek kutuda: tam ekran katmanlar (ör. rozet) dock'u itip yerleşimi bozmaz.
+                    Box(Modifier.weight(1f).fillMaxWidth()) { content(Modifier.fillMaxSize()) }
                     BottomDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, m, Modifier.fillMaxWidth(), dockAccessory)
                 }
             }
@@ -172,11 +216,76 @@ private fun BottomDock(
     ) {
         HomeAction(homeSelected, onHome)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceEvenly) {
-            items.forEach { item -> DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m) { onSelect(item.id) } }
+            // Eşit pay (en çok 72dp): 9:16'da 7 öğe de sığar, etiketler gerekirse kısaltılır.
+            items.forEach { item ->
+                DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m, modifier = Modifier.weight(1f).widthIn(max = 72.dp)) {
+                    onSelect(item.id)
+                }
+            }
         }
         accessory?.invoke()
         // Dikey ekranda kompakt durum: yalnız saat (dock'u kalabalıklaştırmaz)
         Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
+    }
+}
+
+/**
+ * Yatay + "Alt": tam genişlikte yüzen cam çubuk (84/72dp, 24dp köşe, kenarlardan 12dp).
+ * Solda saat (20sp tnum) + bağlantı noktası; ortada gezinme simgeleri (56dp hedef, gerçekten ortalı);
+ * sağda dock eki (mikrofon) + Ana ekran (64dp, birincil). Dar genişlikte / kompakt yükseklikte etiketler gizlenir.
+ */
+@Composable
+private fun FloatingBottomDock(
+    items: List<DockItem>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    onHome: () -> Unit,
+    homeSelected: Boolean,
+    networkLabel: String,
+    socPercent: Int?,
+    m: CarLayoutMetrics,
+    modifier: Modifier,
+    accessory: (@Composable () -> Unit)? = null,
+) {
+    val clock = rememberClockText()
+    val shape = RoundedCornerShape(DockTokens.FloatingCorner)
+    BoxWithConstraints(
+        modifier.clip(shape).background(DockTokens.FloatingSurface).border(1.dp, CarTokens.BorderSubtle, shape),
+    ) {
+        val labels = !m.compact && maxWidth >= DockTokens.LabelMinWidth
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Sol ve sağ eşit ağırlıkta → simgeler tam ortada kalır.
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
+                ConnectionDots(networkLabel, socPercent)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (labels) 8.dp else 12.dp),
+            ) {
+                items.forEach { item ->
+                    DockIcon(
+                        item, item.id == selectedId, showLabel = labels, m = m,
+                        modifier = Modifier.width(if (labels) DockTokens.LabeledItemWidth else m.secondaryTarget),
+                    ) { onSelect(item.id) }
+                }
+            }
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+            ) {
+                accessory?.invoke()
+                HomeAction(homeSelected, onHome)
+            }
+        }
     }
 }
 
@@ -213,13 +322,16 @@ private fun HomeAction(selected: Boolean, onClick: () -> Unit) {
 
 /** Dock simgesi: 56dp hedef; etkin sekme SurfaceElevated + ince kenar + mavi simge (yay geçişi). */
 @Composable
-private fun DockIcon(item: DockItem, selected: Boolean, showLabel: Boolean, m: CarLayoutMetrics, onClick: () -> Unit) {
+private fun DockIcon(
+    item: DockItem, selected: Boolean, showLabel: Boolean, m: CarLayoutMetrics,
+    modifier: Modifier = Modifier.width(72.dp), onClick: () -> Unit,
+) {
     val bg by animateColorAsState(if (selected) CarTokens.SurfaceElevated else Color.Transparent, appleSpring(), label = "dockBg")
     val edge by animateColorAsState(if (selected) CarTokens.BorderSubtle else Color.Transparent, appleSpring(), label = "dockEdge")
     val fg by animateColorAsState(if (selected) CarTokens.AccentPrimary else CarTokens.TextSecondary, appleSpring(), label = "dockFg")
     val shape = RoundedCornerShape(m.innerCorner)
     Column(
-        Modifier.width(72.dp).clip(RoundedCornerShape(m.innerCorner)).clickable(onClick = onClick),
+        modifier.clip(RoundedCornerShape(m.innerCorner)).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

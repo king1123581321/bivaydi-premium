@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -79,6 +80,9 @@ fun ClusterDialScreen(
     modifier: Modifier = Modifier,
     /** (bağlı mı, açıklama): aracın gerçek göstergesine bağlantı durumu. */
     clusterStatus: Pair<Boolean, String>? = null,
+    /** Aracın göstergesinde seçili tasarım mı (true) yoksa yalnız harita mı (false) çizilir. */
+    showDesignOnCar: Boolean = false,
+    onShowDesignOnCar: (Boolean) -> Unit = {},
 ) {
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         clusterStatus?.let { (ok, text) ->
@@ -110,6 +114,7 @@ fun ClusterDialScreen(
         if (design == ClusterDesign.RINGS) {
             ToggleRow(p, "Ortada araç yerine harita", centerMap, onCenterMap)
         }
+        ToggleRow(p, "Aracın göstergesinde seçili tasarımı göster (kapalı: yalnız harita)", showDesignOnCar, onShowDesignOnCar)
         ToggleRow(p, "CarPlay (DiPlay) bağlanınca göstergeyi ona bırak", yieldToCarPlay, onYieldToCarPlay)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton(p, "Göstergeye yansıt", p.blue, onMirror)
@@ -168,12 +173,17 @@ fun LayoutEditorDialog(
     onAppearance: (Int) -> Unit,
     onPaint: (Int) -> Unit,
     onDismiss: () -> Unit,
+    /** Klasik dock'un yatay ekrandaki yeri: 0 Sol, 1 Alt. [onDockPosition] null ise satır gösterilmez. */
+    dockPosition: Int = 0,
+    onDockPosition: ((Int) -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints {
             Column(
-                Modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(32.dp))
+                // Duvar kâğıdı seçicisiyle 720dp'lik yatay ekrana sığmayabilir: diyalog içinde kaydırılır.
+                Modifier.widthIn(max = 720.dp).heightIn(max = maxHeight - 32.dp).clip(RoundedCornerShape(32.dp))
                     .background(if (p.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7))
+                    .verticalScroll(rememberScrollState())
                     .padding(26.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -192,6 +202,8 @@ fun LayoutEditorDialog(
                     Text("Görünüm", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
                     Segmented(p, listOf("Otomatik", "Gece", "Gündüz"), appearance, onAppearance)
                 }
+                com.bivaydi.premium.core.ui.WallpaperPicker(p, Modifier.fillMaxWidth())
+                if (onDockPosition != null) DockPositionRow(p, dockPosition, onDockPosition)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Araç rengi", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
                     PAINTS.forEach { (argb, _) ->
@@ -210,3 +222,62 @@ fun LayoutEditorDialog(
     }
 }
 
+
+/** "Dock konumu": Sol / Alt (yalnız yatay ekran) + yayla kayan küçük canlı önizleme. */
+@Composable
+private fun DockPositionRow(p: ApplePalette, position: Int, onChange: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Dock konumu", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
+            androidx.compose.runtime.CompositionLocalProvider(com.bivaydi.premium.core.ui.LocalApplePalette provides p) {
+                com.bivaydi.premium.core.ui.CupertinoSegmented(
+                    options = listOf("Sol", "Alt"), selected = position.coerceIn(0, 1), onSelect = onChange, large = true,
+                )
+            }
+            DockPositionPreview(p, bottom = position == 1)
+        }
+        Text(
+            "Yatay ekranda geçerlidir. Dikeyde dock her zaman alttadır; Kokpit kendi alt çubuğunu kullanır.",
+            style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel),
+        )
+    }
+}
+
+/** 16:9 mini ekran: içerik alanı + dock (mavi = seçim). Sol ↔ Alt geçişi uygulamadaki gibi yayla kayar. */
+@Composable
+private fun DockPositionPreview(p: ApplePalette, bottom: Boolean) {
+    val anim = androidx.compose.animation.core.animateFloatAsState(
+        if (bottom) 1f else 0f, com.bivaydi.premium.core.ui.appleSpring(), label = "dockPreview",
+    )
+    val shape = RoundedCornerShape(12.dp)
+    androidx.compose.foundation.Canvas(
+        Modifier.size(width = 112.dp, height = 63.dp).clip(shape).background(p.fill).border(1.dp, p.separator, shape),
+    ) {
+        val f = anim.value.coerceIn(0f, 1f)
+        val pad = 5.dp.toPx()
+        val side = 12.dp.toPx()
+        val bar = 10.dp.toPx()
+        val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+        // İçerik alanı: dock'un bıraktığı yeri doldurur
+        val left = pad + (side + pad) * (1f - f)
+        val contentBottom = size.height - pad - (bar + pad) * f
+        drawRoundRect(
+            p.secondaryLabel.copy(alpha = 0.30f),
+            topLeft = androidx.compose.ui.geometry.Offset(left, pad),
+            size = androidx.compose.ui.geometry.Size(size.width - pad - left, contentBottom - pad),
+            cornerRadius = r,
+        )
+        if (f < 1f) drawRoundRect(
+            p.blue.copy(alpha = 1f - f),
+            topLeft = androidx.compose.ui.geometry.Offset(pad - (side + pad) * f, pad),
+            size = androidx.compose.ui.geometry.Size(side, size.height - pad * 2),
+            cornerRadius = r,
+        )
+        if (f > 0f) drawRoundRect(
+            p.blue.copy(alpha = f),
+            topLeft = androidx.compose.ui.geometry.Offset(pad, size.height - pad - bar + (bar + pad) * (1f - f)),
+            size = androidx.compose.ui.geometry.Size(size.width - pad * 2, bar),
+            cornerRadius = r,
+        )
+    }
+}

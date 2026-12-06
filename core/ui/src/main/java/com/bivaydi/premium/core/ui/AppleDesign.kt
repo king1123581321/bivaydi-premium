@@ -179,6 +179,8 @@ data class CarLayoutMetrics(
     val dockWidth: Dp,
     /** Dock dikey iç boşluğu. */
     val dockPadding: Dp,
+    /** Yatay ekranda "Alt" dock seçiliyken yüzen alt çubuğun yüksekliği (standart 84, kompakt 72dp). */
+    val floatingDockHeight: Dp = 84.dp,
 ) {
     companion object {
         val CompactBreakpoint: Dp = 520.dp
@@ -198,12 +200,31 @@ data class CarLayoutMetrics(
                 secondaryTarget = SecondaryTouchTarget,
                 dockWidth = 88.dp,
                 dockPadding = if (c) 10.dp else 16.dp,
+                floatingDockHeight = if (c) 72.dp else 84.dp,
             )
         }
 
         val Standard = fromHeight(720.dp)
     }
 }
+
+/** Klasik dock'un yatay ekrandaki yeri (Ayarlar → Görünüm → Dock konumu). Dikeyde dock her zaman alttadır. */
+enum class DockPosition { Side, Bottom }
+
+/** Yüzen alt dock (yatay + "Alt"): cam yüzey, 24dp sürekli köşe, kenarlardan 12dp. */
+object DockTokens {
+    val FloatingMargin: Dp = 12.dp
+    val FloatingCorner: Dp = 24.dp
+    /** Cam: SurfaceCard %92 (duvar kâğıdı hafifçe sezilir) + 1dp [CarTokens.BorderSubtle]. */
+    val FloatingSurface: Color = CarTokens.SurfaceCard.copy(alpha = 0.92f)
+    /** Etiketli simge genişliği ("Uygulamalar" sığsın). */
+    val LabeledItemWidth: Dp = 84.dp
+    /** Bu genişliğin altında (ya da kompakt yükseklikte) alt dock etiketleri gizlenir, yalnız simgeler kalır. */
+    val LabelMinWidth: Dp = 1000.dp
+}
+
+/** Alt dock'un ekranın altından kapladığı pay (kenar + çubuk + içerik boşluğu); üst katmanlar bu kadar yukarıda durur. */
+val CarLayoutMetrics.floatingDockReserve: Dp get() = DockTokens.FloatingMargin + floatingDockHeight + gutter
 
 /** Çağıranın verdiği ölçüler (ör. [AdaptiveDiLinkScaffold] pencere yüksekliğinden hesaplar). */
 val LocalCarMetrics = staticCompositionLocalOf { CarLayoutMetrics.Standard }
@@ -377,4 +398,46 @@ object ChatTokens {
     val ThumbCorner: Dp = 12.dp
     /** Ardışık mesajlarda zaman damgası en az bu aralıkla tekrar gösterilir. */
     const val MetaGapMs: Long = 5 * 60_000L
+}
+
+/**
+ * Duvar kâğıtları (assets/wallpapers, `tools/wallpapers/generate.py`): okunurluk perdesi, Kokpit panel saydamlığı,
+ * Uygulama Arşivi bulanıklığı ve seçici ölçüleri. Perde paletin zemin renginden yapılır (gece siyah, gündüz açık gri);
+ * duvar kâğıdı arayüzle aynı tonda değilse (ör. gündüz arayüzünde koyu duvar kâğıdı) perde koyulaşır ki yazı kontrastı
+ * korunsun. Sürüşte ek karartma: en önemli bilgi öne çıkar, zemin geri çekilir.
+ */
+object WallpaperTokens {
+    /** Seçici küçük resmi (16:9) ve aralıkları. */
+    val ThumbWidth: Dp = 200.dp
+    val ThumbCorner: Dp = 24.dp
+    val ThumbGap: Dp = 16.dp
+    val ThumbLabelGap: Dp = 8.dp
+    /** Seçili küçük resmin mavi halkası (etkileşim rengi) ve onay işareti. */
+    val SelectedRing: Dp = 3.dp
+    val CheckSize: Dp = 28.dp
+    /** Küçük resim adı (alt sınır 14sp). */
+    val LabelText: TextUnit = MinLabelSize
+    /** Basılıyken küçülme (yay ile). */
+    const val PressedScale = 0.95f
+    /**
+     * Duvar kâğıdı üstündeki kart / panel dolgusu (ana ekran kartları, Kokpit sol panel ve dock):
+     * Park'ta duvar kâğıdı hafifçe sızar (cam hissi), sürüşte neredeyse opak. Bkz. [overWallpaper].
+     */
+    const val PanelAlpha = 0.84f
+    const val PanelAlphaDrive = 0.94f
+    /** Uygulama Arşivi bulanık zemini: küçük bitmap genişliği (px) ve kutu bulanıklığı yarıçapı (px, 3 geçiş ≈ Gauss). */
+    const val BlurWidthPx = 256
+    const val BlurRadiusPx = 9
+
+    /** Duvar kâğıdının üstündeki okunurluk perdesi. */
+    fun scrim(p: ApplePalette, wallpaperDark: Boolean, surface: WallpaperSurface, drive: Boolean): Color {
+        val base = when (surface) {
+            WallpaperSurface.Home -> if (p.dark) 0.30f else 0.22f
+            WallpaperSurface.Cockpit -> if (p.dark) 0.40f else 0.30f
+            WallpaperSurface.Library -> if (p.dark) 0.50f else 0.42f
+        }
+        val mismatch = if (wallpaperDark != p.dark) 0.36f else 0f
+        val driveExtra = if (drive) 0.18f else 0f
+        return p.background.copy(alpha = (base + mismatch + driveExtra).coerceAtMost(0.88f))
+    }
 }

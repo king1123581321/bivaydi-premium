@@ -34,6 +34,11 @@ go --es tab home
 shot 02-ana-ekran-studyo-rota 8
 go --ei layout_park 1 --es tab home
 shot 03-ana-ekran-bolunmus 12
+# Klasik dock yatayda altta (yüzen yatay çubuk); sonra varsayılana (Sol) dön
+go --es dock bottom --ei layout_park 1 --es tab home
+shot 03b-ana-ekran-alt-dock 6
+go --es dock left --es tab home
+sleep 2
 go --ei layout_park 2 --es tab home
 shot 04-ana-ekran-izgara 8
 # Kokpit (Tesla tarzı, tam ekran; rota yukarıda açıldı): 16:9 ve 8:3 (1920×720)
@@ -116,6 +121,35 @@ go --es tab navigation
 shot 17-harita 12
 go --es tab bridge
 shot 18-baglanti-tanilama 8
+# IPTV (iptv-org, sıfır kurulum): Tam ekran, Orta ve diğer sekmede mini oynatıcı. Emülatörde akış açılmasa da arayüz görünür.
+go --ei iptv_mode 0 --es tab iptv
+shot 23-iptv 20
+go --ei iptv_mode 1 --es tab iptv
+shot 23b-iptv-orta 8
+go --es tab carplay
+shot 23c-iptv-mini 6
+# Sonraki ekranlarda mini oynatıcı görünmesin
+go --ez iptv_stop true --es tab carplay
+sleep 2
+# Film & Dizi (TV merkezi → ikinci bölüm): katalog ve ayrıntı (küratörlü kamu malı / CC katalog; görseller ağdan)
+go --es tab vod
+shot 25-vod-katalog 16
+go --es vod_detail curated:sintel --es tab vod
+shot 25b-vod-detay 8
+# TV merkezini Canlı TV'ye geri al (sonraki çalıştırmalar için)
+go --es tab live
+sleep 2
+go --es tab carplay
+sleep 2
+# Duvar kâğıdı seçicisi (Ana ekranı düzenle → Duvar kâğıdı) ve seçilen duvar kâğıdıyla ana ekran
+go --ei appearance 1 --ei layout_park 1 --es wallpaper wp02 --es tab wallpaper
+shot 24-duvar-kagidi 8
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+go --es tab home
+shot 24b-ana-ekran-duvar-kagidi 6
+go --es wallpaper wp01 --ei layout_park 0 --es tab home
+sleep 2
 # Dikey (9:16) birkaç ekran
 adb shell wm size 1080x1920
 go --ei appearance 1 --ei layout_park 0 --es tab home

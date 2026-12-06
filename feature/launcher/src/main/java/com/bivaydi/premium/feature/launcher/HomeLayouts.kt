@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +58,10 @@ import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.ApplePalette
 import com.bivaydi.premium.core.ui.CarLayoutMetrics
 import com.bivaydi.premium.core.ui.IconTile
+import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.LocalCarMetrics
+import com.bivaydi.premium.core.ui.overWallpaper
+import com.bivaydi.premium.core.ui.rememberWallpaper
 import com.bivaydi.premium.core.ui.MinLabelSize
 import com.bivaydi.premium.core.ui.TouchTarget
 import com.bivaydi.premium.core.ui.carCard
@@ -127,19 +131,23 @@ fun HomeHost(
     /** "Şimdi Çalınıyor" dikey kartı (media modülü); verilmezse launcher'ın kendi medya kartı. */
     mediaSlot: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    BoxWithConstraints(modifier) {
-        if (maxHeight > maxWidth) {
-            PortraitHome(data, mode, palette, mapSlot, onOpen, onEdit)
-        } else if (style == LauncherStyle.SPLIT || style == LauncherStyle.COCKPIT) {
-            // Bölünmüş düzen gerçek dp ile (spec oranları + CarLayoutMetrics): %40 harita/araç · %35 medya · %25 kısayol.
-            // Kokpit tam ekran olarak BivaydiRoot'ta çizilir; buraya düşerse güvenli yedek Bölünmüş düzendir.
-            SplitHome(data, mode, palette, mapSlot, mediaSlot, onOpen, onEdit, Modifier.fillMaxSize())
-        } else {
-            DesignCanvas(HW, HH, Modifier.fillMaxSize(), minTextSp = MinLabelSize.value) {
-                when (style) {
-                    LauncherStyle.STUDIO -> StudioHome(data, mode, palette, mapSlot, onOpen, onEdit)
-                    LauncherStyle.GRID -> GridHome(data, mode, palette, mapSlot, onOpen, onEdit)
-                    LauncherStyle.SPLIT, LauncherStyle.COCKPIT -> Unit
+    // Duvar kâğıdı varsa kartlar hafif cam olur (Park), sürüşte neredeyse opak; renk anlamları değişmez.
+    val p = if (rememberWallpaper(palette) != null) palette.overWallpaper(mode == DriveMode.DRIVE) else palette
+    CompositionLocalProvider(LocalApplePalette provides p) {
+        BoxWithConstraints(modifier) {
+            if (maxHeight > maxWidth) {
+                PortraitHome(data, mode, p, mapSlot, onOpen, onEdit)
+            } else if (style == LauncherStyle.SPLIT || style == LauncherStyle.COCKPIT) {
+                // Bölünmüş düzen gerçek dp ile (spec oranları + CarLayoutMetrics): %40 harita/araç · %35 medya · %25 kısayol.
+                // Kokpit tam ekran olarak BivaydiRoot'ta çizilir; buraya düşerse güvenli yedek Bölünmüş düzendir.
+                SplitHome(data, mode, p, mapSlot, mediaSlot, onOpen, onEdit, Modifier.fillMaxSize())
+            } else {
+                DesignCanvas(HW, HH, Modifier.fillMaxSize(), minTextSp = MinLabelSize.value) {
+                    when (style) {
+                        LauncherStyle.STUDIO -> StudioHome(data, mode, p, mapSlot, onOpen, onEdit)
+                        LauncherStyle.GRID -> GridHome(data, mode, p, mapSlot, onOpen, onEdit)
+                        LauncherStyle.SPLIT, LauncherStyle.COCKPIT -> Unit
+                    }
                 }
             }
         }
@@ -366,7 +374,8 @@ private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize:
 
 @Composable
 private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePalette, mapSlot: MapSlot, onOpen: (String) -> Unit, onEdit: () -> Unit) {
-    Box(
+    // Duvar kâğıdı seçiliyse zemin onundur (BivaydiRoot → WallpaperBackdrop); "Düz" seçiliyse stüdyo ışığı.
+    if (com.bivaydi.premium.core.ui.rememberWallpaper(p) == null) Box(
         Modifier.at(0, 0, 1720, 1040).background(
             if (p.dark) Brush.radialGradient(listOf(Color(0xFF1D2636), Color(0xFF0A0D14), Color.Black), center = Offset(1000f * k, 780f * k), radius = 1200f * k)
             else Brush.radialGradient(listOf(Color.White, Color(0xFFE9ECF1), Color(0xFFDADFE6)), center = Offset(1000f * k, 760f * k), radius = 1200f * k),

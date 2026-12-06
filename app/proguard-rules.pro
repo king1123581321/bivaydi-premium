@@ -28,6 +28,15 @@
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.gpu.**
 
+# IPTV (Media3 ExoPlayer + HLS): AAR'lar kendi tüketici kurallarını getirir (yansıma ile yüklenen isteğe bağlı
+# çözücü/eklenti sınıfları -if ile korunur). Guava bağımlılığının derleme-zamanı ek açıklamaları için uyarı kapalı.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn org.checkerframework.**
+-dontwarn afu.org.checkerframework.**
+-dontwarn kotlin.annotations.jvm.**
+# Önbellek JSON'u elle yazılıp okunur (yansıma yok); kategori adları enum.valueOf ile okunur → yukarıdaki enum kuralı yeterli.
+
 # Diğer
 -dontwarn org.jetbrains.annotations.**
 -dontwarn javax.annotation.**

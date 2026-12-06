@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Camera
@@ -263,6 +264,20 @@ fun VehicleHubScreen(
 ) {
     val p = LocalApplePalette.current
     val hubContext = LocalContext.current
+    // Bellek döşemesi alt yazısı: sistemin boş belleği (ActivityManager, hafif); otomatik temizlik döngüsü de burada güvenceye alınır.
+    var ramText by remember { mutableStateOf("Bellek, depolama, performans") }
+    LaunchedEffect(Unit) {
+        com.bivaydi.premium.memory.MemoryCleaner.get(hubContext).start()
+        while (true) {
+            val mi = android.app.ActivityManager.MemoryInfo()
+            runCatching { hubContext.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(mi) }
+            if (mi.totalMem > 0) {
+                ramText = "%${((mi.totalMem - mi.availMem) * 100 / mi.totalMem)} dolu · " +
+                    com.bivaydi.premium.core.vehicle.memory.ByteFormat.human(mi.availMem) + " boş"
+            }
+            delay(5_000)
+        }
+    }
     val tiles = listOf(
         HubTile("sentry", "Nöbetçi", if (sentryArmed) "İzliyor · $sentryEvents olay" else "Kapalı · $sentryEvents olay", Icons.Rounded.Shield, if (sentryArmed) p.green else p.gray),
         HubTile("surround", "360° Görüş", "Çevre kameraları · park", Icons.Rounded.Camera, p.purple),
@@ -272,6 +287,7 @@ fun VehicleHubScreen(
         HubTile("bridge", "Bağlantı", "Wi-Fi, USB, tanılama", Icons.Rounded.Cable, p.blue),
         HubTile("edit", "Görünüm", "Düzen, renk, gece/gündüz", Icons.Rounded.Palette, p.pink),
         HubTile("extras", "Modlar ve ayarlar", "Vale, yıkama, mola, sesli komut", Icons.Rounded.Tune, p.gray),
+        HubTile("memory", "Bellek temizle", ramText, Icons.Rounded.Memory, p.orange),
         HubTile("devchat", "Geliştiriciye yaz", if (devChatUnread > 0) "$devChatUnread yeni yanıt" else "Sorun, istek, fikir", Icons.Rounded.ChatBubble, p.blue),
     )
     val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->
@@ -346,7 +362,8 @@ fun VehicleHubScreen(
 
     BoxWithConstraints(modifier) {
         val wide = maxWidth > maxHeight
-        val cols = if (wide) 3 else 2
+        // 10 döşeme: yatayda 4 sütun (3 satır) — kahraman kart yer kaybetmesin.
+        val cols = if (wide) (if (tiles.size > 9) 4 else 3) else 2
         val rows: @Composable () -> Unit = {
             tiles.chunked(cols).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

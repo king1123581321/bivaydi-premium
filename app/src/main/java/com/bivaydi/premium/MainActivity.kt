@@ -80,6 +80,16 @@ class MainActivity : ComponentActivity() {
             if (i.hasExtra("hud_mirror")) st.setHudMirror(i.getBooleanExtra("hud_mirror", true))
             if (i.hasExtra("layout_park")) st.setLayout(0, i.getIntExtra("layout_park", 0))
             if (i.hasExtra("home_cockpit")) st.setHomeCockpit(i.getBooleanExtra("home_cockpit", false))
+            // Klasik dock konumu (yatay): --es dock bottom | left
+            when (i.getStringExtra("dock")?.lowercase()) {
+                "bottom", "alt" -> st.setDockPosition(1)
+                "left", "sol", "side" -> st.setDockPosition(0)
+            }
+            // Duvar kâğıdı: --es wallpaper wp03 | none ; --ez wallpaper_auto false
+            i.getStringExtra("wallpaper")?.let { com.bivaydi.premium.core.ui.WallpaperStore.get(this).select(it) }
+            if (i.hasExtra("wallpaper_auto")) {
+                com.bivaydi.premium.core.ui.WallpaperStore.get(this).setAutoDayNight(i.getBooleanExtra("wallpaper_auto", true))
+            }
             i.getStringExtra("climate_pkg")?.let { st.setClimatePackage(it) }
             if (i.hasExtra("center_map")) st.setRingsCenterMap(i.getBooleanExtra("center_map", false))
             if (i.hasExtra("debug_visual")) com.bivaydi.premium.core.ui.VisualDebug.enabled = i.getBooleanExtra("debug_visual", false)
@@ -95,6 +105,14 @@ class MainActivity : ComponentActivity() {
                 if (i.hasExtra("ar_demo_hold_m")) e.putInt("ar_demo_hold_m", i.getIntExtra("ar_demo_hold_m", -1))
                 e.apply()
             }
+            // IPTV görünümü (0 Tam ekran, 1 Orta) — ekran görüntüsü testleri için
+            if (i.hasExtra("iptv_mode")) {
+                val modes = com.bivaydi.premium.feature.media.iptv.IptvViewMode.entries
+                container.iptv.setMode(modes[i.getIntExtra("iptv_mode", 0).coerceIn(0, modes.size - 1)])
+            }
+            if (i.getBooleanExtra("iptv_stop", false)) container.tv.stopAll()
+            // Film & Dizi ayrıntı sayfası (ekran görüntüsü testleri): --es vod_detail curated:sintel
+            i.getStringExtra("vod_detail")?.let { container.tv.openDetail(it) }
             i.getStringExtra("tab")?.let { tab ->
                 // 360° Görüş ayrı etkinliktir (kendi kamera yaşam döngüsü); sekme isteği onu açar.
                 if (tab == com.bivaydi.premium.surround.SurroundViewActivity.TAB_ID) {

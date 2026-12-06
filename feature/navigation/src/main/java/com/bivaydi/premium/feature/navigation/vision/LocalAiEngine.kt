@@ -132,6 +132,29 @@ class LocalAiEngine private constructor(context: Context) {
     private val scalePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val scaleDst = Rect(0, 0, FRAME_W, FRAME_H)
 
+    init {
+        // Bellek Temizleyici: AR görünmüyorken (kaynak yok) havuzlanmış kare tamponları bırakılabilir.
+        com.bivaydi.premium.core.vehicle.memory.MemoryTrimRegistry.register(
+            "ai-frame-buffers",
+            bytes = { pool.pooled().toLong() * FRAME_W * FRAME_H * 4 + (synchronized(scaleLock) { scaleBitmap?.byteCount ?: 0 }).toLong() },
+        ) { trimIdle() }
+    }
+
+    /**
+     * Kaynak bağlı değilse (AR ekranı kapalı) havuzdaki kare tamponlarını ve ölçek bitmap'ini bırakır.
+     * Yorumlayıcı zaten son kaynak ayrılınca kapanır; AR açıkken hiçbir şeye dokunmaz. Dönen: yaklaşık bayt.
+     */
+    fun trimIdle(): Long {
+        if (clients.isNotEmpty()) return 0L
+        var freed = pool.clear().toLong() * FRAME_W * FRAME_H * 4
+        synchronized(scaleLock) {
+            scaleBitmap?.let { freed += it.byteCount; it.recycle() }
+            scaleBitmap = null
+            scaleCanvas = null
+        }
+        return freed
+    }
+
     // ------------------------------------------------------------------ dış API
 
     /** Model yoksa arka planda indirir / haftalık güncellemeyi denetler (engellemez). */
@@ -582,6 +605,8 @@ class LocalAiEngine private constructor(context: Context) {
         private val free = ArrayDeque<PendingFrame>()
         @Synchronized fun obtain(): PendingFrame = free.removeLastOrNull() ?: PendingFrame(size)
         @Synchronized fun recycle(f: PendingFrame) { if (free.size < maxPooled) free.addLast(f) }
+        @Synchronized fun pooled(): Int = free.size
+        @Synchronized fun clear(): Int { val n = free.size; free.clear(); return n }
     }
 
     companion object {

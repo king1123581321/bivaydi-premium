@@ -6,14 +6,21 @@ plugins {
 android {
     namespace = "com.bivaydi.premium.feature.media"
     compileSdk = 34
-    defaultConfig { minSdk = 29 }
+    defaultConfig {
+        minSdk = 29
+        // Film & Dizi: isteğe bağlı TMDB anahtarı (v3 API Key ya da v4 Read Access Token). CI'da GitHub Secret TMDB_KEY;
+        // yerelde boş → TMDB kapalı, katalog Internet Archive + küratörlü JSON üst verisiyle çalışır. Değer yazdırılmaz.
+        val tmdb = (System.getenv("TMDB_KEY") ?: "").trim().filter { it >= ' ' }.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "TMDB_KEY", "\"$tmdb\"")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get() }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
@@ -23,4 +30,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
+    // IPTV: tek ExoPlayer + HLS (media3-ui kullanılmaz: yüzey TextureView, denetimler Compose → daha küçük APK)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
