@@ -229,7 +229,7 @@ fun VoiceDockButton(x: ExtrasController, placement: VoiceBubblePlacement) {
 }
 
 /** Vale açıkken bu sayfalar PIN ister (ayarlar, yolculuk geçmişi, Nöbetçi olayları, bağlantı). */
-val VALET_LOCKED_PAGES = setOf("hud", "bridge", "telemetry", "sentry", "extras")
+val VALET_LOCKED_PAGES = setOf("hud", "bridge", "telemetry", "sentry", "extras", "devchat")
 
 @Composable
 fun valetLocks(container: AppContainer, page: String): Boolean {

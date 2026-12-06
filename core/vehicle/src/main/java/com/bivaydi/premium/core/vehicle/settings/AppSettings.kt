@@ -179,6 +179,14 @@ class AppSettings(context: Context) {
     fun setClimatePackage(v: String) { prefs.edit().putString("climate_package", v.trim()).apply(); _climatePackage.value = v.trim() }
 
     // ---- Sesli komut (deneysel; varsayılan KAPALI; yalnız bas-konuş, sürekli mikrofon yok) ----
+    /** Tüm sürüş kilitlerini kaldır (varsayılan kapalı). Bkz. SafetyOverride. */
+    private val _allLocksOff = boolFlow("all_locks_off", false).also { com.bivaydi.premium.core.vehicle.SafetyOverride.allLocksOff = it.value }
+    val allLocksOff: StateFlow<Boolean> = _allLocksOff.asStateFlow()
+    fun setAllLocksOff(v: Boolean) {
+        prefs.edit().putBoolean("all_locks_off", v).apply(); _allLocksOff.value = v
+        com.bivaydi.premium.core.vehicle.SafetyOverride.allLocksOff = v
+    }
+
     private val _voiceCommandsEnabled = boolFlow("voice_commands", false)
     val voiceCommandsEnabled: StateFlow<Boolean> = _voiceCommandsEnabled.asStateFlow()
     fun setVoiceCommandsEnabled(v: Boolean) { prefs.edit().putBoolean("voice_commands", v).apply(); _voiceCommandsEnabled.value = v }

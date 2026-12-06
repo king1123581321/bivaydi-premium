@@ -51,11 +51,14 @@ class AppContainer(app: Application) {
 
     /** Uzaktan Tanılama Bağlantısı (varsayılan kapalı; yalnız sahibi açar, 3 sa sonra / Vale'de kapanır). */
     val carLink by lazy { com.bivaydi.premium.carlink.CarLinkManager(app, this) }
+    /** Geliştiriciye Yaz (CarLink üzerinden; yalnız bağlantı açıkken gönderir/yoklar). */
+    val devChat by lazy { com.bivaydi.premium.carlink.DevChatManager(app, this) }
 
     fun start() {
         vehicle.start()
         routeServer.start()
         carLink.start()
+        devChat.start()
     }
 
     fun onPermissionsChanged() {

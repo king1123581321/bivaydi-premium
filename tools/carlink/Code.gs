@@ -14,10 +14,10 @@
  *     Çıkan /exec adresi CI secret/variable CARLINK_URL olur.
  *
  * YETKİLER
- *  - Araç anahtarı (CARLINK_KEY): yalnız car/<id>/{status.json, logcat.txt, acks.json, screens/*.webp, camera/*.jpg}
- *    YAZAR, yalnız car/<id>/commands.json OKUR. Yani APK'dan anahtar sızsa bile kamera/ekran görüntüleri buradan
+ *  - Araç anahtarı (CARLINK_KEY): yalnız car/<id>/{status.json, logcat.txt, acks.json, chat/outbox.json, screens/*.webp,
+ *    camera/*.jpg} YAZAR, yalnız car/<id>/commands.json ve car/<id>/chat/replies.json OKUR. Yani APK'dan anahtar sızsa bile kamera/ekran görüntüleri buradan
  *    okunamaz ve araca komut yazılamaz.
- *  - Geliştirici anahtarı (CARLINK_ADMIN_KEY): commands.json YAZAR; car/ altındaki her dosyayı OKUR; op=list.
+ *  - Geliştirici anahtarı (CARLINK_ADMIN_KEY): commands.json ve chat/replies.json YAZAR; car/ altındaki her dosyayı OKUR; op=list.
  *
  * İSTEKLER
  *  POST ?op=put&path=car/<id>/status.json&k=..            gövde: ham metin (json/txt)
@@ -35,10 +35,10 @@ var DAILY_LIMIT_BYTES = 50 * 1024 * 1024;
 var MAX_FILE_BYTES = 10 * 1024 * 1024;
 var PRUNE_KEEP = 500;
 
-var DEVICE_PUT = /^car\/[a-z0-9]{6,16}\/(status\.json|logcat\.txt|acks\.json|screens\/[a-z0-9_-]{1,64}\.webp|camera\/[a-z0-9_-]{1,64}\.jpg)$/;
-var DEVICE_GET = /^car\/[a-z0-9]{6,16}\/commands\.json$/;
-var ADMIN_PUT = /^car\/[a-z0-9]{6,16}\/commands\.json$/;
-var ADMIN_PATH = /^car(\/[a-z0-9]{6,16}(\/(screens|camera)|\/[A-Za-z0-9_.-]{1,80}|\/(screens|camera)\/[A-Za-z0-9_.-]{1,80})?)?$/;
+var DEVICE_PUT = /^car\/[a-z0-9]{6,16}\/(status\.json|logcat\.txt|acks\.json|chat\/outbox\.json|screens\/[a-z0-9_-]{1,64}\.webp|camera\/[a-z0-9_-]{1,64}\.jpg)$/;
+var DEVICE_GET = /^car\/[a-z0-9]{6,16}\/(commands\.json|chat\/replies\.json)$/;
+var ADMIN_PUT = /^car\/[a-z0-9]{6,16}\/(commands\.json|chat\/replies\.json)$/;
+var ADMIN_PATH = /^car(\/[a-z0-9]{6,16}(\/(screens|camera|chat)|\/[A-Za-z0-9_.-]{1,80}|\/(screens|camera|chat)\/[A-Za-z0-9_.-]{1,80})?)?$/;
 
 function doGet(e) { return handle_(e, 'GET'); }
 function doPost(e) { return handle_(e, 'POST'); }

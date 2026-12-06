@@ -34,6 +34,9 @@ object CarLinkPaths {
     fun acks(id: String) = "${root(id)}/acks.json"
     fun screen(id: String, tsMs: Long, target: String) = "${root(id)}/screens/${stamp(tsMs)}_${sanitize(target)}.webp"
     fun camera(id: String, tsMs: Long, label: String) = "${root(id)}/camera/${stamp(tsMs)}_${sanitize(label)}.jpg"
+    /** Geliştiriciye Yaz: araç yazar (son 100 mesaj), geliştirici [chatReplies] yazar. */
+    fun chatOutbox(id: String) = "${root(id)}/chat/outbox.json"
+    fun chatReplies(id: String) = "${root(id)}/chat/replies.json"
 
     /** UTC zaman damgası: 20261206-142233-123 (dosya adında güvenli, sıralanabilir). */
     fun stamp(tsMs: Long): String = SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US)
@@ -474,4 +477,37 @@ object AppsScriptProtocol {
 
     /** Yönlendirme takibi: 301/302/303/307/308 ve Location varsa. Apps Script sonucu almak için GET bekler. */
     fun isRedirect(code: Int): Boolean = code in setOf(301, 302, 303, 307, 308)
+}
+
+/**
+ * Uygulama içinden girilen "bağlantı kodu": `URL|ANAHTAR` (yapıştırma; baştaki/sondaki boşluk ve satır sonları atılır).
+ * URL yalnız Apps Script web uygulaması (`https://script.google.com/macros/s/<kimlik>/exec`), anahtar en az 24
+ * karakter, boşluk ve `|` içermez. Kod ve anahtar hiçbir yerde gösterilmez/günlüğe yazılmaz; yalnız [maskedKey].
+ */
+object CarLinkCode {
+    const val MIN_KEY_LEN = 24
+    private val URL = Regex("^https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]{10,200}/exec$")
+    private val KEY = Regex("^[\\x21-\\x7E]{$MIN_KEY_LEN,256}$")
+
+    sealed interface Result {
+        data class Ok(val url: String, val key: String) : Result
+        data class Invalid(val reason: String) : Result
+    }
+
+    fun parse(raw: String): Result {
+        val code = raw.trim().replace("\n", "").replace("\r", "")
+        if (code.isEmpty()) return Result.Invalid("Kod boş")
+        val sep = code.indexOf('|')
+        if (sep < 0 || code.indexOf('|', sep + 1) >= 0) return Result.Invalid("Biçim URL|ANAHTAR olmalı")
+        val url = code.substring(0, sep).trim()
+        val key = code.substring(sep + 1).trim()
+        if (!URL.matches(url)) return Result.Invalid("Adres https://script.google.com/macros/s/…/exec olmalı")
+        if (key.length < MIN_KEY_LEN) return Result.Invalid("Anahtar en az $MIN_KEY_LEN karakter olmalı")
+        if (!KEY.matches(key)) return Result.Invalid("Anahtar boşluk ya da geçersiz karakter içeriyor")
+        if (!AppsScriptProtocol.isValidBaseUrl(url)) return Result.Invalid("Geçersiz adres")
+        return Result.Ok(url, key)
+    }
+
+    /** Yalnız son 4 karakter: "…a1b2". */
+    fun maskedKey(key: String): String = "…" + key.takeLast(4)
 }

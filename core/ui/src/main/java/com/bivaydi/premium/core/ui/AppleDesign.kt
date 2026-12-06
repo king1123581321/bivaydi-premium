@@ -351,3 +351,30 @@ object AppLibraryTokens {
     /** Klasör / menü arkasındaki karartma. */
     fun scrim(p: ApplePalette): Color = if (p.dark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.22f)
 }
+
+/** "Geliştiriciye Yaz" sohbeti (iMessage dili): balon, meta, yazma alanı ölçüleri. */
+object ChatTokens {
+    /** Balon köşesi; gönderen tarafındaki alt köşe [BubbleTailCorner] ile "kuyruk" hissi verir. */
+    val BubbleCorner: Dp = 22.dp
+    val BubbleTailCorner: Dp = 6.dp
+    val BubblePadH: Dp = 18.dp
+    val BubblePadV: Dp = 12.dp
+    /** Balon en çok liste genişliğinin bu oranı ve [BubbleMaxWidth] kadar olur (1920 yatayda satır uzamaz). */
+    const val BubbleMaxFraction: Float = 0.72f
+    val BubbleMaxWidth: Dp = 760.dp
+    /** Aynı göndericinin ardışık balonları arası / gönderici değişince. */
+    val GroupGap: Dp = 4.dp
+    val SenderGap: Dp = 16.dp
+    /** Gövde ve meta yazı boyutları (ekranda en çok 3 boyut: başlık + bunlar). */
+    val BodyText: TextUnit = 17.sp
+    val MetaText: TextUnit = MinLabelSize
+    /** Yazma alanı ve düğmeleri (eldivenli parmak). */
+    val ComposerHeight: Dp = TouchTarget
+    val ComposerCorner: Dp = 32.dp
+    /** Ekran eki küçük resmi. */
+    val ThumbWidth: Dp = 100.dp
+    val ThumbHeight: Dp = SecondaryTouchTarget
+    val ThumbCorner: Dp = 12.dp
+    /** Ardışık mesajlarda zaman damgası en az bu aralıkla tekrar gösterilir. */
+    const val MetaGapMs: Long = 5 * 60_000L
+}

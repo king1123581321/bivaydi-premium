@@ -99,7 +99,8 @@ object RestRules {
     }
 
     /** Mola yalnız dururken başlar. */
-    fun canStart(speedKmh: Float): Boolean = !speedKmh.isFinite() || speedKmh < 5f
+    fun canStart(speedKmh: Float): Boolean =
+        com.bivaydi.premium.core.vehicle.SafetyOverride.allLocksOff || !speedKmh.isFinite() || speedKmh < 5f
 
     fun elapsedText(ms: Long): String {
         val min = (ms / 60_000L).coerceAtLeast(0)

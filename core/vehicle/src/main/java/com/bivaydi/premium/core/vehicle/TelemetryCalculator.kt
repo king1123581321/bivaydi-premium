@@ -152,6 +152,7 @@ object DrivingSafetyPolicy {
         gpsSpeedKmh: Float?,
         gpsFixAgeMs: Long?,
     ): Boolean {
+        if (SafetyOverride.allLocksOff) return true
         val trustedGear = if (source == DataSourceKind.MOCK) Gear.UNKNOWN else gear
         if (trustedGear != Gear.UNKNOWN && trustedGear != Gear.P) return false
         if (source != DataSourceKind.MOCK && oemSpeedKmh != null && oemSpeedKmh > PARKED_MAX_SPEED_KMH) return false

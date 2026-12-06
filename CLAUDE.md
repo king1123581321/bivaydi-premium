@@ -8,7 +8,7 @@ Sahibi Türkçe konuşur: yanıtlar Türkçe.
 - Release APK: `debuggable=false`, **v1 + v2** imza (CI apksigner ile yeniden imzalar), 2048-bit RSA, yalnız `arm64-v8a`, **< 15 MB**.
 - Manifestte `HOME` kategorisi yok, `usesCleartextTraffic="true"` var, Android 13/14'e özel izin (`FOREGROUND_SERVICE_*`, `NEARBY_WIFI_DEVICES`, `POST_NOTIFICATIONS`) yok.
 - Araca **hiçbir yazma komutu yok** (direksiyon, fren, gaz, vites, ADAS, CAN). Doğrulanmamış OEM verisi (SoC, menzil, güç, TPMS) `isDemo` iken gerçek gibi gösterilmez.
-- Video yalnızca P'de.
+- Video yalnızca P'de. **Sahibin isteğiyle (2026-12-06, Yasir):** Ayarlar'da "Tüm sürüş kilitlerini kaldır" anahtarı var (varsayılan KAPALI, onaylı, açıkken turuncu rozet; `SafetyOverride`). Açıkken video-P, 360° P/R ve "yalnız dururken" kontrolleri kalkar. CarLink'in hareket hâlinde uzaktan ekran değiştirme reddi bundan etkilenmez.
 - **Kullanıcı onaylı tek istisna (2026-12-05, Yasir):** "Aracın HUD'una gönder (deneysel)" — varsayılan KAPALI; açılırsa yalnız
   HUD ok/mesafe/sokak adı paketleri (`BydHudPackets`) `com.byd.clusterdebug` alıcısına gider (alıcı bunları CAN'a yazar).
   Başka hiçbir özellik kimliği, başka hiçbir alıcı eklenemez; gösterge projeksiyon modu komutları (autoservice) eklenmez.

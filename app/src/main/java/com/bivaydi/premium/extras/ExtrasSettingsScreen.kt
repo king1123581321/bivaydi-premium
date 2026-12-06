@@ -99,6 +99,35 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
 
         VoiceCommandSettings(c.settings, currentGps = { c.vehicle.state.value.gps })
 
+        val locksOff by c.settings.allLocksOff.collectAsStateWithLifecycle()
+        var confirmLocks by remember { mutableStateOf(false) }
+        GroupedSection(
+            header = "Sürüş kilitleri",
+            footer = "Açıkken video hareket hâlinde de oynar, 360° görüş her viteste açılır, Oto Yıkama/Mola araç giderken de başlar. " +
+                "Ekranın üstünde turuncu \"Kilitler kapalı\" rozeti görünür. Sorumluluk sürücüdedir.",
+        ) {
+            GroupedRow(
+                "Tüm sürüş kilitlerini kaldır", subtitle = if (locksOff) "Kilitler kapalı" else "Kilitler açık (önerilen)",
+                icon = Icons.Rounded.LocalCafe, iconTint = p.orange,
+                trailing = { CupertinoSwitch(locksOff, { v -> if (v) confirmLocks = true else c.settings.setAllLocksOff(false) }) },
+            )
+        }
+        if (confirmLocks) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { confirmLocks = false },
+                title = { androidx.compose.material3.Text("Tüm sürüş kilitleri kaldırılsın mı?") },
+                text = { androidx.compose.material3.Text("Sürüş sırasında video ve diğer kilitli özellikler açılır. Sorumluluk sürücüdedir.") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { c.settings.setAllLocksOff(true); confirmLocks = false }) {
+                        androidx.compose.material3.Text("Kilitleri kaldır")
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { confirmLocks = false }) { androidx.compose.material3.Text("Vazgeç") }
+                },
+            )
+        }
+
         GroupedSection(
             header = "Sürüş",
             footer = "Yorgunluk süresi GPS hızından hesaplanır (10 km/s üstü); 5 dakikadan kısa duraklar sayacı sıfırlamaz. " +

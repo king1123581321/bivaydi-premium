@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Cable
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Map
@@ -257,6 +258,8 @@ fun VehicleHubScreen(
     modifier: Modifier = Modifier,
     /** Kişisel menzil (km); demo / 20 km'den az gerçek sürüş → null. */
     personalRangeKm: Double? = null,
+    /** Geliştiriciye Yaz: okunmamış yanıt sayısı (döşeme alt yazısında). */
+    devChatUnread: Int = 0,
 ) {
     val p = LocalApplePalette.current
     val hubContext = LocalContext.current
@@ -269,6 +272,7 @@ fun VehicleHubScreen(
         HubTile("bridge", "Bağlantı", "Wi-Fi, USB, tanılama", Icons.Rounded.Cable, p.blue),
         HubTile("edit", "Görünüm", "Düzen, renk, gece/gündüz", Icons.Rounded.Palette, p.pink),
         HubTile("extras", "Modlar ve ayarlar", "Vale, yıkama, mola, sesli komut", Icons.Rounded.Tune, p.gray),
+        HubTile("devchat", "Geliştiriciye yaz", if (devChatUnread > 0) "$devChatUnread yeni yanıt" else "Sorun, istek, fikir", Icons.Rounded.ChatBubble, p.blue),
     )
     val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->
         Box(m.appleMaterial(p, 40.dp)) {

@@ -8,6 +8,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -278,6 +289,56 @@ fun PillButton(
             maxLines = 1, softWrap = false,
         )
     }
+}
+
+/**
+ * iOS mesaj alanı: kapsül dolgu, ince kenar, yer tutucu; en az [TouchTarget] yükseklik, en çok [maxLines] satır.
+ * [onSend] verilirse klavyenin "Gönder" tuşu onu çağırır. Material TextField görünümü kullanılmaz.
+ */
+@Composable
+fun CupertinoTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    maxLines: Int = 4,
+    onSend: (() -> Unit)? = null,
+    /** Gizli değer (ör. bağlantı kodu): parola gibi gizlenir, otomatik düzeltme/öneri yok. */
+    secret: Boolean = false,
+) {
+    val p = LocalApplePalette.current
+    val shape = RoundedCornerShape(32.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        maxLines = maxLines,
+        textStyle = textStyle(17.sp, FontWeight.Normal, p.label),
+        cursorBrush = SolidColor(p.blue),
+        keyboardOptions = KeyboardOptions(
+            capitalization = if (secret) KeyboardCapitalization.None else KeyboardCapitalization.Sentences,
+            autoCorrect = !secret,
+            keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text,
+            imeAction = if (onSend != null) ImeAction.Send else ImeAction.Default,
+        ),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        singleLine = secret,
+        keyboardActions = KeyboardActions(onSend = { onSend?.invoke() }),
+        modifier = modifier.heightIn(min = TouchTarget),
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = TouchTarget).clip(shape).background(p.fill)
+                    .border(1.dp, p.separator, shape).padding(horizontal = 22.dp, vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) {
+                    Text(placeholder, style = textStyle(17.sp, FontWeight.Normal, p.tertiaryLabel), maxLines = 2)
+                }
+                inner()
+            }
+        },
+    )
 }
 
 /** Küçük renkli durum noktası (yeşil=bağlı, mavi=hazır, turuncu=eksik/uyarı, kırmızı=hata). */

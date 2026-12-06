@@ -113,6 +113,7 @@ private val SUBPAGE_PARENT = mapOf(
     "sentry" to "vehicle",
     "hud" to "vehicle",
     "extras" to "vehicle",
+    "devchat" to "vehicle",
 )
 private val SUBPAGE_TITLE = mapOf(
     "navigation" to "Harita",
@@ -121,6 +122,7 @@ private val SUBPAGE_TITLE = mapOf(
     "sentry" to "Nöbetçi",
     "hud" to "Gösterge ve HUD",
     "extras" to "Modlar ve akıllı özellikler",
+    "devchat" to "Geliştirici",
 )
 private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehicle" to "Araç")
 
@@ -228,6 +230,23 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
 
     // Uzaktan Tanılama: etkin sekme ve gösterge durumu status.json'a yazılır (yalnız okuma).
     LaunchedEffect(selected) { com.bivaydi.premium.carlink.CarLinkUiBus.activeTab.value = selected }
+
+    // Geliştiriciye Yaz: açmadan önce o anki ekranın görüntüsü (yerelde, kaldırılabilir ek) alınır.
+    val devChatUnread by container.devChat.unread.collectAsStateWithLifecycle()
+    val chatScope = rememberCoroutineScope()
+    var openingChat by remember { mutableStateOf(false) }
+    fun openDevChat() {
+        if (selected == "devchat" || openingChat) return
+        openingChat = true
+        val from = selected
+        chatScope.launch {
+            try { container.devChat.prepareFrom(from) } finally { openingChat = false; selected = "devchat" }
+        }
+    }
+    // Yanıtlar manevraya yakınken (≤400 m) sesli okunmaz.
+    LaunchedEffect(Unit) {
+        container.devChat.maneuverSoon = { (nav.liveInstruction?.distanceMeters ?: Int.MAX_VALUE) <= 400 }
+    }
 
     val tabRequest by TabRequests.pending.collectAsStateWithLifecycle()
     LaunchedEffect(tabRequest) {
@@ -466,7 +485,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 hazardChip = extras.hazardAhead?.let { extras.hazardChipText(it) },
             )
             UpdateBanner(container.updater)
-            com.bivaydi.premium.carlink.CarLinkChip(container.carLink) { selected = "bridge" }
+            com.bivaydi.premium.carlink.DevChatBanner(container.devChat) { openDevChat() }
+            com.bivaydi.premium.carlink.CarLinkChip(container.carLink, devChatUnread, { openDevChat() }) { selected = "bridge" }
+            LocksOffBadge(container.settings)
             com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
         }
     } else
@@ -509,8 +530,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             )
             "vehicle" -> VehicleHubScreen(
                 state = state, paintArgb = paint, sentryArmed = sentryArmed, sentryEvents = sentryEvents.size,
-                tripKm = trip.distanceKm, onOpen = { selected = it }, onEditHome = { editing = true }, modifier = m,
-                personalRangeKm = personalRangeKm,
+                tripKm = trip.distanceKm, onOpen = { if (it == "devchat") openDevChat() else selected = it },
+                onEditHome = { editing = true }, modifier = m,
+                personalRangeKm = personalRangeKm, devChatUnread = devChatUnread,
             )
             "home" -> {
                 val mode = homeMode
@@ -578,6 +600,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     },
                 )
             }
+            "devchat" -> subPage { sm ->
+                val valet by container.modes.valet.collectAsStateWithLifecycle()
+                com.bivaydi.premium.carlink.DevChatScreen(container.devChat, container.carLink, valet, sm)
+            }
             "hud" -> subPage { sm ->
                 ClusterHudControlScreen(
                     manager = cluster, settings = container.settings, hud = container.hud,
@@ -588,7 +614,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             }
         }
         UpdateBanner(container.updater)
-        com.bivaydi.premium.carlink.CarLinkChip(container.carLink) { selected = "bridge" }
+        com.bivaydi.premium.carlink.DevChatBanner(container.devChat) { openDevChat() }
+        com.bivaydi.premium.carlink.CarLinkChip(container.carLink, devChatUnread, { openDevChat() }) { selected = "bridge" }
+        LocksOffBadge(container.settings)
         // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
     }

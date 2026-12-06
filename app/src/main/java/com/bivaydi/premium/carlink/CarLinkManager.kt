@@ -42,6 +42,8 @@ import java.security.SecureRandom
 /**
  * Uzaktan Tanılama Bağlantısı (CarLink). Varsayılan KAPALI; sahibi Araç → Bağlantı ve tanılama'dan açar.
  *
+ * - Derlemede yapılandırma yoksa sahibi "bağlantı kodu"nu (`URL|ANAHTAR`, [CarLinkCode]) uygulama içinden girer; ayrı
+ *   SharedPreferences'te saklanır, yalnız son 4 karakter gösterilir. Derlemedeki (BuildConfig) yapılandırma önceliklidir.
  * - Taşıma ([CarLinkTransport]): varsayılan sahibinin Google Apps Script web uygulaması ([BuildConfig.CARLINK_URL] +
  *   paylaşılan anahtar [BuildConfig.CARLINK_KEY]; dosyalar Drive'daki "bivaydi car-link" klasörüne). İkinci seçenek:
  *   CARLINK_URL boşsa ve CARLINK_TOKEN varsa GitHub Contents API. Araç yalnız dışarı HTTPS isteği yapar; gelen port YOK.
@@ -67,20 +69,30 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
         /** Her yüklemede artar: çip kısa süre parlar. */
         val pulse: Int = 0,
         val uiOverrideActive: Boolean = false,
+        /** Taşıyıcı yapılandırılmış mı (uygulama içi kod girilince değişebilir). */
+        val available: Boolean = false,
+        /** Uygulama içi kod kayıtlıysa yalnız anahtarın son 4 karakteri ("…a1b2"); yoksa null. */
+        val codeMasked: String? = null,
     )
 
-    private val transport: CarLinkTransport? = createTransport()
-    /** Bu derlemede taşıyıcı yapılandırılmış mı (yoksa özellik gizlenir: "Bu derlemede uzaktan bağlantı kapalı"). */
-    val available: Boolean = transport != null
+    /** Uygulama içinden girilen bağlantı kodu (ayrı dosya; şifresiz). Yalnız derlemede yerleşik yapılandırma yoksa kullanılır. */
+    private val codePrefs = app.getSharedPreferences(CODE_PREFS, Context.MODE_PRIVATE)
+    /** Derlemeye gömülü taşıyıcı (BuildConfig; her zaman öncelikli). */
+    private val builtInTransport: CarLinkTransport? = createTransport()
+    /** Derlemede yerleşik bağlantı var mı (varsa uygulama içi kod kullanılmaz). */
+    val builtIn: Boolean = builtInTransport != null
+    @Volatile private var transport: CarLinkTransport? = builtInTransport ?: transportFromCode()
+    /** Taşıyıcı yapılandırılmış mı (yerleşik ya da uygulama içi kod). Yoksa bölüm "bağlantı kodu" ister. */
+    val available: Boolean get() = transport != null
     /** Ayarlarda gösterilen hedef (gizli değer içermez). */
-    val targetLabel: String = transport?.label ?: ""
+    val targetLabel: String get() = transport?.label ?: ""
 
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val deviceId: String = prefs.getString(KEY_DEVICE, null)?.takeIf { CarLinkPaths.isValidDeviceId(it) } ?: newDeviceId().also {
         prefs.edit().putString(KEY_DEVICE, it).apply()
     }
 
-    private val _state = MutableStateFlow(UiState(uiOverrideActive = hasUiOverride()))
+    private val _state = MutableStateFlow(UiState(uiOverrideActive = hasUiOverride(), available = transport != null, codeMasked = storedCodeMask()))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** Görünüm (ui_override) değişince artar; MainActivity temayı yeniden yükler. */
@@ -115,6 +127,7 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
             override fun onActivityStopped(a: Activity) = Unit
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) = Unit
         })
+        c.scope.launch { c.modes.valet.collect { valet -> if (valet && _state.value.enabled) disable("Vale modu açıldı") } }
         if (!available) { queue.clear(); return }
         // Önceki oturum (süreç yeniden başladıysa): süre dolmadıysa sürer, dolduysa kapalı kalır.
         val on = prefs.getBoolean(KEY_ENABLED, false)
@@ -125,8 +138,48 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
         } else {
             if (on) disable("Süre doldu (3 saat)") else queue.clear()
         }
-        c.scope.launch { c.modes.valet.collect { valet -> if (valet && _state.value.enabled) disable("Vale modu açıldı") } }
     }
+
+    // ------------------------------------------------------------------ uygulama içi bağlantı kodu
+
+    /**
+     * "URL|ANAHTAR" kodunu doğrular ve kaydeder. Derlemede yerleşik bağlantı varsa kaydedilmez (o öncelikli).
+     * Açık oturum varsa kapatılır (yeni hedefe eski kuyruk gitmez). Dönen değer: null = tamam, değilse hata metni.
+     * Kod/anahtar günlüğe yazılmaz.
+     */
+    fun saveLinkCode(raw: String): String? {
+        if (builtIn) return "Bu derlemede yerleşik bağlantı var; kod kullanılmaz"
+        val ok = when (val r = CarLinkCode.parse(raw)) {
+            is CarLinkCode.Result.Invalid -> return r.reason
+            is CarLinkCode.Result.Ok -> r
+        }
+        val t = runCatching { AppsScriptTransport(ok.url, ok.key) }.getOrNull() ?: return "Geçersiz adres"
+        if (_state.value.enabled) disable("Bağlantı ayarı değişti")
+        codePrefs.edit().putString(KEY_CODE_URL, ok.url).putString(KEY_CODE_KEY, ok.key).apply()
+        transport = t
+        _state.update { it.copy(available = true, codeMasked = CarLinkCode.maskedKey(ok.key), lastError = null) }
+        return null
+    }
+
+    /** Uygulama içi kodu siler (bağlantı açıksa kapatılır). */
+    fun clearLinkCode() {
+        if (builtIn) return
+        if (_state.value.enabled) disable("Bağlantı ayarı silindi")
+        codePrefs.edit().clear().apply()
+        transport = null
+        queue.clear()
+        _state.update { it.copy(available = false, codeMasked = null) }
+    }
+
+    private fun transportFromCode(): CarLinkTransport? {
+        if (builtInTransport != null) return null
+        val url = codePrefs.getString(KEY_CODE_URL, null) ?: return null
+        val key = codePrefs.getString(KEY_CODE_KEY, null) ?: return null
+        return (CarLinkCode.parse("$url|$key") as? CarLinkCode.Result.Ok)?.let { runCatching { AppsScriptTransport(it.url, it.key) }.getOrNull() }
+    }
+
+    private fun storedCodeMask(): String? =
+        if (builtIn) null else codePrefs.getString(KEY_CODE_KEY, null)?.takeIf { transport != null }?.let { CarLinkCode.maskedKey(it) }
 
     fun setEnabled(on: Boolean) {
         if (!available) return
@@ -200,8 +253,10 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
                 continue
             }
             try {
-                withContext(Dispatchers.IO) { cl.put(e.item.path, e.bin.readBytes(), CarLinkContentTypes.forPath(e.item.path), e.message) }
+                val bytes = withContext(Dispatchers.IO) { e.bin.readBytes() }
+                withContext(Dispatchers.IO) { cl.put(e.item.path, bytes, CarLinkContentTypes.forPath(e.item.path), e.message) }
                 queue.remove(e)
+                runCatching { uploadListener?.invoke(e.item.path, bytes) }
                 netAttempt = 0
                 _state.update { it.copy(lastUploadMs = System.currentTimeMillis(), uploads = it.uploads + 1, pulse = it.pulse + 1, lastError = null, waitingUntilMs = 0L) }
                 refreshQueueStats()
@@ -289,6 +344,49 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
             }
             delay(CarLinkSessionPolicy.POLL_INTERVAL_MS)
         }
+    }
+
+    // ------------------------------------------------------------------ Geliştiriciye Yaz (DevChatManager kullanır)
+
+    /** Başarılı her yüklemeden sonra (yol, içerik) ile çağrılır (IO/arka plan iş parçacığı). */
+    @Volatile var uploadListener: ((String, ByteArray) -> Unit)? = null
+
+    /** Yalnız bağlantı açıkken kuyruğa ekler (kapalıyken false; hiçbir şey gönderilmez). */
+    fun enqueueFile(path: String, bytes: ByteArray, message: String): Boolean = enqueue(path, bytes, message)
+
+    /** Bağlantı açıkken taze status.json'u kuyruğa ekler. */
+    fun uploadStatusSoon() {
+        if (!_state.value.enabled) return
+        c.scope.launch { runCatching { uploadStatus() } }
+    }
+
+    /**
+     * Koşullu okuma (ETag). Bağlantı kapalıysa, taşıyıcı yoksa ya da hız sınırı beklemesindeyse null;
+     * ağ/sunucu hatasında da null (bir sonraki yoklamada yeniden denenir).
+     */
+    suspend fun fetchText(path: String, etag: String?): RawResult? {
+        val cl = transport ?: return null
+        if (!_state.value.enabled || blockedUntilMs > System.currentTimeMillis()) return null
+        return try {
+            withContext(Dispatchers.IO) { cl.getRaw(path, etag) }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (rl: RateLimitedException) {
+            blockedUntilMs = System.currentTimeMillis() + rl.retryInMs
+            _state.update { it.copy(waitingUntilMs = blockedUntilMs, lastError = "Hız sınırı/kota: ${rl.retryInMs / 1000} sn bekleniyor") }
+            null
+        } catch (h: HttpFailureException) {
+            _state.update { it.copy(lastError = "Mesaj yoklama: ${h.message}") }
+            null
+        } catch (io: IOException) {
+            null
+        }
+    }
+
+    /** Ön plandaki ana etkinliğin (yalnız bu uygulama) ekran görüntüsü; yerelde kalır, gönderilmez. */
+    suspend fun captureAppScreen(): Capture {
+        val window = withContext(Dispatchers.Main) { resumed?.get()?.takeIf { !it.isFinishing }?.window }
+        return CarLinkCaptures.screenshot(window)
     }
 
     // ------------------------------------------------------------------ komutlar
@@ -543,5 +641,8 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
         private const val KEY_PROCESSED = "processed_ids"
         private const val KEY_ACKS = "acks"
         private const val KEY_SETTINGS_BACKUP = "settings_backup"
+        private const val CODE_PREFS = "bivaydi_carlink_code"
+        private const val KEY_CODE_URL = "url"
+        private const val KEY_CODE_KEY = "key"
     }
 }

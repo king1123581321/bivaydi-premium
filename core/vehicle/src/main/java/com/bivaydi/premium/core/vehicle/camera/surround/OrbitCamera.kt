@@ -133,7 +133,7 @@ class SurroundSafetyGate {
 
     @Suppress("UNUSED_PARAMETER")
     fun update(speedKmh: Float, gear: Gear, gearTrusted: Boolean): Boolean {
-        allowed = gearTrusted && (gear == Gear.P || gear == Gear.R)
+        allowed = com.bivaydi.premium.core.vehicle.SafetyOverride.allLocksOff || (gearTrusted && (gear == Gear.P || gear == Gear.R))
         return allowed
     }
 }
