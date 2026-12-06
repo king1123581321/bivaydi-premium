@@ -157,6 +157,10 @@ class ClusterPresentationManager(private val activity: ComponentActivity) {
         ShowResult.Failed("Presentation: ${reason ?: "?"} · Activity: ${e.message}")
     }
 
+    /** Göstergede şu an görünen pencere (Presentation ya da yedek etkinlik); yoksa null. Yalnız okuma (ekran görüntüsü). */
+    fun window(): android.view.Window? =
+        presentation?.takeIf { it.isShowing }?.window ?: ClusterContentRegistry.activity?.get()?.window
+
     fun dismiss() {
         runCatching { presentation?.dismiss() }
         presentation = null

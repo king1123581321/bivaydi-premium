@@ -9,6 +9,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import com.bivaydi.premium.core.ui.DiLinkTheme
 import com.bivaydi.premium.core.ui.ThemeConfigLoader
@@ -24,6 +27,7 @@ class MainActivity : ComponentActivity() {
 
     private val container get() = (application as BivaydiApp).container
     private lateinit var cluster: ClusterPresentationManager
+    private var clusterWindowProvider: (() -> android.view.Window?)? = null
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -36,8 +40,13 @@ class MainActivity : ComponentActivity() {
         cluster = ClusterPresentationManager(this)
         handleIntent(intent)
         requestMissingPermissions()
-        val theme = ThemeConfigLoader.load(this)
+        // Göstergedeki pencere: Uzaktan Tanılama "screenshot cluster" isteği için (yalnız okuma).
+        clusterWindowProvider = { cluster.window() }
+        container.carLink.clusterWindowProvider = clusterWindowProvider
         setContent {
+            // Uzaktan görünüm değişikliği (ui_override) ya da "Varsayılana dön" → tema yeniden yüklenir.
+            val themeVersion by container.carLink.themeVersion.collectAsState()
+            val theme = remember(themeVersion) { ThemeConfigLoader.load(this) }
             DiLinkTheme(theme) {
                 BivaydiRoot(container = container, cluster = cluster, themeConfig = theme)
             }
@@ -51,6 +60,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (container.carLink.clusterWindowProvider === clusterWindowProvider) container.carLink.clusterWindowProvider = null
         cluster.dismiss()
         super.onDestroy()
     }

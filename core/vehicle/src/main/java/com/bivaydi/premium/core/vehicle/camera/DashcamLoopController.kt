@@ -9,6 +9,8 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.graphics.ImageFormat
+import android.media.ImageReader
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaRecorder
@@ -139,6 +141,124 @@ class DashcamLoopController(
         }
     }
 
+    // ---- Tek kare (Uzaktan Tanılama Bağlantısı) ----
+    private var stillReader: ImageReader? = null
+    private var stillCallback: ((ByteArray?, String?) -> Unit)? = null
+
+    /**
+     * Kamera BOŞTAYSA tek bir JPEG kare alır ve kamerayı hemen bırakır. Hiçbir zaman başka sahibin oturumunu
+     * kapatmaz: bu denetleyicide açık oturum varsa, başka bir sahip kayıtlıysa ya da Camera2 kimliği şu an
+     * herhangi bir istemcide (kör nokta önizlemesi, sistem/başka uygulama) açıksa reddeder. Çekim sırasında
+     * başka ekran [start] çağırırsa o kazanır; bu çekim "kamera başka ekrana geçti" ile biter.
+     * [onResult] dashcam iş parçacığında çağrılır: (jpeg, null) ya da (null, hata).
+     */
+    @SuppressLint("MissingPermission")
+    fun captureStill(cameraId: String, by: Any, timeoutMs: Long = 6_000L, onResult: (ByteArray?, String?) -> Unit) {
+        val m = manager ?: run { onResult(null, "CameraManager yok"); return }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            onResult(null, "Kamera izni yok"); return
+        }
+        // Kamera kimliğinin sistem genelinde boş olup olmadığı: geri çağrı kayıt anında mevcut durumu bildirir.
+        val availability = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+        val cb = object : CameraManager.AvailabilityCallback() {
+            override fun onCameraAvailable(id: String) { availability[id] = true }
+            override fun onCameraUnavailable(id: String) { availability[id] = false }
+        }
+        runCatching { m.registerAvailabilityCallback(cb, handler) }
+        handler.postDelayed({
+            runCatching { m.unregisterAvailabilityCallback(cb) }
+            val busyHere = device != null || session != null || owner != null || stillCallback != null
+            val s = _state.value
+            when {
+                busyHere || s is DashcamState.Previewing || s is DashcamState.Recording ->
+                    onResult(null, "Kamera uygulama içinde kullanımda (sahibi bırakmadı)")
+                availability[cameraId] == false -> onResult(null, "Kamera şu an başka bir istemcide açık")
+                else -> openForStill(m, cameraId, by, timeoutMs, onResult)
+            }
+        }, 400L)
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun openForStill(m: CameraManager, cameraId: String, by: Any, timeoutMs: Long, onResult: (ByteArray?, String?) -> Unit) {
+        val size = runCatching {
+            val map = m.getCameraCharacteristics(cameraId).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val jpeg = map?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty()
+            jpeg.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height } ?: jpeg.minByOrNull { it.width * it.height }
+        }.getOrNull() ?: run { onResult(null, "Kamera $cameraId JPEG boyutu yok"); return }
+        owner = by
+        stillCallback = onResult
+        val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2)
+        stillReader = reader
+        var frames = 0
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        reader.setOnImageAvailableListener({ r ->
+            val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            try {
+                frames++
+                // Pozlama otursun: ilk ~0,8 sn / 6 kare atlanır.
+                if (frames < 6 && android.os.SystemClock.elapsedRealtime() - startedAt < 800L) return@setOnImageAvailableListener
+                val buf = img.planes[0].buffer
+                val bytes = ByteArray(buf.remaining()).also { buf.get(it) }
+                finishStill(bytes, null)
+            } finally {
+                runCatching { img.close() }
+            }
+        }, handler)
+        handler.postDelayed({ if (stillReader === reader) finishStill(null, "Zaman aşımı") }, timeoutMs)
+        try {
+            m.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {
+                    if (stillReader !== reader) { runCatching { camera.close() }; return }
+                    device = camera
+                    try {
+                        camera.createCaptureSession(listOf(reader.surface), object : CameraCaptureSession.StateCallback() {
+                            override fun onConfigured(s: CameraCaptureSession) {
+                                if (stillReader !== reader) { runCatching { s.close() }; return }
+                                session = s
+                                runCatching {
+                                    val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply { addTarget(reader.surface) }
+                                    s.setRepeatingRequest(req.build(), null, handler)
+                                }.onFailure { finishStill(null, "Çekim başlatılamadı: ${it.message}") }
+                            }
+                            override fun onConfigureFailed(s: CameraCaptureSession) { finishStill(null, "Kamera oturumu yapılandırılamadı") }
+                        }, handler)
+                    } catch (e: Exception) {
+                        finishStill(null, "Oturum açılamadı: ${e.message}")
+                    }
+                }
+                override fun onDisconnected(camera: CameraDevice) {
+                    runCatching { camera.close() }
+                    if (device === camera) device = null
+                    if (stillReader === reader) finishStill(null, "Kamera başka istemciye geçti")
+                }
+                override fun onError(camera: CameraDevice, error: Int) {
+                    runCatching { camera.close() }
+                    if (device === camera) device = null
+                    if (stillReader === reader) finishStill(null, "Kamera hatası: $error")
+                }
+            }, handler)
+        } catch (e: Exception) {
+            finishStill(null, "Kamera açılamadı: ${e.message}")
+        }
+    }
+
+    /** Yalnız dashcam iş parçacığında. Tek kare oturumunu kapatır ve sonucu bir kez bildirir. */
+    private fun finishStill(bytes: ByteArray?, error: String?) {
+        val cb = stillCallback ?: return
+        stillCallback = null
+        val reader = stillReader
+        stillReader = null
+        runCatching { session?.stopRepeating() }
+        runCatching { session?.close() }
+        session = null
+        runCatching { device?.close() }
+        device = null
+        runCatching { reader?.close() }
+        owner = null
+        cb(bytes, error)
+    }
+
     private fun chooseSize(m: CameraManager, id: String): Size {
         val map = m.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             ?: error("map yok")
@@ -248,6 +368,11 @@ class DashcamLoopController(
     }
 
     private fun closeInternal() {
+        // Tek kare çekimi sürerken başka ekran kamerayı istedi: çekim iptal, kamera onundur.
+        val stillCb = stillCallback
+        val stillR = stillReader
+        stillCallback = null
+        stillReader = null
         runCatching { session?.stopRepeating() }
         runCatching { session?.close() }
         session = null
@@ -261,5 +386,7 @@ class DashcamLoopController(
         device = null
         runCatching { previewSurface?.release() }
         previewSurface = null
+        runCatching { stillR?.close() }
+        stillCb?.invoke(null, "Kamera başka ekrana geçti")
     }
 }

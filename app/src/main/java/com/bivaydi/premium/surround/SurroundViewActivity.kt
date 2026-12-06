@@ -56,6 +56,8 @@ class SurroundViewActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().background(palette.background).padding(horizontal = 32.dp, vertical = 24.dp)) {
                         SurroundScreen(controller, state, onBack = { finish() }, modifier = Modifier.fillMaxSize())
                     }
+                    // Uzaktan Tanılama açıkken bu ekranda da kalıcı çip.
+                    com.bivaydi.premium.carlink.CarLinkChip(container.carLink) { }
                 }
             }
         }

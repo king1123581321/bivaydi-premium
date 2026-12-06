@@ -291,3 +291,63 @@ object ModeTokens {
     /** Mola modu saat rakamı. */
     val RestClockSize: TextUnit = 120.sp
 }
+
+/**
+ * Uygulama Arşivi (iOS "App Library") belirteçleri — çekmece ekranları buradan beslenir, sabit serpiştirilmez.
+ * Yazı boyutları: 3 kademe ([LargeText] arama/liste/başlık, [LabelText] kart ve simge etiketleri, [BadgeText] rozet).
+ */
+object AppLibraryTokens {
+    /** Kategori kartı köşesi (sürekli köşe, ~28dp). */
+    val CardCorner: Dp = 28.dp
+    /** Kart iç boşluğu ve simgeler arası boşluk. */
+    val CardPadding: Dp = 16.dp
+    val CardIconGap: Dp = 14.dp
+    /** Ekran kenarı boşluğu (≥32dp) ve kartlar arası boşluk. */
+    val ScreenEdge: Dp = 32.dp
+    val GridGap: Dp = 24.dp
+    /** Yatayda kart en az bu genişlikte olursa 5 sütun, değilse 4. */
+    val CardMinWidth: Dp = 208.dp
+    const val LandscapeColumnsMax = 5
+    const val LandscapeColumnsMin = 4
+    const val PortraitColumns = 2
+    /** Kart altı etiket mesafesi. */
+    val CardLabelGap: Dp = 10.dp
+    /** Arama kapsülü yüksekliği (≥64dp dokunma) ve en büyük genişliği. */
+    val SearchHeight: Dp = TouchTarget
+    val SearchMaxWidth: Dp = 880.dp
+    /** Arama listesi: satır yüksekliği (≥64dp), simge. */
+    val ListRowHeight: Dp = 72.dp
+    val ListIcon: Dp = 48.dp
+    val ListMaxWidth: Dp = 880.dp
+    /** Klasör sayfası: simge ve hücre. */
+    val FolderIcon: Dp = 80.dp
+    val FolderCell: Dp = 144.dp
+    val FolderMaxWidth: Dp = 1040.dp
+    /** Uzun basma menüsü genişliği. */
+    val MenuWidth: Dp = 420.dp
+    /** Kırmızı bildirim rozeti. */
+    val BadgeHeight: Dp = 26.dp
+    val BadgeOffset: Dp = 8.dp
+    /** Yazı kademeleri (en fazla 3; hepsi ≥14sp). */
+    val LargeText: TextUnit = 20.sp
+    val LabelText: TextUnit = 16.sp
+    val BadgeText: TextUnit = MinLabelSize
+    /** Simgeler bu boyut için bir kez çizilip önbelleğe alınır (küçükler ölçeklenir). */
+    val IconRenderSize: Dp = 96.dp
+    /** Basılıyken simge küçülmesi (iOS dokunma geri bildirimi). */
+    const val PressedScale = 0.92f
+    /** Açılış: dock düğmesinden ölçek + saydamlık. */
+    const val OpenFromScale = 0.86f
+
+    /** Cam kart dolgusu: gece %8 beyaz, gündüz yarı saydam beyaz malzeme. */
+    fun glass(p: ApplePalette): Color = if (p.dark) p.fill else p.material
+    /** Cam kart kenarı (1px). */
+    fun glassEdge(p: ApplePalette): Color = if (p.dark) p.border else p.materialEdge
+    /** Arşiv zemininin yumuşak renk lekeleri (bulanık arka plan hissi; paletten). */
+    fun backdropGlows(p: ApplePalette): List<Color> {
+        val a = if (p.dark) 0.20f else 0.14f
+        return listOf(p.blue.copy(alpha = a), p.indigo.copy(alpha = a * 0.9f), p.teal.copy(alpha = a * 0.7f))
+    }
+    /** Klasör / menü arkasındaki karartma. */
+    fun scrim(p: ApplePalette): Color = if (p.dark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.22f)
+}

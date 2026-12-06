@@ -18,6 +18,22 @@ android {
         versionName = "2.$run"
         // Uygulama içi güncelleme adresi: CI, sunucuda elle kurulan tools/oracle/update-server.sh dosyasından okur; boşsa kapalı.
         buildConfigField("String", "UPDATE_URL", "\"${System.getenv("BIVAYDI_UPDATE_URL") ?: ""}\"")
+        // Uzaktan Tanılama Bağlantısı (CarLink). Öncelik: ortam değişkeni (CI'da GitHub Secret/Variable) →
+        // depo kökündeki carlink.properties → boş. CARLINK_URL + CARLINK_KEY (varsayılan taşıyıcı: Google Apps Script)
+        // ya da yalnız CARLINK_TOKEN (+CARLINK_REPO, ikinci seçenek: GitHub). Hepsi boşsa özellik APK'da gizlenir.
+        // Değerler hiçbir adımda yazdırılmaz.
+        val carlinkProps = java.util.Properties().apply {
+            rootProject.file("carlink.properties").takeIf { it.isFile }?.reader(Charsets.UTF_8)?.use { load(it) }
+        }
+        fun carlink(name: String, default: String = ""): String {
+            val v = System.getenv(name)?.trim()?.ifBlank { null } ?: carlinkProps.getProperty(name)?.trim()?.ifBlank { null } ?: default
+            // Java dize sabiti olarak güvenli: denetim karakteri yok, \ ve " kaçışlı.
+            return "\"" + v.filter { it >= ' ' }.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        }
+        buildConfigField("String", "CARLINK_URL", carlink("CARLINK_URL"))
+        buildConfigField("String", "CARLINK_KEY", carlink("CARLINK_KEY"))
+        buildConfigField("String", "CARLINK_TOKEN", carlink("CARLINK_TOKEN"))
+        buildConfigField("String", "CARLINK_REPO", carlink("CARLINK_REPO", "king1123581321/bivaydi-car-link"))
         // DiLink 5.0 (Qualcomm, 64-bit) — yalnız arm64: APK boyutu yarıya iner.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -64,6 +80,8 @@ android {
         }
     }
 
+    testOptions { unitTests.isReturnDefaultValues = true }
+
     lint {
         // targetSdk 31 bilinçli seçim (DiLink 5.0). Play Store kuralı olan ExpiredTargetSdkVersion
         // release derlemesini durdurmasın.
@@ -101,4 +119,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

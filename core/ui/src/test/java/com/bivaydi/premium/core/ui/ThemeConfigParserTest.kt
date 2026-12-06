@@ -45,4 +45,22 @@ class ThemeConfigParserTest {
         assertEquals(listOf("tpms", "speed"), cfg.enabledWidgetIds)
         assertEquals(WidgetIds.ALL.toSet(), cfg.widgets.map { it.id }.toSet())
     }
+
+    @Test
+    fun overrideIsLayeredOnBase() {
+        val base = """{"accent":"#0A84FF","cornerRadius":24,"widgets":[{"id":"speed","enabled":true}]}"""
+        val cfg = ThemeConfigParser.parseWithOverride(base, """{"cornerRadius":12,"widgets":[{"id":"media","enabled":true,"order":0}]}""")
+        assertEquals(12, cfg.cornerRadiusDp)
+        assertEquals(0xFF0A84FFL, cfg.accentArgb)
+        assertEquals(listOf("media"), cfg.enabledWidgetIds)
+    }
+
+    @Test
+    fun brokenOverrideOrBase_fallsBackSafely() {
+        val base = """{"cornerRadius":30}"""
+        assertEquals(ThemeConfigParser.parse(base), ThemeConfigParser.parseWithOverride(base, "{bozuk"))
+        assertEquals(ThemeConfigParser.parse(base), ThemeConfigParser.parseWithOverride(base, null))
+        assertEquals(10, ThemeConfigParser.parseWithOverride("{bozuk", """{"cornerRadius":10}""").cornerRadiusDp)
+        assertEquals(10, ThemeConfigParser.parseWithOverride(null, """{"cornerRadius":10}""").cornerRadiusDp)
+    }
 }

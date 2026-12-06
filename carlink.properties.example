@@ -1,0 +1,13 @@
+# Uzaktan Tanılama Bağlantısı (CarLink) — isteğe bağlı yerel yapılandırma.
+# Bu dosyayı "carlink.properties" adıyla kopyalayın. Ortam değişkenleri (CI secret/variable) bu dosyadan önce gelir.
+# UYARI: CARLINK_KEY gizlidir; carlink.properties'i depoya commit etmek anahtarı git geçmişine yazar.
+# Önerilen yol: GitHub → Settings → Secrets → Actions: CARLINK_URL, CARLINK_KEY.
+
+# Google Apps Script web uygulaması /exec adresi (tools/carlink/Code.gs). Boşsa özellik APK'da gizlenir.
+CARLINK_URL=
+# Betik özelliği CARLINK_KEY ile aynı, en az 24 karakter. (Geliştirici anahtarı CARLINK_ADMIN_KEY buraya YAZILMAZ.)
+CARLINK_KEY=
+
+# İkinci seçenek (yalnız CARLINK_URL boşsa): GitHub röle deposu
+CARLINK_TOKEN=
+CARLINK_REPO=king1123581321/bivaydi-car-link

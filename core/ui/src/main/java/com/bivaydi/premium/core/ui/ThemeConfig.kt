@@ -85,6 +85,18 @@ object ThemeConfigParser {
         )
     }
 
+    /**
+     * [override] anahtarları [base] üstüne yazılır (widgets dizisi bütün olarak değişir), sonra [parse].
+     * Bozuk override yok sayılır; bozuk base yerine boş nesne kullanılır.
+     */
+    fun parseWithOverride(base: String?, override: String?): ThemeConfig {
+        if (override.isNullOrBlank()) return parse(base)
+        val o = runCatching { JSONObject(override) }.getOrNull() ?: return parse(base)
+        val merged = runCatching { JSONObject(base ?: "{}") }.getOrNull() ?: JSONObject()
+        for (k in o.keys()) merged.put(k, o.get(k))
+        return parse(merged.toString())
+    }
+
     /** "#RRGGBB" veya "#AARRGGBB" → ARGB Long. Geçersizse [fallback]. */
     fun parseHexColor(hex: String?, fallback: Long): Long {
         val s = hex?.trim()?.removePrefix("#") ?: return fallback

@@ -148,6 +148,8 @@ object NowPlaying {
  *    Başka hiçbir uygulamanın bildirimi okunmaz; içerik yalnız bellekte (son 10, tanılama) tutulur.
  *  - (isteğe bağlı, varsayılan KAPALI) "Mesajları sesli oku" açıkken WhatsApp/SMS/Telegram bildiriminin başlık+metni
  *    [IncomingMessages] üzerinden yalnız seslendirilmek için iletilir; saklanmaz.
+ *  - Uygulama Arşivi rozetleri: etkin bildirimlerin yalnız paket adı / süren-özet bayrağı / sayısı
+ *    [com.bivaydi.premium.core.vehicle.notify.AppBadgeCounts]'a sayılır (başlık/metin okunmaz).
  */
 class NowPlayingListenerService : NotificationListenerService() {
     private var msm: MediaSessionManager? = null
@@ -194,6 +196,8 @@ class NowPlayingListenerService : NotificationListenerService() {
         if (sbn == null) return
         // Mesajları sesli okuma (varsayılan KAPALI): yalnız ayar açıkken ve yalnız mesajlaşma paketleri; saklanmaz.
         runCatching { IncomingMessages.onPosted(sbn) }
+        // Uygulama Arşivi rozetleri: yalnız paket/bayrak/sayı (içerik okunmaz).
+        runCatching { com.bivaydi.premium.core.vehicle.notify.AppBadgeCounts.publish(activeNotifications) }
         if (runCatching { handleNav(sbn) }.getOrDefault(false)) {
             navHandler.removeCallbacks(navRefresh)
             navHandler.postDelayed(navRefresh, NAV_REFRESH_MS)
@@ -201,6 +205,7 @@ class NowPlayingListenerService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        runCatching { com.bivaydi.premium.core.vehicle.notify.AppBadgeCounts.publish(activeNotifications) }
         val key = sbn?.key ?: return
         if (CarPlayNotificationParser.isNavSource(sbn.packageName)) CarPlayGuidanceHub.onRemoved(key)
     }
@@ -234,6 +239,7 @@ class NowPlayingListenerService : NotificationListenerService() {
             pick(m.getActiveSessions(component()))
         }
         if (runCatching { scanActiveNavNotifications() }.getOrDefault(false)) navHandler.postDelayed(navRefresh, NAV_REFRESH_MS)
+        runCatching { com.bivaydi.premium.core.vehicle.notify.AppBadgeCounts.publish(activeNotifications) }
     }
 
     override fun onListenerDisconnected() {
@@ -244,6 +250,7 @@ class NowPlayingListenerService : NotificationListenerService() {
         NowPlaying.publish(this, null)
         navHandler.removeCallbacks(navRefresh)
         CarPlayGuidanceHub.clear()
+        com.bivaydi.premium.core.vehicle.notify.AppBadgeCounts.clear()
         super.onListenerDisconnected()
     }
 

@@ -75,7 +75,10 @@ fun loadDrawerApps(context: Context, iconPx: Int = 128): List<DrawerApp> {
     }.getOrDefault(emptyList())
 }
 
-/** Uygulama çekmecesi: cam pencere, uyarlanabilir ızgara (≥120dp hücre, 64dp simge, 14sp etiket), kapat 56dp. */
+/**
+ * Yedek basit uygulama çekmecesi (pencere + düz ızgara). Ana yol artık Uygulama Arşivi'dir
+ * ([com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay]); bu yalnız gerekirse geri dönüş için durur.
+ */
 @Composable
 fun CockpitAppDrawer(p: ApplePalette, m: CarLayoutMetrics, onDismiss: () -> Unit) {
     val ctx = LocalContext.current

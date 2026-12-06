@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Dashboard
@@ -89,14 +90,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Dock: 5 temel sekme (+ ayrı Ana Ekran düğmesi). İkincil sayfalar alt sayfa olarak açılır. */
+/** Dock: 5 temel sekme + Uygulamalar (+ ayrı Ana Ekran düğmesi). İkincil sayfalar alt sayfa olarak açılır. */
 private val DOCK = listOf(
     DockItem("cluster", "Kadran", Icons.Rounded.Speed),
     DockItem("ar", "AR Nav", Icons.Rounded.Navigation),
     DockItem("carplay", "CarPlay", Icons.Rounded.CastConnected),
     DockItem("media", "Medya", Icons.Rounded.PlayCircle),
     DockItem("vehicle", "Araç", Icons.Rounded.DirectionsCar),
+    // Sekme değil: Uygulama Arşivi katmanını açar (bkz. APPS_ID).
+    DockItem(APPS_ID, "Uygulamalar", Icons.Rounded.Apps),
 )
+
+/** Dock / ana ekran / `--es tab apps` kimliği: Uygulama Arşivi'ni açar, seçili sekmeyi değiştirmez. */
+private const val APPS_ID = "apps"
 
 /** Alt sayfa → üst sekme (dock vurgusu ve geri düğmesi için). */
 private val SUBPAGE_PARENT = mapOf(
@@ -121,6 +127,7 @@ private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehi
 fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, themeConfig: ThemeConfig) {
     val context = LocalContext.current
     var selected by rememberSaveable { mutableStateOf("home") }
+    var appLibrary by rememberSaveable { mutableStateOf(false) }
     val state by container.vehicle.state.collectAsStateWithLifecycle()
     val history by container.vehicle.history.collectAsStateWithLifecycle()
     val trip by container.vehicle.trip.collectAsStateWithLifecycle()
@@ -218,9 +225,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
 
     LaunchedEffect(pendingRoute) { if (pendingRoute != null) selected = "navigation" }
 
+    // Uzaktan Tanılama: etkin sekme ve gösterge durumu status.json'a yazılır (yalnız okuma).
+    LaunchedEffect(selected) { com.bivaydi.premium.carlink.CarLinkUiBus.activeTab.value = selected }
+
     val tabRequest by TabRequests.pending.collectAsStateWithLifecycle()
     LaunchedEffect(tabRequest) {
-        tabRequest?.let { selected = it; TabRequests.pending.value = null }
+        tabRequest?.let { if (it == APPS_ID) appLibrary = true else selected = it; TabRequests.pending.value = null }
     }
 
     // Rotada ilerleme + yeniden rota + hız uyarısı: hangi sekme açık olursa olsun çalışır.
@@ -381,6 +391,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     else -> true to "Göstergeye bağlı · ${best.name}"
                 }
             }
+            com.bivaydi.premium.carlink.CarLinkUiBus.clusterStatus.value = clusterStatus?.second
             delay(3_000)
         }
     }
@@ -408,18 +419,22 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val cockpitOn = selected == "home" && landscape && (homeCockpit || homeStyle == LauncherStyle.COCKPIT)
     val homeOpen: (String) -> Unit = { id ->
+        if (id == APPS_ID) appLibrary = true
         if (id == COCKPIT_TOGGLE_ID) st.setHomeCockpit(true)
-        if (id != COCKPIT_TOGGLE_ID) selected = id
+        if (id != COCKPIT_TOGGLE_ID && id != APPS_ID) selected = id
     }
 
     com.bivaydi.premium.extras.ExtrasRuntime(extras, state, palette, classic = !cockpitOn)
     // Oto Yıkama / Mola: yalnız tam ekran mod ekranı (altındaki kameralar/harita çizilmez; nav/HUD döngüleri sürer).
     if (com.bivaydi.premium.extras.rememberFullScreenMode(container)) {
         com.bivaydi.premium.extras.ExtrasModeScreen(extras, state, palette)
+        // Tam ekran modda da bağlantı açıkken çip görünür kalır (dokunma ekranı değiştirmez).
+        com.bivaydi.premium.carlink.CarLinkChip(container.carLink) { }
         return
     }
 
     CompositionLocalProvider(LocalApplePalette provides palette) {
+    Box(Modifier.fillMaxSize()) {
     Crossfade(targetState = cockpitOn, animationSpec = appleSpring(), label = "homeCockpit") { cockpit ->
     if (cockpit) {
         Box(Modifier.fillMaxSize()) {
@@ -450,13 +465,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 hazardChip = extras.hazardAhead?.let { extras.hazardChipText(it) },
             )
             UpdateBanner(container.updater)
+            com.bivaydi.premium.carlink.CarLinkChip(container.carLink) { selected = "bridge" }
             com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
         }
     } else
     AdaptiveDiLinkScaffold(
         items = DOCK,
         selectedId = SUBPAGE_PARENT[selected] ?: selected,
-        onSelect = { selected = it },
+        onSelect = { if (it == APPS_ID) appLibrary = true else selected = it },
         onHome = { selected = "home" },
         networkLabel = networkLabel,
         socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
@@ -555,6 +571,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     container.connectivity, container.mdns, container.settings, hevcAvailable,
                     onMirrorToCluster = ::mirrorToCluster, modifier = sm,
                     carProperty = container.vehicle.carProperty,
+                    topSection = {
+                        val valet by container.modes.valet.collectAsStateWithLifecycle()
+                        com.bivaydi.premium.carlink.CarLinkSection(container.carLink, valet)
+                    },
                 )
             }
             "hud" -> subPage { sm ->
@@ -567,9 +587,17 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             }
         }
         UpdateBanner(container.updater)
+        com.bivaydi.premium.carlink.CarLinkChip(container.carLink) { selected = "bridge" }
         // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
     }
+    }
+    // Uygulama Arşivi (klasik dock "Uygulamalar"): tam ekran, dock tarafından yayla büyür. Kokpit kendi dock'undan açar.
+    com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay(
+        visible = appLibrary, onDismiss = { appLibrary = false }, palette = palette,
+        origin = if (landscape) androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
+        else androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
+    )
     }
     }
 }

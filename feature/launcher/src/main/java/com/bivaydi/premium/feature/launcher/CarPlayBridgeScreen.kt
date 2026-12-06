@@ -75,6 +75,8 @@ fun CarPlayBridgeScreen(
     modifier: Modifier = Modifier,
     /** Verilirse CarPropertyManager tanılaması gösterilir (salt okunur). */
     carProperty: CarPropertySource? = null,
+    /** Sol sütunun en üstüne eklenen bölüm (uygulama modülü: Uzaktan Tanılama Bağlantısı). */
+    topSection: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val p = LocalApplePalette.current
@@ -94,6 +96,7 @@ fun CarPlayBridgeScreen(
 
     val left: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            topSection?.invoke()
             val r = report
             GroupedSection(header = "Ağ", footer = r?.notes?.joinToString("\n")?.ifBlank { null }) {
                 GroupedRow("Aktif bağlantı", icon = Icons.Rounded.Router, iconTint = p.blue, value = r?.activeTransport ?: "…")

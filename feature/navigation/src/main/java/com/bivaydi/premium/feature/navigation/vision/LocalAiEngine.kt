@@ -603,6 +603,9 @@ class LocalAiEngine private constructor(context: Context) {
 
         @Volatile private var instance: LocalAiEngine? = null
 
+        /** Motor oluşturulmuşsa onu döndürür; oluşturmaz (tanılama/durum raporu için). */
+        fun peek(): LocalAiEngine? = instance
+
         fun get(context: Context): LocalAiEngine =
             instance ?: synchronized(this) { instance ?: LocalAiEngine(context).also { instance = it } }
     }

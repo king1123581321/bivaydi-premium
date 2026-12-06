@@ -12,6 +12,10 @@ import java.io.File
  */
 object ThemeConfigLoader {
     const val FILE_NAME = "ui_config.json"
+    /** Uzaktan Tanılama Bağlantısının (CarLink) doğrulanmış görünüm değişiklikleri; ui_config üstüne bindirilir. */
+    const val OVERRIDE_FILE_NAME = "ui_override.json"
+
+    fun overrideFile(context: Context): File = File(context.filesDir, OVERRIDE_FILE_NAME)
 
     fun load(context: Context): ThemeConfig {
         val external = context.getExternalFilesDir(null)?.let { File(it, FILE_NAME) }
@@ -19,6 +23,7 @@ object ThemeConfigLoader {
         val text = listOfNotNull(external, internal).firstOrNull { it.isFile }
             ?.let { runCatching { it.readText() }.getOrNull() }
             ?: runCatching { context.assets.open(FILE_NAME).bufferedReader().use { it.readText() } }.getOrNull()
-        return ThemeConfigParser.parse(text)
+        val override = overrideFile(context).takeIf { it.isFile }?.let { runCatching { it.readText() }.getOrNull() }
+        return ThemeConfigParser.parseWithOverride(text, override)
     }
 }

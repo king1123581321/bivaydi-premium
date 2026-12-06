@@ -49,9 +49,13 @@ class AppContainer(app: Application) {
     /** Kendi rota geçmişimiz (rutin hedef önerisi; yalnız bu cihazda). */
     val routes = com.bivaydi.premium.core.vehicle.extras.RouteHistoryStore(app)
 
+    /** Uzaktan Tanılama Bağlantısı (varsayılan kapalı; yalnız sahibi açar, 3 sa sonra / Vale'de kapanır). */
+    val carLink by lazy { com.bivaydi.premium.carlink.CarLinkManager(app, this) }
+
     fun start() {
         vehicle.start()
         routeServer.start()
+        carLink.start()
     }
 
     fun onPermissionsChanged() {

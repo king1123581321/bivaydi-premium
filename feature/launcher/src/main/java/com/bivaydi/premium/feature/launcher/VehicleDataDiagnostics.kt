@@ -81,7 +81,8 @@ fun CarPropertyDiagnosticsSection(carProperty: CarPropertySource) {
 /**
  * "Son navigasyon bildirimleri": DiPlay / AutoKit / Carlinkit / Google Haritalar bildirimlerinin son 10'u
  * (paket, başlık, metin, zaman, ayrıştırma sonucu). DiPlay'in gerçek biçimini araç fotoğrafından öğrenmek için.
- * Yalnız bellekte tutulur; diske yazılmaz, dışarı gönderilmez.
+ * Yalnız bellekte tutulur; diske yazılmaz. Dışarı yalnız sahibi "Uzaktan Tanılama Bağlantısı"nı açtıysa
+ * (status.json içinde, son 10 kayıt) gönderilir.
  */
 @Composable
 fun CarPlayNotificationsSection(settings: AppSettings) {
@@ -97,7 +98,8 @@ fun CarPlayNotificationsSection(settings: AppSettings) {
     GroupedSection(
         header = "Son navigasyon bildirimleri",
         footer = "CarPlay talimatı, DiPlay ve bilinen yansıtma uygulamalarının bildirimlerinden okunur (ikincil kaynak; " +
-            "kendi rotanız yokken gösterge, HUD ve Kokpit kullanır, \"CarPlay\" diye işaretlenir). Bilinmeyen alan uydurulmaz.",
+            "kendi rotanız yokken gösterge, HUD ve Kokpit kullanır, \"CarPlay\" diye işaretlenir). Bilinmeyen alan uydurulmaz. " +
+            "Liste yalnız bellekte tutulur; Uzaktan Tanılama Bağlantısı açıksa son 10 kayıt geliştiriciye gider.",
     ) {
         GroupedRow(
             "Bildirim erişimi", icon = Icons.Rounded.Notifications, iconTint = if (access) p.green else p.orange,

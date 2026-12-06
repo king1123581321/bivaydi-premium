@@ -19,6 +19,14 @@ jobs:
       BIVAYDI_KEYSTORE_PASSWORD: ${{ secrets.BIVAYDI_KEYSTORE_PASSWORD }}
       BIVAYDI_KEY_ALIAS: ${{ secrets.BIVAYDI_KEY_ALIAS }}
       BIVAYDI_KEY_PASSWORD: ${{ secrets.BIVAYDI_KEY_PASSWORD }}
+      # Uzaktan Tanılama Bağlantısı (CarLink). Varsayılan: Google Apps Script web uygulaması (tools/carlink/Code.gs).
+      # Gradle bunları BuildConfig'e koyar; hiçbir adım değerleri yazdırmaz. Tanımsızsa carlink.properties'e bakılır,
+      # o da yoksa özellik APK'da gizlenir.
+      CARLINK_URL: ${{ secrets.CARLINK_URL || vars.CARLINK_URL }}
+      CARLINK_KEY: ${{ secrets.CARLINK_KEY }}
+      # İkinci seçenek (yalnız CARLINK_URL boşsa): GitHub röle deposu, Contents okuma/yazma izinli ince taneli belirteç.
+      CARLINK_TOKEN: ${{ secrets.CARLINK_TOKEN }}
+      CARLINK_REPO: ${{ vars.CARLINK_REPO || secrets.CARLINK_REPO }}
       # Ücretsiz Sketchfab hesabı → Ayarlar → Password & API → API Token
       # "Byd Song Plus" (Seal U EV'nin ikizi) — MattDoesBlender, CC BY 4.0
     steps:

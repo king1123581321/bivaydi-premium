@@ -39,6 +39,11 @@ shot 04-ana-ekran-izgara 8
 # Kokpit (Tesla tarzı, tam ekran; rota yukarıda açıldı): 16:9 ve 8:3 (1920×720)
 go --ei layout_park 3 --es tab home
 shot 04a-ana-ekran-kokpit 12
+# Uygulama Arşivi (iOS App Library dili) — BACK ile kapanır
+go --es tab apps
+shot 04c-uygulama-arsivi 6
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 adb shell wm size 1920x720
 go --es tab home
 shot 04b-ana-ekran-kokpit-8x3 10
@@ -119,5 +124,8 @@ go --es tab carplay
 shot 20-dikey-carplay 10
 go --es tab ar
 shot 21-dikey-ar-navigasyon 10
+go --es tab apps
+shot 22-dikey-uygulama-arsivi 6
+adb shell input keyevent KEYCODE_BACK
 adb logcat -d | grep -iE "BivaydiWeb|bivaydi|filament|AndroidRuntime|FATAL" | tail -300 > "$OUT/logcat.txt" || true
 ls -la "$OUT"

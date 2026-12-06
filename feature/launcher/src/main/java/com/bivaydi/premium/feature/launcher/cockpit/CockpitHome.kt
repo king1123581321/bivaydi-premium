@@ -210,7 +210,11 @@ fun CockpitHome(
                     voiceSlot = voiceSlot,
                 )
             }
-            if (drawer) CockpitAppDrawer(p, m) { drawer = false }
+            // Uygulama Arşivi (iOS App Library dili): dock'taki "Uygulamalar" düğmesinden (sağ alt) yayla büyür.
+            com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay(
+                visible = drawer, onDismiss = { drawer = false }, palette = p,
+                origin = androidx.compose.ui.graphics.TransformOrigin(0.72f, 1f),
+            )
         }
     }
 }
