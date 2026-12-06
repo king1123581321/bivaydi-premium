@@ -40,12 +40,12 @@ class RateGovernorTest {
     }
 
     @Test
-    fun defaultCeilingKeepsFiveFpsPolicy() {
+    fun defaultCeilingIsFifteenFps() {
         val g = RateGovernor()
-        assertEquals(5, g.decide(0).fps)
-        assertEquals(200L, g.decide(0).periodMs)
+        assertEquals(15, g.decide(0).fps)
+        assertEquals(66L, g.decide(0).periodMs)
         g.onThermal(ThermalLevel.MODERATE)
-        assertEquals(5, g.decide(0).fps)
+        assertEquals(8, g.decide(0).fps)
         assertTrue(g.decide(0).thermalLimited)
         g.onThermal(ThermalLevel.SEVERE)
         assertEquals(4, g.decide(0).fps)

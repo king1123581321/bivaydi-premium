@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.ThreeSixty
+import androidx.compose.material.icons.rounded.Camera
 import androidx.compose.material.icons.rounded.Tune
 import com.bivaydi.premium.surround.SurroundViewActivity
 import androidx.compose.material3.Icon
@@ -262,7 +262,7 @@ fun VehicleHubScreen(
     val hubContext = LocalContext.current
     val tiles = listOf(
         HubTile("sentry", "Nöbetçi", if (sentryArmed) "İzliyor · $sentryEvents olay" else "Kapalı · $sentryEvents olay", Icons.Rounded.Shield, if (sentryArmed) p.green else p.gray),
-        HubTile("surround", "360° Görüş", "Çevre kameraları · park", Icons.Rounded.ThreeSixty, p.purple),
+        HubTile("surround", "360° Görüş", "Çevre kameraları · park", Icons.Rounded.Camera, p.purple),
         HubTile("telemetry", "Sürüş ve enerji", "%.1f km bu yolculuk".format(tripKm), Icons.Rounded.Analytics, p.teal),
         HubTile("navigation", "Harita", "Rota, şarj istasyonları", Icons.Rounded.Map, p.green),
         HubTile("hud", "Gösterge ve HUD", "Yansıtma, boyut, ön cam", Icons.Rounded.Dashboard, p.indigo),
