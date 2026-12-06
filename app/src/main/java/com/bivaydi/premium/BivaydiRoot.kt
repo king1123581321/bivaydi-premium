@@ -88,10 +88,10 @@ import com.bivaydi.premium.feature.sentry.SentryScreen
 import com.bivaydi.premium.feature.telemetry.TelemetryScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Dock / ana ekran / `--es tab apps` kimliği: Uygulama Arşivi'ni açar, seçili sekmeyi değiştirmez. */
 private const val APPS_ID = "apps"
-import kotlinx.coroutines.withContext
 
 /** Dock: 5 temel sekme + Uygulamalar (+ ayrı Ana Ekran düğmesi). İkincil sayfalar alt sayfa olarak açılır. */
 private val DOCK = listOf(
