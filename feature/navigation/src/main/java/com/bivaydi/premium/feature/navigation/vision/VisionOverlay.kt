@@ -117,10 +117,12 @@ fun VisionStatusChip(
         )
     Text(
         text,
-        fontSize = 11.sp,
+        fontSize = com.bivaydi.premium.core.ui.MinLabelSize,
         fontWeight = FontWeight.Medium,
         color = if (warn) DiLinkColors.Orange else DiLinkColors.TextSecondary,
+        // Tek satır: sol altta alt çubuğun üstünde durur, uzun durum metni üç noktayla biter (taşma / üst üste binme yok).
         maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
     )
 }

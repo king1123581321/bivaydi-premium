@@ -2,7 +2,6 @@ package com.bivaydi.premium.core.vehicle.camera
 
 import android.content.Context
 import android.graphics.Matrix
-import android.graphics.RectF
 
 /**
  * Kamera görüntüsü dönüşü. Araç kameraları yönlerini telefonlardaki gibi bildirmeyebilir;
@@ -19,28 +18,58 @@ class CameraRotationStore(context: Context) {
     }
 }
 
-object CameraTransform {
-    /**
-     * TextureView için ortalanmış "doldur" (center-crop) dönüşüm matrisi.
-     * [bufferW]×[bufferH] kameranın verdiği kare (genelde yatay), [degrees] saat yönünde dönüş.
-     */
-    fun matrix(viewW: Float, viewH: Float, bufferW: Int, bufferH: Int, degrees: Int): Matrix {
-        val m = Matrix()
-        if (viewW <= 0f || viewH <= 0f || bufferW <= 0 || bufferH <= 0) return m
+/**
+ * Kamera önizlemesinin ekrana sığdırma matematiği (saf Kotlin, birim testli; Android `Matrix` yok).
+ *
+ * TextureView, kamera karesini ([bufferW]×[bufferH]) hiçbir oran gözetmeden görünüm dikdörtgenine GERER. Doğru görüntü için:
+ *  1. germeyi geri al: içerik, görünüm merkezinde gerçek kare oranına (bufferW×bufferH) getirilir,
+ *  2. saat yönünde [degrees] (90'ın katı) döndür: 90/270'te görünen genişlik/yükseklik yer değiştirir,
+ *  3. tek tip ölçekle görünümü TAM doldur (center-crop): fazlası iki yandan eşit kırpılır; siyah şerit ya da basıklık kalmaz.
+ *
+ * Dönüş: Android `Matrix.setValues` sırasıyla ilk 6 değer `[scaleX, skewX, transX, skewY, scaleY, transY]`
+ * (x' = a·x + b·y + tx, y' = c·x + d·y + ty).
+ */
+object CameraFit {
+    fun centerCrop(viewW: Float, viewH: Float, bufferW: Int, bufferH: Int, degrees: Int): FloatArray {
+        if (viewW <= 0f || viewH <= 0f || bufferW <= 0 || bufferH <= 0) return floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f)
+        val rot = CameraRotationStore.normalize(degrees)
+        // 90'ın katlarında kesin değerler (kayan nokta kalıntısı olmadan).
+        val (cos, sin) = when (rot) {
+            90 -> 0f to 1f
+            180 -> -1f to 0f
+            270 -> 0f to -1f
+            else -> 1f to 0f
+        }
+        val bw = bufferW.toFloat()
+        val bh = bufferH.toFloat()
+        // Dönüş sonrası ekranda görünen görüntünün boyutu.
+        val imgW = if (rot % 180 == 0) bw else bh
+        val imgH = if (rot % 180 == 0) bh else bw
+        // 1) germeyi geri al: görünüm → gerçek oranlı kare
+        val dx = bw / viewW
+        val dy = bh / viewH
+        // 3) doldur: iki eksenden büyük olanı (center-crop)
+        val s = maxOf(viewW / imgW, viewH / imgH)
+        // L = s · R(rot) · diag(dx, dy); merkez etrafında
+        val a = s * cos * dx
+        val b = -s * sin * dy
+        val c = s * sin * dx
+        val d = s * cos * dy
         val cx = viewW / 2f
         val cy = viewH / 2f
-        val rot = CameraRotationStore.normalize(degrees)
-        // Döndükten sonra ekranda görünen görüntünün boyutu
-        val (imgW, imgH) = if (rot % 180 == 0) bufferW.toFloat() to bufferH.toFloat() else bufferH.toFloat() to bufferW.toFloat()
-        // TextureView kareyi görünüme gerer; önce bu germeyi geri al (görüntüyü gerçek oranına getir),
-        // sonra döndür, sonra görünümü dolduracak kadar büyüt.
-        val view = RectF(0f, 0f, viewW, viewH)
-        val unrotated = if (rot % 180 == 0) RectF(0f, 0f, imgW, imgH) else RectF(0f, 0f, imgH, imgW)
-        unrotated.offset(cx - unrotated.centerX(), cy - unrotated.centerY())
-        m.setRectToRect(view, unrotated, Matrix.ScaleToFit.FILL)
-        m.postRotate(rot.toFloat(), cx, cy)
-        val scale = maxOf(viewW / imgW, viewH / imgH)
-        m.postScale(scale, scale, cx, cy)
-        return m
+        val tx = cx - (a * cx + b * cy)
+        val ty = cy - (c * cx + d * cy)
+        return floatArrayOf(a, b, tx, c, d, ty)
+    }
+}
+
+object CameraTransform {
+    /**
+     * TextureView için ortalanmış "doldur" (center-crop), en-boy korumalı dönüşüm matrisi ([CameraFit.centerCrop]).
+     * [bufferW]×[bufferH] kameranın verdiği kare (`setDefaultBufferSize` ile aynı), [degrees] saat yönünde dönüş.
+     */
+    fun matrix(viewW: Float, viewH: Float, bufferW: Int, bufferH: Int, degrees: Int): Matrix {
+        val v = CameraFit.centerCrop(viewW, viewH, bufferW, bufferH, degrees)
+        return Matrix().apply { setValues(floatArrayOf(v[0], v[1], v[2], v[3], v[4], v[5], 0f, 0f, 1f)) }
     }
 }

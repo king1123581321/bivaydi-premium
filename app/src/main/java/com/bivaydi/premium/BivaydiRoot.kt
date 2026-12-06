@@ -196,7 +196,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val palette = paletteFor(appearance, hour)
     val clusterDesign = ClusterDesign.entries.getOrElse(clusterDesignIdx) { ClusterDesign.RINGS }
     val clusterShowDesignUi by container.settings.clusterShowDesign.collectAsStateWithLifecycle()
+    val clusterFollowWallpaperUi by container.settings.clusterFollowWallpaper.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
+    // DiPlay canlı CarPlay haritası akıyor mu (ana ekran medya alanındaki telefon kartının durum satırı).
+    val diplayStreaming by com.bivaydi.premium.feature.navigation.DiPlayStream.active.collectAsStateWithLifecycle()
     var weather by remember { mutableStateOf<WeatherNow?>(null) }
 
     // IPTV: tek oynatıcı; "Mini" ya da sekmeden çıkınca yüzen mini oynatıcı önceki sekmenin üstünde sürer.
@@ -396,7 +399,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     // rota yoksa / kapatılınca HUD temizlenir. Önceki oturumdan kalan HUD açılışta temizlenir.
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { container.hud.clear(force = true) } }
     LaunchedEffect(hudBroadcast) {
-        if (!hudBroadcast) { withContext(Dispatchers.IO) { container.hud.clear(force = true) }; return@LaunchedEffect }
+        if (!hudBroadcast) {
+            com.bivaydi.premium.core.vehicle.hud.HudLinkStatus.publish(com.bivaydi.premium.core.vehicle.hud.HudLinkState.Off)
+            withContext(Dispatchers.IO) { container.hud.clear(force = true) }; return@LaunchedEffect
+        }
         while (true) {
             // Kendi rotamız öncelikli; yoksa taze (<10 sn) CarPlay talimatı. Aynı izinli HUD paketleri (ok/mesafe/sokak).
             val own = nav.liveInstruction?.takeIf { !nav.arrived }
@@ -405,7 +411,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     .fresh(android.os.SystemClock.elapsedRealtime())?.toHudInstruction()
             } else null
             val ins = own ?: carPlay
-            withContext(Dispatchers.IO) { if (ins != null) container.hud.send(ins) else container.hud.clear() }
+            // Ayarlardaki durum satırı: kapalı / rota yok / gönderiliyor / alıcı yok (yalnız bilgi; yeni paket yok).
+            val link = withContext(Dispatchers.IO) {
+                val installed = container.hud.isReceiverInstalled()
+                val result = if (ins != null) container.hud.send(ins) else { container.hud.clear(); null }
+                com.bivaydi.premium.core.vehicle.hud.HudLinkStatus.from(true, installed, ins != null, result)
+            }
+            com.bivaydi.premium.core.vehicle.hud.HudLinkStatus.publish(link)
             delay(1_000)
         }
     }
@@ -415,13 +427,28 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         val h = rememberHour()
         // Aracın göstergesi (BYD harita penceresi): hız/batarya BYD'de zaten var → yalnız harita + yönlendirme.
         val showDesign by container.settings.clusterShowDesign.collectAsStateWithLifecycle()
+        // "Kadran rengi duvar kâğıdını izlesin": ton + vurgu duvar kâğıdından (yalnız arayüz; araca komut yok).
+        val followWp by container.settings.clusterFollowWallpaper.collectAsStateWithLifecycle()
+        val basePalette = paletteFor(appearance, h)
+        val wallpaper = com.bivaydi.premium.core.ui.rememberWallpaper(basePalette)
+        val clusterPalette = com.bivaydi.premium.core.ui.ClusterTheme.palette(basePalette, wallpaper, followWp)
         if (showDesign) {
+            if (com.bivaydi.premium.core.ui.LocalOnCluster.current) {
+                LaunchedEffect(Unit) {
+                    com.bivaydi.premium.feature.launcher.ClusterDiagnostics.content(
+                        com.bivaydi.premium.feature.launcher.ClusterContentMode.DESIGN, mapReady = false,
+                    )
+                }
+            }
             // Seçili kadran tasarımı (1920×720 tuvali göstergeye ölçeklenir).
             com.bivaydi.premium.feature.launcher.ClusterDesignView(
-                clusterDesign, paletteFor(appearance, h), s, navSummary, paint, ringsCenterMap, mapSlot, Modifier.fillMaxSize(),
+                clusterDesign, clusterPalette, s, navSummary, paint, ringsCenterMap, mapSlot, Modifier.fillMaxSize(),
             )
         } else {
-            com.bivaydi.premium.feature.launcher.BydClusterWindow(paletteFor(appearance, h), navSummary, mapSlot, Modifier.fillMaxSize())
+            // Harita 3 sn'de kare üretmezse pencere kendi vektör yedeğini çizer (asla boş kalmaz).
+            com.bivaydi.premium.feature.launcher.BydClusterWindow(
+                clusterPalette, navSummary, mapSlot, Modifier.fillMaxSize(), speedKmh = s.displaySpeedKmh,
+            )
         }
     }
 
@@ -448,30 +475,37 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     var clusterStatus by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     LaunchedEffect(yieldToCarPlay) {
         var lastFailMs = 0L
+        var base: Pair<Boolean, String>? = null
         while (true) {
             val layout = ClusterLayout.entries.getOrElse(container.settings.clusterLayout.value) { ClusterLayout.MAP }
             val profile = ClusterSizeProfile.entries.getOrElse(container.settings.clusterProfile.value) { ClusterSizeProfile.INCH_10_25 }
             val all = runCatching { cluster.listDisplays(layout) }.getOrDefault(emptyList())
             val best = all.firstOrNull { it.rank <= 3 }
-            val act = cluster.active.value
-            val activeId = (act as? ShowResult.ViaPresentation)?.displayId ?: (act as? ShowResult.ViaActivity)?.displayId
+            // Gerçekten görünen pencere: Presentation ekran boyutu değişince (BYD tam ↔ küçük navi) kendini kapatır;
+            // bayat "bağlı" durumu burada temizlenir ve aşağıda yeniden bağlanılır.
+            val activeId = cluster.liveDisplayId()
             val carPlayHasIt = yieldToCarPlay && DiPlayBridge.isInstalled(context) && DiPlayBridge.iPhoneOnUsb(context)
             val now = System.currentTimeMillis()
-            clusterStatus = when {
+            base = when {
                 carPlayHasIt -> true to "Gösterge şu an CarPlay'de (DiPlay)"
                 best == null -> {
                     if (activeId != null && all.none { it.displayId == activeId }) cluster.dismiss()
                     false to ("Gösterge ekranı görünmüyor. Direksiyondaki gösterge menüsünden navigasyonu " +
                         "\"Full screen navi\" ya da \"Small screen navi\" yapın; ekran belirince otomatik bağlanır." +
-                        if (all.isNotEmpty()) " (Görülen ekranlar: ${all.joinToString { it.name }})" else "")
+                        if (all.isNotEmpty()) " (Görülen ekranlar: ${all.joinToString { "#${it.displayId} ${it.name} ${it.width}×${it.height}" + if (it.isOn) "" else " kapalı" }})" else "")
                 }
                 activeId == best.displayId -> true to "Göstergeye bağlı · ${best.name}"
-                now - lastFailMs < 30_000 -> clusterStatus ?: (false to "Göstergeye bağlanılamadı")
+                now - lastFailMs < 30_000 -> base ?: (false to "Göstergeye bağlanılamadı")
                 else -> when (val r = cluster.show(best.displayId, layout, profile, container.settings.projectionFps.value, projected)) {
                     is ShowResult.Failed -> { lastFailMs = now; false to "Göstergeye bağlanılamadı: ${r.message}" }
                     else -> true to "Göstergeye bağlı · ${best.name}"
                 }
             }
+            // Tanı: ekran kimliği/adı/boyutu, yerleşim, içerik kipi, harita hazır mı (ayarlar + CarLink durumu).
+            val diagLine = com.bivaydi.premium.feature.launcher.ClusterDiagnostics.line(
+                com.bivaydi.premium.feature.launcher.ClusterDiagnostics.state.value,
+            )
+            clusterStatus = base?.let { (ok, text) -> ok to (if (diagLine.isNotBlank()) "$text\n$diagLine" else text) }
             com.bivaydi.premium.carlink.CarLinkUiBus.clusterStatus.value = clusterStatus?.second
             delay(3_000)
         }
@@ -486,11 +520,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     }
 
     if (editing) {
-        LayoutEditorDialog(
-            p = palette, layouts = listOf(layoutPark, layoutDrive, layoutCharge), appearance = appearance, paintArgb = paint,
-            onLayout = st::setLayout, onAppearance = st::setAppearance, onPaint = st::setCarPaint, onDismiss = { editing = false },
-            dockPosition = dockPosIdx, onDockPosition = st::setDockPosition,
-        )
+        // Tuş stili seçicisi diyalogda da canlı: seçim diyalogdaki tuşlara anında yansır.
+        com.bivaydi.premium.core.ui.ProvideButtonStyle(palette = palette) {
+            LayoutEditorDialog(
+                p = palette, layouts = listOf(layoutPark, layoutDrive, layoutCharge), appearance = appearance, paintArgb = paint,
+                onLayout = st::setLayout, onAppearance = st::setAppearance, onPaint = st::setCarPaint, onDismiss = { editing = false },
+                dockPosition = dockPosIdx, onDockPosition = st::setDockPosition,
+            )
+        }
     }
 
     // Ana ekran düzeni (Park / Sürüş / Şarj) ve Kokpit: hızlı geçiş açıksa ya da o durumun düzeni Kokpit ise,
@@ -556,6 +593,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     mode = mode, palette = palette, mapSlot = mapSlot,
                     onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
                     mediaSlot = { mod -> NowPlayingPanel(mod, onOpenMedia = { go("media") }) },
+                    projectionStreaming = diplayStreaming,
                 )
             }
             "cluster" -> ClusterDialScreen(
@@ -566,6 +604,15 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 onCenterMap = st::setRingsCenterMap, onYieldToCarPlay = st::setYieldClusterToCarPlay,
                 onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay,
                 clusterStatus = clusterStatus, modifier = m,
+                followWallpaper = clusterFollowWallpaperUi, onFollowWallpaper = st::setClusterFollowWallpaper,
+                onTestPattern = {
+                    com.bivaydi.premium.feature.launcher.startClusterTestPattern(
+                        cluster,
+                        ClusterLayout.entries.getOrElse(st.clusterLayout.value) { ClusterLayout.MAP },
+                        ClusterSizeProfile.entries.getOrElse(st.clusterProfile.value) { ClusterSizeProfile.INCH_10_25 },
+                        st.projectionFps.value, projected,
+                    )
+                },
             )
             "ar" -> ArNavigationScreen(
                 state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
@@ -663,7 +710,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         )
     }
 
-    CompositionLocalProvider(LocalApplePalette provides palette) {
+    // Palet + tuş stili (8 stil, Ana ekranı düzenle → Tuş stili). Sürüşte Aurora kenarı durur (dikkat dağıtmaz).
+    com.bivaydi.premium.core.ui.ProvideButtonStyle(palette = palette, reduceMotion = homeMode == DriveMode.DRIVE) {
     Box(Modifier.fillMaxSize()) {
     Crossfade(targetState = cockpitOn, animationSpec = appleSpring(), label = "homeCockpit") { cockpit ->
     if (cockpit) {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.bivaydi.premium.core.ui.styledButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -480,15 +481,17 @@ private fun BlindSide(side: String, busy: Boolean?, p: ApplePalette, m: CarLayou
 private fun ShortcutPill(
     label: String, icon: ImageVector, tint: Color, p: ApplePalette, m: CarLayoutMetrics, modifier: Modifier, onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(m.innerCorner)
+    // Yüzey etkin tuş stilinden (Ana ekranı düzenle → Tuş stili).
+    val t = com.bivaydi.premium.core.ui.rememberButtonTokens(com.bivaydi.premium.core.ui.ButtonRole.Secondary)
     Row(
-        modifier.height(m.secondaryTarget).clip(shape).background(p.surfaceElevated).border(1.dp, p.border, shape)
-            .clickable(onClick = onClick).padding(horizontal = 10.dp),
+        modifier.height(m.secondaryTarget)
+            .styledButtonCompat(com.bivaydi.premium.core.ui.ButtonRole.Secondary, m.innerCorner, onClick)
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-        Text(label, style = m.labelStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, null, tint = if (t.accentContent) tint else t.content, modifier = Modifier.size(22.dp))
+        Text(label, style = m.labelStyle(t.content), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -784,11 +787,17 @@ private fun CockpitDock(
 private fun DockButton(
     icon: ImageVector, description: String, p: ApplePalette, m: CarLayoutMetrics, active: Boolean = false, onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(m.innerCorner)
-    val fg by animateColorAsState(if (active) p.blue else p.label, appleSpring(), label = "dockFg")
+    // Yüzey etkin tuş stilinden; etkin → seçili yüzey + mavi simge (etkileşim).
+    val role = if (active) com.bivaydi.premium.core.ui.ButtonRole.Selected else com.bivaydi.premium.core.ui.ButtonRole.Secondary
+    val t = com.bivaydi.premium.core.ui.rememberButtonTokens(role)
+    val fg by animateColorAsState(if (active && t.accentContent) p.blue else t.content, appleSpring(), label = "dockFg")
     Box(
-        Modifier.size(m.secondaryTarget).clip(shape).background(p.surfaceElevated).border(1.dp, if (active) p.blue else p.border, shape)
-            .clickable(onClick = onClick),
+        Modifier.size(m.secondaryTarget).styledButtonCompat(role, m.innerCorner, onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, description, tint = fg, modifier = Modifier.size(26.dp)) }
 }
+
+/** Kokpit tuşları: etkin tuş stili + sürekli köşe (Pro Mono'da keskin). */
+private fun Modifier.styledButtonCompat(
+    role: com.bivaydi.premium.core.ui.ButtonRole, corner: androidx.compose.ui.unit.Dp, onClick: () -> Unit,
+): Modifier = styledButton(role, com.bivaydi.premium.core.ui.ContinuousRoundedShape(corner), onClick)

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.bivaydi.premium.core.ui.PaneTokens
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -79,7 +81,6 @@ fun VodCatalogScreen(
     val syncing by repo.syncing.collectAsStateWithLifecycle()
     val book by repo.resume.book.collectAsStateWithLifecycle()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val cardW = if (landscape) 180.dp else 150.dp
 
     var query by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -97,7 +98,13 @@ fun VodCatalogScreen(
     val rows = remember(items, book) { VodRows.build(items, book) }
     val hero = remember(items) { VodRows.hero(items) }
 
-    Column(modifier.background(VodTheme.Background)) {
+    BoxWithConstraints(modifier.background(VodTheme.Background)) {
+    // Dar bölme (bölünmüşün yarısı): yatay ekranda bile afiş 420dp'lik bölmeyi tamamen kaplıyordu; afiş bölme yüksekliğine
+    // göre sınırlanır, yazı/kart küçülür.
+    val compact = maxWidth < PaneTokens.CompactWidth
+    val cardW = if (landscape && !compact) 180.dp else 150.dp
+    val heroHeight = minOf(if (landscape && !compact) 420.dp else 360.dp, maxHeight * (if (compact) 0.62f else 0.75f))
+    Column(Modifier.fillMaxSize()) {
         // ---- arama çubuğu ----
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
@@ -175,7 +182,8 @@ fun VodCatalogScreen(
                             hero,
                             onPlay = { controller.resumeItem(it) },
                             onDetail = onOpenDetail,
-                            height = if (landscape) 420.dp else 360.dp,
+                            height = heroHeight,
+                            compact = compact,
                         )
                     }
                 }
@@ -215,6 +223,7 @@ fun VodCatalogScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -234,6 +243,7 @@ private fun HeroBanner(
     onPlay: (VodItem) -> Unit,
     onDetail: (VodItem) -> Unit,
     height: androidx.compose.ui.unit.Dp,
+    compact: Boolean = false,
 ) {
     var index by remember { mutableIntStateOf(0) }
     var touch by remember { mutableIntStateOf(0) }
@@ -252,16 +262,23 @@ private fun HeroBanner(
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE607080B), Color(0x6607080B), Color.Transparent))))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, VodTheme.Background))))
                 Column(
-                    Modifier.align(Alignment.BottomStart).padding(start = 40.dp, bottom = 36.dp).widthIn(max = 620.dp),
+                    Modifier.align(Alignment.BottomStart)
+                        .padding(start = if (compact) 24.dp else 40.dp, end = if (compact) 24.dp else 0.dp, bottom = if (compact) 24.dp else 36.dp)
+                        .widthIn(max = 620.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        item.title, style = textStyle(42.sp, FontWeight.Bold, VodTheme.Label), maxLines = 2,
+                        item.title, style = textStyle(if (compact) 28.sp else 42.sp, FontWeight.Bold, VodTheme.Label),
+                        maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(metaLine(item), style = textStyle(16.sp, FontWeight.Medium, VodTheme.Secondary), maxLines = 1)
-                    item.overview?.let {
-                        Text(it, style = textStyle(16.sp, FontWeight.Normal, VodTheme.Secondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        metaLine(item), style = textStyle(16.sp, FontWeight.Medium, VodTheme.Secondary), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    // Kısa afişte özet gizlenir (başlık + düğmeler sığsın).
+                    if (height >= 300.dp) item.overview?.let {
+                        Text(it, style = textStyle(16.sp, FontWeight.Normal, VodTheme.Secondary), maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 6.dp)) {
                         TvButton("Oynat", { onPlay(item) }, icon = Icons.Rounded.PlayArrow, primary = true)

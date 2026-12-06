@@ -583,12 +583,18 @@ fun ArCockpitMapSlot(
 
     val showAr = decision.view == ArView.AR
     val arAlpha by animateFloatAsState(if (showAr) 1f else 0f, tween(500), label = "cockpitAr")
-    val bufferSize = (camState as? DashcamState.Previewing)?.size
+    // Kayıt sürerken de gerçek kare boyutu kullanılır (yalnız Previewing'e bakmak 4:3 kamerada 16:9 varsayıp basık gösteriyordu).
+    val bufferSize = (camState as? DashcamState.Recording)?.size ?: (camState as? DashcamState.Previewing)?.size
+    // TextureView dinleyicisi ilk kompozisyonda kurulur: boyut/dönüş güncel değerden okunmalı (bayat yakalama → yanlış oran).
+    val bufferNow by rememberUpdatedState(bufferSize)
+    val rotationNow by rememberUpdatedState(rotation)
     fun applyTransform() {
         val tv = textureView ?: return
-        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), bufferSize?.width ?: 1920, bufferSize?.height ?: 1080, rotation))
+        if (tv.width <= 0 || tv.height <= 0) return
+        val b = bufferNow
+        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), b?.width ?: 1920, b?.height ?: 1080, rotationNow))
     }
-    LaunchedEffect(textureView, bufferSize) { applyTransform() }
+    LaunchedEffect(textureView, bufferSize, rotation) { applyTransform() }
 
     Box(modifier) {
         map(Modifier.fillMaxSize())

@@ -25,11 +25,13 @@ object IptvCatalog {
 
     private val QUALITY_TAG = Regex("""\(\s*\d{3,4}[pi]\s*\)""", RegexOption.IGNORE_CASE)
     private val BRACKET_TAG = Regex("""\[[^\]]*]""")
+    /** Free-TV işaretleri (Ⓖ bölge engelli, Ⓨ YouTube, Ⓢ SD …). */
+    private val CIRCLED_MARK = Regex("[\\u24B6-\\u24E9]")
     private val SPACES = Regex("""\s+""")
 
     /** "TRT 1 (1080p) [Geo-blocked]" → "TRT 1". */
     fun displayName(raw: String): String =
-        raw.replace(QUALITY_TAG, " ").replace(BRACKET_TAG, " ").replace(SPACES, " ").trim()
+        raw.replace(QUALITY_TAG, " ").replace(BRACKET_TAG, " ").replace(CIRCLED_MARK, " ").replace(SPACES, " ").trim()
             .trim('-', '|', '·', ' ').ifEmpty { raw.trim() }
 
     /** Türkçe harfleri ASCII'ye katlar ve küçültür (İ/I/ı → i, ş → s, ğ → g, ü → u, ö → o, ç → c). */
@@ -56,12 +58,42 @@ object IptvCatalog {
 
     private val KEY_DROP = setOf("hd", "fhd", "sd", "tv-hd", "canli", "live")
 
+    /**
+     * Farklı listelerde farklı yazılan aynı kanallar (katlanmış anahtar → ortak anahtar). Yalnız kesin eşleşmeler;
+     * ortak anahtar mevcut kimliklerden biridir (favoriler / son kanal bozulmasın).
+     */
+    private val KEY_ALIASES = mapOf(
+        "tv 8" to "tv8", "tv 8,5" to "tv8,5", "tv 8.5" to "tv8.5", "trt1" to "trt 1", "trt2" to "trt 2",
+        "haber turk" to "haberturk", "showtv" to "show tv", "startv" to "star tv", "kanald" to "kanal d", "now tv" to "now",
+    )
+
     /** Birleştirme anahtarı: temiz ad, katlanmış; "HD/FHD/SD" sözcükleri ve noktalama sadeleşir. "TRT 1 HD" == "trt 1". */
     fun key(raw: String): String {
         val words = fold(displayName(raw))
             .replace(Regex("""[^a-z0-9,.+&]+"""), " ")
             .trim().split(' ').filter { it.isNotEmpty() && it !in KEY_DROP }
-        return words.joinToString(" ").ifEmpty { fold(raw.trim()) }
+        val k = words.joinToString(" ").ifEmpty { fold(raw.trim()) }
+        return KEY_ALIASES[k] ?: k
+    }
+
+    // ---- adresler ----
+
+    /** Oynatıcının açamayacağı adresler (YouTube/Twitch sayfaları, DASH .mpd): listeye alınmaz. */
+    fun isUnplayableUrl(url: String): Boolean {
+        val u = url.lowercase()
+        val host = runCatching { java.net.URI(url.trim()).host?.lowercase() }.getOrNull() ?: ""
+        if (host == "youtu.be" || host.endsWith("youtube.com") || host.endsWith("twitch.tv")) return true
+        return u.substringBefore('?').substringBefore('#').endsWith(".mpd")
+    }
+
+    /** Tekrar denetimi için adres anahtarı: şema yok sayılır (http ↔ https aynı), alan adı küçük harf, sondaki "/" atılır. */
+    fun urlKey(url: String): String {
+        val t = url.trim()
+        val noScheme = t.substringAfter("://", t)
+        val slash = noScheme.indexOf('/')
+        val host = (if (slash < 0) noScheme else noScheme.substring(0, slash)).lowercase()
+        val rest = if (slash < 0) "" else noScheme.substring(slash)
+        return (host + rest).trimEnd('/')
     }
 
     /** tvg-country yoksa iptv-org tvg-id'sinden ülke: "TRT1.tr@SD" → "tr". */
@@ -134,13 +166,15 @@ object IptvCatalog {
     // ---- birleştirme ----
 
     /**
-     * Kayıtları kanallara birleştirir: aynı anahtar → tek kanal; adresler ilk görülme sırasıyla, tekrarlar atılarak
+     * Kayıtları kanallara birleştirir: aynı anahtar → tek kanal; adresler ilk görülme sırasıyla, tekrarlar ([urlKey]:
+     * http/https farkı dahil) atılarak
      * yedek olarak eklenir ("[Geo-blocked]" / "[Not 24/7]" adresler sona). Logo/grup/ülke ilk dolu değerden.
      * [defaultCountry]: kaynağın ülkesi (ör. tr.m3u → "tr"), kayıt ülke taşımıyorsa kategori için kullanılır.
      */
     fun merge(entries: List<M3uEntry>, defaultCountry: (M3uEntry) -> String? = { null }): List<IptvChannel> {
         class Acc(val key: String, var name: String) {
             val streams = ArrayList<IptvStream>()
+            val urlKeys = HashSet<String>()
             var logo: String? = null
             val groups = LinkedHashSet<String>()
             var country: String? = null
@@ -150,10 +184,11 @@ object IptvCatalog {
         val map = LinkedHashMap<String, Acc>()
         for (e in entries) {
             val name = displayName(e.rawName)
-            if (name.isBlank() || e.url.isBlank()) continue
+            if (name.isBlank() || e.url.isBlank() || isUnplayableUrl(e.url)) continue
             val k = key(e.rawName)
             val acc = map.getOrPut(k) { Acc(k, name) }
-            if (acc.streams.none { it.url == e.url }) {
+            val uk = urlKey(e.url)
+            if (acc.urlKeys.add(uk)) {
                 val tags = fold(e.rawName)
                 acc.streams += IptvStream(
                     url = e.url, userAgent = e.userAgent, referrer = e.referrer,
@@ -178,12 +213,16 @@ object IptvCatalog {
         }
     }
 
-    /** Liste sırası: tercihli ulusal kanallar (PREFERRED_ORDER sırasıyla), sonra kategori sırası; aynı kategoride kaynak sırası. */
-    fun sort(channels: List<IptvChannel>): List<IptvChannel> {
+    /**
+     * Liste sırası: tercihli ulusal kanallar (PREFERRED_ORDER sırasıyla), sonra kategori sırası; aynı kategoride önce
+     * [rank] (sağlık: çalışan 0, bilinmeyen 1, ölü 2), sonra kaynak sırası.
+     */
+    fun sort(channels: List<IptvChannel>, rank: (IptvChannel) -> Int = { 0 }): List<IptvChannel> {
         val pref = PREFERRED_ORDER.withIndex().associate { it.value to it.index }
         return channels.withIndex().sortedWith(
             compareBy<IndexedValue<IptvChannel>> { pref[it.value.id] ?: Int.MAX_VALUE }
                 .thenBy { it.value.category.ordinal }
+                .thenBy { rank(it.value) }
                 .thenBy { it.index },
         ).map { it.value }
     }

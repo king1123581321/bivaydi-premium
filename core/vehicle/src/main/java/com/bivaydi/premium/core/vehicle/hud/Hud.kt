@@ -151,6 +151,36 @@ class HudBroadcaster(private val context: Context) {
         context.packageManager.getPackageInfo(TARGET_PACKAGE, 0); true
     }.getOrDefault(false)
 
+    /**
+     * Alıcının ayrıntılı durumu (yalnız PackageManager sorgusu; hiçbir şey gönderilmez): paket, alıcı sınıfı,
+     * dışa açıklık, istenen izin. Gönderim kuralını değiştirmez.
+     */
+    fun receiverCheck(): HudReceiverCheck = runCatching {
+        val pm = context.packageManager
+        try {
+            pm.getPackageInfo(TARGET_PACKAGE, 0)
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+            return@runCatching HudReceiverCheck(HudReceiverStatus.PACKAGE_MISSING)
+        }
+        val info = try {
+            @Suppress("DEPRECATION")
+            pm.getReceiverInfo(
+                android.content.ComponentName(TARGET_PACKAGE, TARGET_CLASS),
+                android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS,
+            )
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+            return@runCatching HudReceiverCheck(HudReceiverStatus.RECEIVER_MISSING)
+        }
+        val perm = info.permission
+        when {
+            !info.enabled -> HudReceiverCheck(HudReceiverStatus.DISABLED)
+            !info.exported -> HudReceiverCheck(HudReceiverStatus.NOT_EXPORTED)
+            perm != null && context.checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED ->
+                HudReceiverCheck(HudReceiverStatus.PERMISSION_REQUIRED, perm)
+            else -> HudReceiverCheck(HudReceiverStatus.OK)
+        }
+    }.getOrDefault(HudReceiverCheck(HudReceiverStatus.PACKAGE_MISSING))
+
     /** Ayarlar ekranı için: alıcı sürümü ve araç yazılımı. */
     fun diagnostics(): String = buildString {
         val v = runCatching {

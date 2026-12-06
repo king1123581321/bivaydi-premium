@@ -23,6 +23,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,29 +34,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import com.bivaydi.premium.core.ui.ApplePalette
+import com.bivaydi.premium.core.ui.ButtonRole
+import com.bivaydi.premium.core.ui.ButtonStyle
+import com.bivaydi.premium.core.ui.ContinuousRoundedShape
+import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.LocalButtonStyle
+import com.bivaydi.premium.core.ui.MonoCorner
+import com.bivaydi.premium.core.ui.rememberButtonTokens
+import com.bivaydi.premium.core.ui.styledButton
 import com.bivaydi.premium.core.ui.appleMaterial
 import com.bivaydi.premium.core.ui.eyebrow
 import com.bivaydi.premium.core.ui.textStyle
 import com.bivaydi.premium.core.vehicle.model.VehicleState
 
-/** Apple tarzı bölümlü seçici (segmented control). */
+/** Apple tarzı bölümlü seçici (segmented control); seçili kapsül etkin tuş stiliyle çizilir. */
 @Composable
 fun Segmented(p: ApplePalette, options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.clip(RoundedCornerShape(14.dp)).background(p.fill).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selected
-            Text(
-                label,
-                style = textStyle(15.sp, FontWeight.SemiBold, if (on) p.label else p.secondaryLabel),
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(if (on) (if (p.dark) Color(0xFF636366) else Color.White) else Color.Transparent)
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            )
+    CompositionLocalProvider(LocalApplePalette provides p) {
+        val on = rememberButtonTokens(ButtonRole.Selected)
+        val track = if (LocalButtonStyle.current == ButtonStyle.PRO_MONO) MonoCorner else 14.dp
+        Row(
+            modifier.clip(ContinuousRoundedShape(track)).background(p.fill).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEachIndexed { i, label ->
+                val sel = i == selected
+                Text(
+                    label,
+                    style = textStyle(15.sp, FontWeight.SemiBold, if (sel) on.content else p.secondaryLabel),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .styledButton(if (sel) ButtonRole.Selected else ButtonRole.Ghost, ContinuousRoundedShape(10.dp), { onSelect(i) })
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                )
+            }
         }
     }
 }
@@ -83,7 +99,13 @@ fun ClusterDialScreen(
     /** Aracın göstergesinde seçili tasarım mı (true) yoksa yalnız harita mı (false) çizilir. */
     showDesignOnCar: Boolean = false,
     onShowDesignOnCar: (Boolean) -> Unit = {},
+    /** "Kadran rengi duvar kâğıdını izlesin" (null → satır gösterilmez). */
+    followWallpaper: Boolean = true,
+    onFollowWallpaper: ((Boolean) -> Unit)? = null,
+    /** "Göstergeye test görüntüsü gönder": sonucu metin olarak döner (null → düğme gösterilmez). */
+    onTestPattern: (() -> String)? = null,
 ) {
+    var testStatus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         clusterStatus?.let { (ok, text) ->
             Row(
@@ -115,10 +137,23 @@ fun ClusterDialScreen(
             ToggleRow(p, "Ortada araç yerine harita", centerMap, onCenterMap)
         }
         ToggleRow(p, "Aracın göstergesinde seçili tasarımı göster (kapalı: yalnız harita)", showDesignOnCar, onShowDesignOnCar)
+        if (onFollowWallpaper != null) {
+            ToggleRow(p, "Kadran rengi duvar kâğıdını izlesin", followWallpaper, onFollowWallpaper)
+        }
         ToggleRow(p, "CarPlay (DiPlay) bağlanınca göstergeyi ona bırak", yieldToCarPlay, onYieldToCarPlay)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton(p, "Göstergeye yansıt", p.blue, onMirror)
             ActionButton(p, "Göstergeyi CarPlay'e bırak", null, onHandToCarPlay)
+        }
+        if (onTestPattern != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                ActionButton(p, "Göstergeye test görüntüsü gönder", p.orange) { testStatus = onTestPattern() }
+                Text(
+                    testStatus ?: "10 sn parlak desen: göstergede görünüyorsa projeksiyon ulaşıyor",
+                    style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel),
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         Text(
             "CarPlay haritasını göstergeye DiPlay taşır; bu uygulama o sırada göstergeyi boş bırakır. " +
@@ -146,12 +181,17 @@ fun ToggleRow(p: ApplePalette, label: String, value: Boolean, onChange: (Boolean
 
 @Composable
 fun ActionButton(p: ApplePalette, label: String, tint: Color?, onClick: () -> Unit) {
-    Text(
-        label,
-        style = textStyle(16.sp, FontWeight.SemiBold, if (tint != null) Color.White else p.label),
-        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(tint ?: p.fill).clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-    )
+    CompositionLocalProvider(LocalApplePalette provides p) {
+        val role = if (tint != null) ButtonRole.Primary else ButtonRole.Secondary
+        val t = rememberButtonTokens(role, tint)
+        Text(
+            label,
+            style = textStyle(16.sp, FontWeight.SemiBold, t.content),
+            maxLines = 1,
+            modifier = Modifier.styledButton(role, ContinuousRoundedShape(16.dp), onClick, tint = tint)
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+        )
+    }
 }
 
 private val PAINTS = listOf(
@@ -203,6 +243,9 @@ fun LayoutEditorDialog(
                     Segmented(p, listOf("Otomatik", "Gece", "Gündüz"), appearance, onAppearance)
                 }
                 com.bivaydi.premium.core.ui.WallpaperPicker(p, Modifier.fillMaxWidth())
+                // Tuş stili: 8 özgün stil; seçim tüm kontrol tuşlarına anında yansır (bu diyalog dahil).
+                com.bivaydi.premium.core.ui.ButtonStylePicker(p, Modifier.fillMaxWidth())
+                MediaSlotRow(p)
                 if (onDockPosition != null) DockPositionRow(p, dockPosition, onDockPosition)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Araç rengi", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
@@ -222,6 +265,26 @@ fun LayoutEditorDialog(
     }
 }
 
+
+/** "Medya alanı": ana ekrandaki müzik kartının yerine telefon yansıtma kısayolları (CarPlay / Android Auto / DiPlay). */
+@Composable
+private fun MediaSlotRow(p: ApplePalette) {
+    val store = rememberHomeSlotStore()
+    val content by store.content.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Medya alanı", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
+            Segmented(
+                p, listOf("Müzik", "Telefon", "CarPlay", "Android Auto", "DiPlay"),
+                HomeSlotContent.entries.indexOf(content), { store.set(HomeSlotContent.entries[it]) },
+            )
+        }
+        Text(
+            "Ana ekrandaki medya kartının yeri. Telefon: üç kısayol birden. Ana ekranda alana basılı tutarak da değiştirebilirsiniz.",
+            style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel),
+        )
+    }
+}
 
 /** "Dock konumu": Sol / Alt (yalnız yatay ekran) + yayla kayan küçük canlı önizleme. */
 @Composable

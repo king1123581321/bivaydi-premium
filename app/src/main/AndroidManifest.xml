@@ -22,6 +22,11 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- "Ana ekran tuşu bivaydi'yi açsın" (isteğe bağlı, varsayılan kapalı; HOME kategorisi YOK):
+         - SYSTEM_ALERT_WINDOW: Android 10+'da arka plandan etkinlik başlatma muafiyeti (kullanıcı/ADB verir).
+         - RECEIVE_BOOT_COMPLETED: normal izin; alıcı yalnız özellik açıkken etkinleştirilir. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android Automotive CarPropertyManager: YALNIZ OKUMA (hız, vites, sinyal, direksiyon açısı).
          AAOS olmayan DiLink'te bu izinler tanımsızdır ve etkisizdir; araca hiçbir değer yazılmaz. -->
     <uses-permission android:name="android.car.permission.CAR_SPEED" />
@@ -49,6 +54,9 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Not: sistem başlatıcısını bulmak için HOME <intent> sorgusu BİLİNÇLİ OLARAK yok (CI, manifestte HOME dizesini
+             reddeder). Ana ekran tuşu yönlendirmesi başlatıcıyı PackageManager'dan (görünürse) ya da yerel ADB'nin salt
+             okunur "cmd package resolve-activity" çıktısından öğrenir (HomeRedirect.systemLaunchers). -->
         <!-- HUD yayın alıcısı (com.byd.cluster.spi) -->
         <package android:name="com.byd.clusterdebug" />
         <!-- 360° Görüş tanılaması: çevre kameralarını yöneten sistem uygulaması kurulu mu (yalnız varlık sorgusu) -->
@@ -70,6 +78,13 @@
         <intent>
             <action android:name="android.intent.action.DIAL" />
         </intent>
+        <!-- Ana ekran medya alanı → telefon yansıtma kısayolları (yalnız varlık + başlatıcı ekranını açma; komut yok).
+             DiPlay (CarPlay / DiPlay) ve Android Auto alıcı adayları (doğrulanmamış; ProjectionResolver ile aynı liste).
+             Carlinkit (com.carlinkit.*) önekli paketler yukarıdaki MAIN/LAUNCHER sorgusuyla görünür. -->
+        <package android:name="com.shihab.diplay" />
+        <package android:name="com.zjinnova.zlink" />
+        <package android:name="cn.manstep.phonemirrorBox" />
+        <package android:name="com.ts.androidauto" />
         <!-- Şimdi Çalınıyor: Spotify kurulu mu / açılabilir mi (yalnız varlık + başlatma; yayınlar izinsiz alınır) -->
         <package android:name="com.spotify.music" />
         <!-- Bildirim erişimi ayar sayfaları DiLink'te var mı (BYD bazı sürümlerde gizler → ADB yönergesi) -->
@@ -143,6 +158,22 @@
         <service
             android:name=".SentryForegroundService"
             android:exported="false" />
+
+        <!-- Ana ekran tuşu yönlendirmesi (isteğe bağlı). targetSdk 31: foregroundServiceType gerekmez. -->
+        <service
+            android:name=".home.HomeRedirectService"
+            android:exported="false" />
+
+        <!-- Yalnız özellik açıkken HomeRedirect.sync etkinleştirir (kapalıyken açılışta süreç başlatılmaz). -->
+        <receiver
+            android:name=".home.HomeBootReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- "Şimdi Çalınıyor": bildirim erişimi verilirse aktif medya oturumlarını okur (isteğe bağlı) -->
         <service

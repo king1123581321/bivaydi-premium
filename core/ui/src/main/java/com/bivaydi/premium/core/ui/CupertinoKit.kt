@@ -54,6 +54,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -186,23 +202,27 @@ fun CupertinoSegmented(
     val p = LocalApplePalette.current
     val inset = 3.dp
     val outer = if (large) 16.dp else 12.dp
+    // Seçili kapsül etkin tuş stiliyle çizilir (LocalButtonStyle); seçili olmayanlar zeminsiz, yalnız basma tepkisi.
+    val onTokens = rememberButtonTokens(ButtonRole.Selected)
+    val track = LocalButtonStyle.current.let { if (it == ButtonStyle.PRO_MONO) MonoCorner else outer }
     Row(
-        modifier.clip(RoundedCornerShape(outer)).background(p.fill).padding(inset),
+        modifier.clip(ContinuousRoundedShape(track)).background(p.fill).padding(inset),
         horizontalArrangement = Arrangement.spacedBy(inset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.clip(RoundedCornerShape(outer - inset))
-                    .background(if (on) (if (p.dark) Color(0xFF636366) else Color.White) else Color.Transparent)
-                    .clickable { onSelect(i) }
+                Modifier.styledButton(
+                    if (on) ButtonRole.Selected else ButtonRole.Ghost, ContinuousRoundedShape(outer - inset), { onSelect(i) },
+                    semanticRole = androidx.compose.ui.semantics.Role.Tab,
+                )
                     .then(if (large) Modifier.height(TouchTarget - inset * 2).padding(horizontal = 28.dp) else Modifier.padding(horizontal = 14.dp, vertical = 8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    style = textStyle(if (large) 17.sp else 14.sp, FontWeight.SemiBold, if (on) p.label else p.secondaryLabel),
+                    style = textStyle(if (large) 17.sp else 14.sp, FontWeight.SemiBold, if (on) onTokens.content else p.secondaryLabel),
                     maxLines = 1,
                 )
             }
@@ -211,9 +231,98 @@ fun CupertinoSegmented(
 }
 
 /**
- * Yuvarlak simge düğmesi; varsayılan boyut [TouchTarget] (64dp).
- * [filled] = birincil eylem (ör. Oynat): AccentPrimary (mavi = etkileşim) dolu daire, beyaz simge; spec 64–72dp.
- * Diğerleri = ikincil eylem: SurfaceElevated daire (spec ≥56dp, bkz. [SecondaryTouchTarget]).
+ * Dar alanlar için segment yerine menü kapsülü (iOS "pull-down" düğmesi): seçili etiket + aşağı ok; dokununca altında
+ * cam bir seçenek listesi açılır (satırlar [PaneTokens.MenuRowHeight] ≥56dp, seçili satır mavi + onay işareti).
+ * Zemin/cam çağıranın [modifier]'ından gelir (ör. `liquidGlass`). [leading] verilirse etiketin solunda küçük simge.
+ */
+@Composable
+fun CupertinoMenuButton(
+    options: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    leading: ImageVector? = null,
+    contentDescription: String? = null,
+    /** Ekranın altındaki satırlarda menü düğmenin ÜSTÜNE açılır. */
+    openAbove: Boolean = false,
+) {
+    val p = LocalApplePalette.current
+    var open by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    Box(modifier) {
+        Row(
+            Modifier.height(PaneTokens.MenuRowHeight)
+                .clickable { open = true }
+                .padding(start = 18.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (leading != null) Icon(leading, contentDescription, tint = p.secondaryLabel, modifier = Modifier.size(20.dp))
+            Text(options.getOrElse(selected) { "" }, style = textStyle(16.sp, FontWeight.SemiBold, p.label), maxLines = 1)
+            Icon(Icons.Rounded.ExpandMore, null, tint = p.secondaryLabel, modifier = Modifier.size(22.dp))
+        }
+        if (open) {
+            val shift = with(density) { (PaneTokens.MenuRowHeight + PaneTokens.MenuGap).roundToPx() }
+            Popup(
+                alignment = if (openAbove) Alignment.BottomEnd else Alignment.TopEnd,
+                offset = IntOffset(0, if (openAbove) -shift else shift),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Column(
+                    Modifier.widthIn(min = PaneTokens.MenuMinWidth).width(IntrinsicSize.Max)
+                        .appleMaterial(p, PaneTokens.MenuCorner),
+                ) {
+                    options.forEachIndexed { i, label ->
+                        val on = i == selected
+                        Row(
+                            Modifier.fillMaxWidth().height(PaneTokens.MenuRowHeight)
+                                .clickable { open = false; onSelect(i) }
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                label, style = textStyle(17.sp, FontWeight.Medium, if (on) p.blue else p.label),
+                                maxLines = 1, modifier = Modifier.weight(1f),
+                            )
+                            // Onay işareti yeri her satırda ayrılır: seçim değişince genişlik oynamaz.
+                            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                                if (on) Icon(Icons.Rounded.Check, "Seçili", tint = p.blue, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        if (i < options.lastIndex) {
+                            Box(Modifier.fillMaxWidth().padding(start = 20.dp).height(1.dp).background(p.separator))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Yatay kaydırılan satırın (çipler) kenarlarını yumuşakça soldurur: içerik kesik değil, "devamı var" görünür.
+ * [start]/[end]: o kenarda daha içerik varsa true (ör. `listState.canScrollBackward/Forward`).
+ */
+fun Modifier.horizontalFadeEdges(start: Boolean, end: Boolean, width: Dp = PaneTokens.FadeEdge): Modifier =
+    this.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        val w = width.toPx().coerceAtMost(size.width / 3f)
+        if (start) drawRect(
+            Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w),
+            topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = BlendMode.DstIn,
+        )
+        if (end) drawRect(
+            Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
+            topLeft = Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height), blendMode = BlendMode.DstIn,
+        )
+    }
+
+/**
+ * Yuvarlak simge düğmesi; varsayılan boyut [TouchTarget] (64dp). Yüzey etkin tuş stilinden ([LocalButtonStyle]).
+ * [filled] = birincil eylem (ör. Oynat): her stilde mavi (etkileşim) ya da [tint]; spec 64–72dp.
+ * Diğerleri = ikincil eylem (spec ≥56dp, bkz. [SecondaryTouchTarget]). Basınca yayla 0.94'e küçülür.
  */
 @Composable
 fun RoundIconButton(
@@ -224,21 +333,14 @@ fun RoundIconButton(
     size: Dp = TouchTarget,
     filled: Boolean = false,
     enabled: Boolean = true,
+    tint: Color? = null,
 ) {
     val p = LocalApplePalette.current
-    val bg = when {
-        filled && enabled -> p.blue
-        filled -> p.fill
-        else -> p.surfaceElevated
-    }
-    val fg = when {
-        !enabled -> p.tertiaryLabel
-        filled -> Color.White
-        else -> p.label
-    }
+    val role = if (filled && enabled) ButtonRole.Primary else ButtonRole.Secondary
+    val t = rememberButtonTokens(role, tint)
+    val fg = if (!enabled) p.tertiaryLabel else t.content
     Box(
-        modifier.size(size).clip(CircleShape).background(bg)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+        modifier.size(size).styledButton(role, CircleShape, onClick, enabled = enabled, tint = tint),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription, tint = fg, modifier = Modifier.size(size * 0.5f)) }
 }
@@ -259,7 +361,7 @@ fun StatusGlyph(icon: ImageVector, tint: Color, size: Dp = 88.dp) {
 }
 
 /**
- * Dolgu (birincil) ya da gri (ikincil) düğme.
+ * Dolgu (birincil) ya da ikincil kapsül düğme; yüzey etkin tuş stilinden ([LocalButtonStyle]).
  * [modifier] ile boyut verilebilir (ör. araçta ≥64dp dokunma hedefi: `Modifier.height(TouchTarget)`); etiket ortalanır.
  */
 @Composable
@@ -272,22 +374,21 @@ fun PillButton(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalApplePalette.current
-    val bg = when {
-        !enabled -> p.fill
-        primary -> tint ?: p.blue
-        else -> p.fill
+    val role = if (primary && enabled) ButtonRole.Primary else ButtonRole.Secondary
+    val t = rememberButtonTokens(role, tint)
+    val fg = when {
+        !enabled -> p.tertiaryLabel
+        role == ButtonRole.Primary -> t.content
+        // Nötr ikincil yüzeyde etiket eylem renginde (mavi ya da çağıranın tonu, ör. kırmızı "Sil").
+        t.accentContent -> tint ?: p.blue
+        else -> t.content
     }
     Box(
-        modifier.clip(RoundedCornerShape(50)).background(bg)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+        modifier.styledButton(role, RoundedCornerShape(50), onClick, enabled = enabled, tint = tint)
             .padding(horizontal = 22.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            style = textStyle(16.sp, FontWeight.SemiBold, if (primary && enabled) Color.White else if (enabled) (tint ?: p.blue) else p.tertiaryLabel),
-            maxLines = 1, softWrap = false,
-        )
+        Text(label, style = textStyle(16.sp, FontWeight.SemiBold, fg), maxLines = 1, softWrap = false)
     }
 }
 

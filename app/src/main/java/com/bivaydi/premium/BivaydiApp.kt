@@ -103,6 +103,8 @@ class BivaydiApp : Application() {
         com.bivaydi.premium.memory.MemoryCleaner.get(this).start()
         // Uygulama içi yerel ADB: daha önce araç ekranında onaylandıysa sessizce (pencere açmadan) bağlan.
         com.bivaydi.premium.core.vehicle.adb.LocalAdb.get(this).autoConnect()
+        // "Ana ekran tuşu bivaydi'yi açsın" (varsayılan kapalı): açık + izinler tamamsa yönlendirme servisini başlat.
+        com.bivaydi.premium.home.HomeRedirect.sync(this)
         // Şimdi Çalınıyor: bildirim erişimi olmadan Spotify yayınlarını dinle (Spotify'da "Cihaz yayın durumu" açıksa)
         // ve medya tuşları için bağlamı bağla.
         com.bivaydi.premium.feature.media.SpotifyBridge.start(this)

@@ -97,13 +97,26 @@ class IptvPlayerController(
 
     init {
         main.launch {
-            repository.channels.collect { list ->
+            // Tüm liste (gizlenen ölüler dahil): çalan kanal listeden gizlense de güncel kalır.
+            repository.allChannels.collect { list ->
                 if (list.isEmpty()) return@collect
                 // Yenilenen listede aynı kanal (aynı kimlik) varsa güncel adreslerle değiştir (çalan akışa dokunmadan).
-                _state.value.channel?.let { cur -> list.firstOrNull { it.id == cur.id }?.let { fresh -> _state.update { it.copy(channel = fresh) } } }
+                // Adres sırası sağlığa göre değişebilir: çalan adresin yeni sırası bulunur; bulunamazsa eski kayıt kalır.
+                _state.value.channel?.let { cur ->
+                    list.firstOrNull { it.id == cur.id }?.takeIf { it != cur }?.let { fresh ->
+                        val curUrl = cur.streams.getOrNull(urlIndex)?.url
+                        val idx = if (curUrl == null) -1 else fresh.streams.indexOfFirst { it.url == curUrl }
+                        if (idx >= 0) {
+                            urlIndex = idx
+                            _state.update { it.copy(channel = fresh) }
+                        } else if (!_state.value.active) {
+                            _state.update { it.copy(channel = fresh) } // oturum kapalı: sonraki açılış güncel adreslerle
+                        }
+                    }
+                }
                 if (pendingAutoplay) {
                     pendingAutoplay = false
-                    pickInitial(list)?.let { play(it, userInitiated = false) }
+                    pickInitial(repository.channels.value.ifEmpty { list })?.let { play(it, userInitiated = false) }
                 }
             }
         }
@@ -118,7 +131,7 @@ class IptvPlayerController(
     fun ensurePlaying() {
         repository.start()
         if (_state.value.active) return
-        val list = repository.channels.value
+        val list = repository.channels.value.ifEmpty { repository.allChannels.value }
         val first = pickInitial(list)
         if (first == null) {
             pendingAutoplay = true
@@ -248,7 +261,10 @@ class IptvPlayerController(
         probeJob?.cancel()
         retries = 0
         triedInChain.clear()
-        _state.value.channel?.let { repository.clearDead(it.id) }
+        _state.value.channel?.let { ch ->
+            ch.streams.getOrNull(urlIndex)?.let { repository.recordPlayback(it.url, ok = true) }
+            repository.clearDead(ch.id)
+        }
         _state.update { it.copy(alive = true, status = null, failedAll = false) }
     }
 
@@ -258,6 +274,11 @@ class IptvPlayerController(
         retryJob?.cancel()
         val action = policy.decide(kind, retries, urlIndex, ch.streams.size, isOnline())
         Log.i(TAG, "${ch.name} #$urlIndex: $kind → $action")
+        // Çevrimiçiyken bırakılan adres ölü öğrenilir (denetçi 24 sa sonra yeniden dener). Kayıt eylemden SONRA yazılır:
+        // yeniden sıralanan liste hemen yayımlanır ve urlIndex eşlemesi yeni adrese göre yapılmalı.
+        val abandonedUrl = if (action is FailoverAction.NextUrl || action == FailoverAction.NextChannel) {
+            ch.streams.getOrNull(urlIndex)?.url
+        } else null
         when (action) {
             FailoverAction.Reload -> player?.let { p ->
                 p.seekToDefaultPosition()
@@ -291,8 +312,10 @@ class IptvPlayerController(
             FailoverAction.NextChannel -> {
                 repository.markDead(ch.id)
                 triedInChain += ch.id
+                // Tüm listede ara: az önce ölü işaretlenen kanal görünür listeden düşmüş olabilir (konum kaybolmasın);
+                // ölüler [repository.dead] ile zaten atlanır.
                 val next = ChannelPicker.neighbor(
-                    repository.channels.value, ch.id, +1, repository.dead.value, System.currentTimeMillis(), skip = triedInChain,
+                    repository.allChannels.value, ch.id, +1, repository.dead.value, System.currentTimeMillis(), skip = triedInChain,
                 )
                 if (next == null || triedInChain.size >= MAX_AUTO_SKIPS) {
                     player?.stop()
@@ -302,6 +325,7 @@ class IptvPlayerController(
                 }
             }
         }
+        abandonedUrl?.let { repository.recordPlayback(it, ok = false) }
     }
 
     override val listener: Player.Listener = object : Player.Listener {

@@ -107,6 +107,20 @@ fun ClusterHudControlScreen(
     val assistCollision by settings.assistCollisionWarning.collectAsState()
     val assistLeadDeparted by settings.assistLeadDeparted.collectAsState()
     val active by manager.active.collectAsState()
+    val followWallpaper by settings.clusterFollowWallpaper.collectAsState()
+    val diag by ClusterDiagnostics.state.collectAsState()
+    val hudLink by com.bivaydi.premium.core.vehicle.hud.HudLinkStatus.state.collectAsState()
+    val receiverCheck = remember(broadcast) { hud.receiverCheck() }
+    val testUntil by ClusterTestPattern.until.collectAsState()
+    var testNow by remember { androidx.compose.runtime.mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    androidx.compose.runtime.LaunchedEffect(testUntil) {
+        while (true) {
+            testNow = SystemClock.elapsedRealtime()
+            if (!ClusterTestPattern.isActive(testUntil, testNow)) break
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    var testStatus by remember { mutableStateOf<String?>(null) }
     val layout = ClusterLayout.entries.getOrElse(layoutIdx) { ClusterLayout.MAP }
     val profile = ClusterSizeProfile.entries.getOrElse(profileIdx) { ClusterSizeProfile.INCH_10_25 }
 
@@ -174,7 +188,9 @@ fun ClusterHudControlScreen(
                 displays.forEachIndexed { i, d ->
                     GroupedRow(
                         title = "Ekran #${d.displayId} · ${d.name}",
-                        subtitle = "${d.width}×${d.height}" + (if (d.isPresentation) " · Presentation" else "") + (if (d.rank <= 1) " · Önerilen" else ""),
+                        subtitle = "${d.width}×${d.height}" + (if (d.isPresentation) " · Presentation" else "") +
+                            (if (d.isOn) "" else " · kapalı") + " · yerleşim ${ClusterDisplayRanking.layoutFor(d.name, layout).suffix}" +
+                            (if (d.rank <= 1) " · Önerilen" else ""),
                         icon = Icons.Rounded.Speed, iconTint = if (d.rank <= 1) pal.green else pal.indigo,
                         divider = i < displays.lastIndex || active != null,
                         trailing = { PillButton("Yansıt", { manager.show(d.displayId, layout, profile, fps, projectedContent) }, primary = true) },
@@ -187,15 +203,26 @@ fun ClusterHudControlScreen(
                             is ShowResult.ViaActivity -> "Yansıtılıyor (etkinlik) → #${r.displayId}"
                             is ShowResult.Failed -> "Başarısız"
                         },
-                        subtitle = (r as? ShowResult.Failed)?.message,
+                        subtitle = (r as? ShowResult.Failed)?.message ?: ClusterDiagnostics.line(diag).ifBlank { null },
                         icon = Icons.Rounded.Cast, iconTint = if (r is ShowResult.Failed) pal.red else pal.green,
                         divider = false,
                         trailing = { PillButton("Durdur", { manager.dismiss() }) },
                     )
                 }
                 if (displays.isEmpty() && active == null) {
-                    GroupedRow("Ekranları yeniden tara", icon = Icons.Rounded.Refresh, iconTint = pal.blue, divider = false, onClick = { refreshKey++ })
+                    GroupedRow("Ekranları yeniden tara", icon = Icons.Rounded.Refresh, iconTint = pal.blue, onClick = { refreshKey++ })
                 }
+                val testing = ClusterTestPattern.isActive(testUntil, testNow)
+                GroupedRow(
+                    "Göstergeye test görüntüsü gönder",
+                    subtitle = if (testing) "Gösteriliyor · ${ClusterTestPattern.secondsLeft(testUntil, testNow)} sn — göstergede renkli çubuklar görünüyor mu?"
+                    else testStatus ?: "10 sn parlak desen: projeksiyonun göstergeye ulaştığını doğrular",
+                    icon = Icons.Rounded.Cast, iconTint = pal.orange, divider = false,
+                    onClick = {
+                        testStatus = startClusterTestPattern(manager, layout, profile, fps, projectedContent)
+                        refreshKey++
+                    },
+                )
             }
             GroupedSection(header = "Yerleşim ve boyut") {
                 GroupedRow("Yerleşim", trailing = {
@@ -204,9 +231,11 @@ fun ClusterHudControlScreen(
                 GroupedRow("Boyut profili", trailing = {
                     CupertinoSegmented(ClusterSizeProfile.entries.map { it.label }, profile.ordinal, { settings.setClusterProfile(it) })
                 })
-                GroupedRow("Kare hızı", divider = false, trailing = {
+                GroupedRow("Kare hızı", trailing = {
                     CupertinoSegmented(listOf("30 FPS", "60 FPS"), if (fps >= 60) 1 else 0, { settings.setProjectionFps(if (it == 1) 60 else 30) })
                 })
+                GroupedRow("Kadran rengi duvar kâğıdını izlesin", subtitle = "Koyu/açık ton ve vurgu rengi duvar kâğıdından · yalnız ekran",
+                    divider = false, trailing = { CupertinoSwitch(followWallpaper, settings::setClusterFollowWallpaper) })
             }
             GroupedSection(
                 header = "Ekran HUD",
@@ -229,9 +258,21 @@ fun ClusterHudControlScreen(
                     "sokak adı gönderilir; araç kontrolü yoktur. Yalnız DiLink 5.1 / Android 13'ün bir sürümünde doğrulandı; " +
                     "sizin yazılımınızda denenmedi. Sorun görürseniz kapatın. " + hud.diagnostics(),
             ) {
-                GroupedRow("Aracın HUD'una gönder (deneysel)", subtitle = "Alıcı ${HudBroadcaster.TARGET_PACKAGE}: " + if (hud.isReceiverInstalled()) "kurulu" else "bulunamadı",
+                GroupedRow("Aracın HUD'una gönder (deneysel)", subtitle = com.bivaydi.premium.core.vehicle.hud.HudLinkStatus.receiverText(receiverCheck),
                     icon = Icons.Rounded.Navigation, iconTint = pal.orange,
                     trailing = { CupertinoSwitch(broadcast, settings::setHudBroadcastEnabled) })
+                // Durum: kapalı / açık ama rota yok / gönderiliyor / alıcı yok (HUD döngüsü her saniye yazar).
+                val linkState = if (!broadcast) com.bivaydi.premium.core.vehicle.hud.HudLinkState.Off else hudLink
+                GroupedRow(
+                    "Durum", subtitle = com.bivaydi.premium.core.vehicle.hud.HudLinkStatus.text(linkState),
+                    icon = Icons.Rounded.Speed,
+                    iconTint = when (linkState) {
+                        com.bivaydi.premium.core.vehicle.hud.HudLinkState.Sending -> pal.green
+                        com.bivaydi.premium.core.vehicle.hud.HudLinkState.Off -> pal.gray
+                        com.bivaydi.premium.core.vehicle.hud.HudLinkState.NoRoute -> pal.blue
+                        else -> pal.red
+                    },
+                )
                 GroupedRow(
                     "Test talimatı gönder", subtitle = sendStatus, icon = Icons.Rounded.Send, iconTint = pal.blue, divider = false,
                     onClick = if (!broadcast) null else ({
@@ -364,4 +405,29 @@ private fun arrowHead(scope: androidx.compose.ui.graphics.drawscope.DrawScope, t
             drawPath(p, color)
         }
     }
+}
+
+/**
+ * Test desenini başlatır; gösterge bağlı değilse önce en uygun ekrana bağlanır. Dönen metin ayarlar satırında görünür.
+ */
+fun startClusterTestPattern(
+    manager: ClusterPresentationManager,
+    layout: ClusterLayout,
+    profile: ClusterSizeProfile,
+    fps: Int,
+    content: @Composable () -> Unit,
+): String {
+    var connected = manager.liveDisplayId()
+    if (connected == null) {
+        val all = manager.listDisplays(layout)
+        val best = all.firstOrNull { it.rank <= 3 } ?: all.firstOrNull()
+            ?: return "Gösterge ekranı yok: direksiyondan \"Full/Small screen navi\" seçip yeniden deneyin"
+        when (val r = manager.show(best.displayId, layout, profile, fps, content)) {
+            is ShowResult.Failed -> return "Bağlanılamadı: ${r.message}"
+            is ShowResult.ViaPresentation -> connected = r.displayId
+            is ShowResult.ViaActivity -> connected = r.displayId
+        }
+    }
+    ClusterTestPattern.start(SystemClock.elapsedRealtime())
+    return "Gönderildi → ekran #$connected"
 }

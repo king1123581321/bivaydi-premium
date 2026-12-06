@@ -20,12 +20,21 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import com.bivaydi.premium.core.vehicle.model.GpsSample
 
-private class PanelBridge(private val main: Handler, private val onReady: () -> Unit) {
+private class PanelBridge(
+    private val main: Handler,
+    private val onReady: () -> Unit,
+    private val onTile: () -> Unit = {},
+) {
     @JavascriptInterface fun onReady() { main.post { onReady() } }
+    /** İlk harita karosu yüklendi (map.html); gösterge penceresinin "harita çiziyor" sinyali. */
+    @JavascriptInterface fun onTileLoaded() { main.post { onTile() } }
     @JavascriptInterface fun onMapTap(lat: Double, lon: Double) = Unit
     @JavascriptInterface fun onStationRoute(index: Int) = Unit
     @JavascriptInterface fun onFollowChanged(f: Boolean) = Unit
 }
+
+/** [com.bivaydi.premium.core.ui.LocalMapFrameReporter] kaynak adı: Leaflet WebView haritası. */
+const val MAP_SOURCE_LEAFLET = "leaflet"
 
 /** `[[enlem,boylam],…]` — haritanın `bv.setHazards` girdisi (en fazla 500 nokta). */
 internal fun hazardsJson(points: List<Pair<Double, Double>>): String =
@@ -61,6 +70,8 @@ private fun MapPanelLive(
 ) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
+    // Gösterge penceresi dinliyorsa: ilk karo + WebView'in o kareyi gerçekten çizmesi → "harita hazır".
+    val frameReporter by androidx.compose.runtime.rememberUpdatedState(com.bivaydi.premium.core.ui.LocalMapFrameReporter.current)
     fun js(code: String) { web?.evaluateJavascript("window.bv && $code", null) }
 
     LaunchedEffect(ready, hazards) { if (ready) js("bv.setHazards && bv.setHazards(${hazardsJson(hazards)})") }
@@ -81,7 +92,12 @@ private fun MapPanelLive(
         val g = gps ?: return@LaunchedEffect
         if (ready) js("bv.setPosition(${g.latitude}, ${g.longitude}, ${g.accuracyM}, true)")
     }
-    DisposableEffect(Unit) { onDispose { web?.destroy(); web = null } }
+    DisposableEffect(Unit) {
+        onDispose {
+            frameReporter?.invoke(MAP_SOURCE_LEAFLET, false)
+            web?.destroy(); web = null
+        }
+    }
 
     AndroidView(
         modifier = modifier,
@@ -94,10 +110,21 @@ private fun MapPanelLive(
                     else if (day) 0xFFF2F2F7.toInt() else 0xFF000000.toInt(),
                 )
                 addJavascriptInterface(
-                    PanelBridge(Handler(Looper.getMainLooper())) {
-                        ready = true
-                        js("bv.setPanel($zoom)")
-                    },
+                    PanelBridge(
+                        Handler(Looper.getMainLooper()),
+                        onReady = {
+                            ready = true
+                            js("bv.setPanel($zoom)")
+                        },
+                        onTile = {
+                            val view = web
+                            if (view != null) {
+                                view.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                                    override fun onComplete(requestId: Long) { frameReporter?.invoke(MAP_SOURCE_LEAFLET, true) }
+                                })
+                            }
+                        },
+                    ),
                     "BivaydiBridge",
                 )
                 val loader = WebViewAssetLoader.Builder()

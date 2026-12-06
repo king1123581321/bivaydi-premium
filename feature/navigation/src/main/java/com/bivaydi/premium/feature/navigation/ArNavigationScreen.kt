@@ -65,6 +65,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bivaydi.premium.core.ui.DiLinkColors
 import com.bivaydi.premium.core.ui.CupertinoSegmented
+import com.bivaydi.premium.core.ui.CupertinoMenuButton
+import com.bivaydi.premium.core.ui.MinLabelSize
+import com.bivaydi.premium.core.ui.PaneTokens
+import com.bivaydi.premium.core.ui.SecondaryTouchTarget
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.text.style.TextOverflow
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -270,11 +285,15 @@ fun ArNavigationScreen(
     LaunchedEffect(horizon) { vision.horizonFraction = horizon }
     var textureView by remember { mutableStateOf<TextureView?>(null) }
     val bufferSize = (camState as? DashcamState.Recording)?.size ?: (camState as? DashcamState.Previewing)?.size
+    // Center-crop, en-boy korumalı (CameraFit). TextureView dinleyicisi (boyut değişimi) ilk kompozisyonda kurulur: kare boyutu
+    // ve dönüş güncel durumdan okunmalı; yoksa bölme/yerleşim değişince bayat 1920×1080/0° ile basık ya da şeritli görünür.
+    val bufferNow by rememberUpdatedState(bufferSize)
+    val rotationNow by rememberUpdatedState(rotation)
     fun applyTransform() {
         val tv = textureView ?: return
-        val bw = bufferSize?.width ?: 1920
-        val bh = bufferSize?.height ?: 1080
-        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), bw, bh, rotation))
+        if (tv.width <= 0 || tv.height <= 0) return // yerleşim yok: kimlik matrisi (gerilmiş görüntü) yazılmasın
+        val b = bufferNow
+        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), b?.width ?: 1920, b?.height ?: 1080, rotationNow))
     }
     LaunchedEffect(textureView, rotation, bufferSize) { applyTransform() }
     // Kamera sahipliği (DashcamLoopController): bu ekran kamerayı kendi jetonuyla açar ve yalnız kendi oturumunu kapatır.
@@ -310,6 +329,18 @@ fun ArNavigationScreen(
 
     BoxWithConstraints(modifier.clip(RoundedCornerShape(28.dp)).background(Color.Black)) {
         val wide = maxWidth > maxHeight
+        // Dar bölme (bölünmüş ekranın yarısı / dikey): görünüm seçici menü kapsülüne iner, manevra kartı en çok %60,
+        // alt çubuk kısa metriklerle; harita/ufuk düğmeleri çubuğun üstüne ve sola alınır (üst üste binme yok).
+        val compact = maxWidth < PaneTokens.CompactWidth
+        val narrow = maxWidth < PaneTokens.NarrowWidth
+        val cardMax = minOf(
+            if (compact) minOf(maxWidth * PaneTokens.CardMaxFraction, maxWidth - 16.dp * 2 - 12.dp - PaneTokens.MenuButtonReserve)
+            else 520.dp,
+            // Üst ortadaki çoklu görev noktaları ve "Kilitler kapalı" rozetine değmesin.
+            maxWidth / 2 - PaneTokens.TopCenterClearance / 2 - 16.dp,
+        ).coerceAtLeast(PaneTokens.CardMinWidth)
+        // Alt çubuğun bölme altından kapladığı pay (dış boşluk + çubuk + aralık); sağ alt katmanlar bunun üstünde durur.
+        val barReserve = 16.dp + SecondaryTouchTarget + 16.dp + 16.dp
 
         // 1) Canlı kamera
         AndroidView(
@@ -365,14 +396,17 @@ fun ArNavigationScreen(
             auto = arAuto, state = state, controller = c, textureView = { textureView },
             hasCamera = camId != null, cameraError = camState is DashcamState.Error, cameraKey = camId to recording,
             horizon = horizon, yawFraction = if (simulated) 0f else yawOffset, laneShiftM = laneShiftM,
-            vision = visionResult, day = mapDay, wide = wide, modifier = Modifier.fillMaxSize(),
+            // Dar bölmede alt çubuk neredeyse tam genişlik: AR düğmesi çubuğun üstünde dursun (wide=false → 132dp yukarıda).
+            vision = visionResult, day = mapDay, wide = wide && !compact, modifier = Modifier.fillMaxSize(),
         )
 
         // 1b) Görüntü YZ katmanı (kameranın üstünde, manevra kartının altında)
         if (!simulated && arMode != 1 && !autoMode) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
         if (arMode != 1) VisionStatusChip(
             visionModel, visionResult, cameraLive = !simulated, status = visionStatus,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 104.dp),
+            // Sol alt, alt çubuğun hemen üstü; tek satır, bölmenin yarısını geçmez (sağ alttaki mini haritaya değmez).
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = barReserve)
+                .widthIn(max = maxWidth * 0.5f),
         )
 
         // 2) AR katmanı (yalnız kamera görünürken)
@@ -422,6 +456,7 @@ fun ArNavigationScreen(
             if (!autoMode || arAuto.view == ArView.MAP) ManeuverCard(
                 ins, hasRoute = c.route != null || demoFrame != null, status = c.status, gpsReady = g != null || demoFrame != null,
                 onOpenMap = onOpenMap, lanes = demoFrame?.lanes ?: c.liveLanes,
+                maxWidth = cardMax, compact = compact,
             )
         }
 
@@ -431,15 +466,28 @@ fun ArNavigationScreen(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Görünüm: Kamera · 3D · Hibrit (kalıcı)
-            CupertinoSegmented(
-                options = listOf("Kamera", "3D", "Hibrit", if (wide) "Otomatik" else "Oto"),
-                selected = arMode,
-                onSelect = { m -> arMode = m; arPrefs.edit().putInt("ar_mode", m).apply() },
-                modifier = Modifier.liquidGlass(16.dp),
-                large = wide, // dikeyde dar: manevra kartıyla çakışmasın
-            )
-            c.speedLimitKmh?.let { SpeedLimitSign(it, over = state.displaySpeedKmh > it * 1.05f) }
+            // Görünüm: Kamera · 3D · Hibrit · Otomatik (kalıcı). Dar bölmede segment yerine tek "mod" menü kapsülü:
+            // 4 seçenekli büyük segment (~445dp) manevra kartının üstüne biniyordu.
+            val selectMode: (Int) -> Unit = { m -> arMode = m; arPrefs.edit().putInt("ar_mode", m).apply() }
+            if (compact) {
+                CupertinoMenuButton(
+                    options = listOf("Kamera", "3D Harita", "Hibrit", "Otomatik"),
+                    selected = arMode,
+                    onSelect = selectMode,
+                    leading = Icons.Rounded.Layers,
+                    contentDescription = "Görünüm",
+                    modifier = Modifier.liquidGlass(SecondaryTouchTarget / 2),
+                )
+            } else {
+                CupertinoSegmented(
+                    options = listOf("Kamera", "3D", "Hibrit", if (wide) "Otomatik" else "Oto"),
+                    selected = arMode,
+                    onSelect = selectMode,
+                    modifier = Modifier.liquidGlass(16.dp),
+                    large = wide,
+                )
+            }
+            c.speedLimitKmh?.let { SpeedLimitSign(it, over = state.displaySpeedKmh > it * 1.05f, size = if (compact) 64.dp else 78.dp) }
             if (!state.isDemo && c.route != null) {
                 ChargePlanner.advise(c.remainingM / 1000.0, state.snapshot.rangeKm?.toDouble())?.let { a ->
                     val (txt, col) = when (a) {
@@ -448,7 +496,7 @@ fun ArNavigationScreen(
                         ChargePlanner.Advice.CHARGE_NEEDED -> "Şarj gerekli" to DiLinkColors.Red
                     }
                     Text(
-                        txt, color = col, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        txt, color = col, fontSize = MinLabelSize, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         modifier = Modifier.liquidGlass(14.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
@@ -461,23 +509,27 @@ fun ArNavigationScreen(
                 else -> if (camId == null) "Kamera bulunamadı" else "Kamera açılıyor…"
             }
             Text(
-                recText, fontSize = 12.sp, maxLines = 2,
+                recText, fontSize = MinLabelSize, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = if (rec is DashcamState.Recording) DiLinkColors.Red else DiLinkColors.TextSecondary,
-                modifier = Modifier.widthIn(max = 260.dp).liquidGlass(12.dp).padding(horizontal = 10.dp, vertical = 5.dp),
+                // Dar bölmede menü kapsülünün genişliğini aşmaz (sola, manevra kartına taşmasın).
+                modifier = Modifier.widthIn(max = if (compact) PaneTokens.MenuButtonReserve else 260.dp)
+                    .liquidGlass(12.dp).padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
 
         // 4) Alt: ETA · kalan km · GPS hızı + kontroller
+        // Dar bölmede kompakt: daha küçük rakamlar, yalnız varış · km · hız; düğmeler yalnız simge (≥56dp).
         Row(
-            Modifier.align(Alignment.BottomStart).padding(16.dp).liquidGlass(26.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+            Modifier.align(Alignment.BottomStart).padding(16.dp).liquidGlass(26.dp)
+                .padding(horizontal = if (compact) 14.dp else 18.dp, vertical = if (compact) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 22.dp),
         ) {
             val eta = c.etaMs()?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) } ?: "--:--"
-            Metric(eta, "varış")
-            Metric(if (c.route != null) "%.1f".format(c.remainingM / 1000) else "—", "km")
-            Metric(if (c.route != null) "${(c.remainingS / 60).toInt()}" else "—", "dk")
-            Metric("${state.displaySpeedKmh.toInt()}", "km/s", big = true)
+            Metric(eta, "varış", compact = compact)
+            if (!narrow) Metric(if (c.route != null) "%.1f".format(c.remainingM / 1000) else "—", "km", compact = compact)
+            if (!compact) Metric(if (c.route != null) "${(c.remainingS / 60).toInt()}" else "—", "dk")
+            Metric("${state.displaySpeedKmh.toInt()}", "km/s", big = true, compact = compact)
             if (headwayAlert) assistState.gapSeconds?.let { gap ->
                 Text(
                     "≈ " + "%.1f".format(Locale("tr", "TR"), gap) + " sn",
@@ -485,19 +537,20 @@ fun ArNavigationScreen(
                     modifier = Modifier.background(DiLinkColors.Orange, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            if (wide) Metric(g?.let { "%.0f".format(it.bearing) + "°" } ?: "—", "yön")
+            if (wide && !compact) Metric(g?.let { "%.0f".format(it.bearing) + "°" } ?: "—", "yön")
             RoundIcon(if (voiceOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, if (voiceOn) DiLinkColors.TextPrimary else DiLinkColors.TextSecondary) {
                 voiceOn = !voiceOn
             }
             RoundIcon(Icons.Rounded.FiberManualRecord, if (recording) DiLinkColors.Red else DiLinkColors.TextSecondary) {
                 recording = !recording
             }
-            if (camList.size > 1) RoundIcon(Icons.Rounded.Cameraswitch, DiLinkColors.TextPrimary) {
+            // 1/3 bölmede (narrow) kamera değiştir/döndür gizli: kurulum eylemleri, geniş görünümde erişilir.
+            if (camList.size > 1 && !narrow) RoundIcon(Icons.Rounded.Cameraswitch, DiLinkColors.TextPrimary) {
                 camIndex = (camIndex + 1) % camList.size
                 camList.getOrNull(camIndex)?.let { arPrefs.edit().putString(ArAutoController.KEY_CAMERA, it.id).apply() }
             }
             // Kamera yan/ters görünüyorsa: her dokunuş 90° döndürür, kamera başına kaydedilir (kayıt da aynı yönde olur).
-            if (camId != null) RoundIcon(Icons.Rounded.ScreenRotation, DiLinkColors.TextPrimary) {
+            if (camId != null && !narrow) RoundIcon(Icons.Rounded.ScreenRotation, DiLinkColors.TextPrimary) {
                 rotation = CameraRotationStore.normalize(rotation + 90)
                 rotStore.set(camId, rotation)
                 dashcam.orientationOverride = rotation
@@ -505,58 +558,73 @@ fun ArNavigationScreen(
             RoundIcon(Icons.Rounded.Map, DiLinkColors.TextPrimary, onClick = onOpenMap)
         }
 
-        // Ufuk kalibrasyonu (kamera montaj yüksekliğine göre) — 3D Harita modunda gizli
-        if (arMode != 1 && (!autoMode || arAuto.view == ArView.AR)) Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            val chipText = when {
-                !horizonAuto -> "Ufuk: elle · otomatiğe dön"
-                aiHorizon != null -> "Ufuk: otomatik"
-                else -> "Ufuk: öğreniliyor…"
-            }
-            Text(
-                chipText, fontSize = 11.sp, maxLines = 1,
-                color = if (horizonAuto) DiLinkColors.TextSecondary else DiLinkColors.TextPrimary,
-                modifier = Modifier.liquidGlass(12.dp)
-                    .clickable(enabled = !horizonAuto) {
-                        horizonAuto = true
-                        camId?.let { horizonStore.setManual(it, false) }
-                    }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+        // Ufuk kalibrasyonu (kamera montaj yüksekliğine göre) — 3D Harita modunda gizli. Tek kompakt "Ufuk" düğmesi:
+        // durum + ▲▼ + "otomatiğe dön" küçük açılır panelde (eskiden çip + iki düğme sağ sütunu kalabalıklaştırıyordu).
+        if (arMode != 1 && (!autoMode || arAuto.view == ArView.AR)) {
             // ▲▼: o kamera için elle moda geç (o anki etkin ufuktan başlayarak) ve kaydet.
             fun nudge(delta: Float) {
                 horizonManual = ((if (horizonAuto) horizon else horizonManual) + delta).coerceIn(0.2f, 0.7f)
                 horizonAuto = false
                 camId?.let { horizonStore.setManual(it, true, horizonManual) }
             }
-            RoundIcon(null, DiLinkColors.TextPrimary, label = "▲") { nudge(-0.02f) }
-            RoundIcon(null, DiLinkColors.TextPrimary, label = "▼") { nudge(0.02f) }
+            HorizonControl(
+                state = when {
+                    !horizonAuto -> "Elle"
+                    aiHorizon != null -> "Otomatik"
+                    else -> "Öğreniliyor…"
+                },
+                manual = !horizonAuto,
+                opensToEnd = true,
+                onUp = { nudge(-0.02f) },
+                onDown = { nudge(0.02f) },
+                onAuto = {
+                    horizonAuto = true
+                    camId?.let { horizonStore.setManual(it, false) }
+                },
+                // Her düzende sol orta: sağ sütun (görünüm seçici, hız sınırı, kayıt durumu) ve sağ alttaki mini harita ile
+                // kısa ekranlarda (≈440dp yükseklik) bile çakışmaz; sol üstte kart, sol altta AI çipi + alt çubuk var.
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
+            )
         }
 
         // 4b) ≈ çarpışma uyarısı (kırmızı üst şerit, tahmini) / "öndeki araç kalktı" bildirimi — yalnız uyarı
         if (collisionAlert) com.bivaydi.premium.core.ui.CollisionAlertBar(Modifier.align(Alignment.TopCenter))
         else if (departNoticeAt != 0L) Text(
             "Öndeki araç kalktı", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp).liquidGlass(14.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+            // Üst ortadaki çoklu görev noktaları / "Kilitler kapalı" rozetinin altında.
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = PaneTokens.TopCenterTop).liquidGlass(14.dp).padding(horizontal = 14.dp, vertical = 6.dp),
         )
 
         // 5) Sağ alt: Kamera modunda etkileşimli mini harita (dokun: yakınlaştır, basılı tut: tam harita);
         //    Hibrit modda büyük yuvarlak 3D harita; 3D modda harita zaten tam ekran.
+        // Dar bölmede alt çubuk neredeyse tam genişlikte: harita çubuğun üstünde ([barReserve]), boyu bölme yüksekliğiyle sınırlı.
+        val sideMapBottom = when {
+            compact -> barReserve
+            wide -> 16.dp
+            else -> 132.dp
+        }
         if (arMode == 0 && !autoMode) MiniMap(
             state = state, controller = c, onOpenMap = onOpenMap,
             modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
-                .size(if (wide) 220.dp else 180.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = sideMapBottom)
+                .size(
+                    when {
+                        compact -> minOf(160.dp, maxHeight * 0.32f)
+                        // Kısa yatay ekranda sağ üst sütunla çakışmasın (yükseklik ≈440dp → ~158dp).
+                        wide -> minOf(220.dp, maxHeight * 0.36f)
+                        else -> 180.dp
+                    },
+                ),
         )
         if (arMode == 2 && !autoMode) Map3DPanel(
             g, c.route?.coordinates, mapDay,
             Modifier.align(Alignment.BottomEnd)
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (wide) 16.dp else 132.dp)
-                // ~%38 × %40: sağ ortadaki ufuk ▲▼ düğmeleriyle çakışmasın
-                .fillMaxWidth(0.38f).fillMaxHeight(0.40f)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = sideMapBottom)
+                // ~%38 × %40: sağ ortadaki ufuk ▲▼ düğmeleriyle çakışmasın; dar bölmede kare, menü/hız sınırının altında kalır.
+                .then(
+                    if (compact) Modifier.size(minOf(maxWidth * 0.34f, maxHeight * 0.32f))
+                    else Modifier.fillMaxWidth(0.38f).fillMaxHeight(0.40f),
+                )
                 .clip(RoundedCornerShape(28.dp)),
         )
     }
@@ -696,38 +764,52 @@ private fun Path.smoothThrough(pts: List<Offset>, move: Boolean) {
 private fun ManeuverCard(
     ins: HudInstruction?, hasRoute: Boolean, status: String?, gpsReady: Boolean, onOpenMap: () -> Unit,
     lanes: List<Lane> = emptyList(),
+    /** Kartın en büyük genişliği (dar bölmede bölme genişliğinin ≤%60'ı; bkz. [PaneTokens.CardMaxFraction]). */
+    maxWidth: androidx.compose.ui.unit.Dp = 520.dp,
+    /** Dar bölme: daha küçük manevra kutusu ve rakam; metinler tek satır + üç nokta. */
+    compact: Boolean = false,
 ) {
     Row(
-        Modifier.widthIn(max = 520.dp).liquidGlass(28.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.widthIn(max = maxWidth).liquidGlass(28.dp)
+            .padding(horizontal = if (compact) 14.dp else 18.dp, vertical = if (compact) 12.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
     ) {
         if (ins != null) {
+            val tile = if (compact) 64.dp else 84.dp
             Box(
-                Modifier.size(84.dp).clip(RoundedCornerShape(24.dp))
+                Modifier.size(tile).clip(RoundedCornerShape(tile * 0.28f))
                     .background(Brush.verticalGradient(listOf(DiLinkColors.Blue, DiLinkColors.Indigo))),
                 contentAlignment = Alignment.Center,
-            ) { ManeuverArrow(ins.maneuver, Modifier.size(60.dp)) }
+            ) { ManeuverArrow(ins.maneuver, Modifier.size(tile * 0.72f)) }
             Column {
-                Text(formatDistance(ins.distanceMeters), style = TabularDigits, fontSize = 40.sp, color = DiLinkColors.TextPrimary)
+                Text(
+                    formatDistance(ins.distanceMeters), style = TabularDigits, fontSize = if (compact) 32.sp else 40.sp,
+                    color = DiLinkColors.TextPrimary, maxLines = 1,
+                )
                 Text(
                     buildString {
                         append(ins.street.ifBlank { "İsimsiz yol" })
                         ins.roundaboutExit?.let { append(" · $it. çıkış") }
                     },
-                    fontSize = 18.sp, maxLines = 1, color = DiLinkColors.TextSecondary,
+                    fontSize = if (compact) 16.sp else 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = DiLinkColors.TextSecondary,
                 )
                 if (lanes.isNotEmpty()) {
-                    LaneRow(lanes, Modifier.padding(top = 6.dp), color = DiLinkColors.TextPrimary)
+                    LaneRow(lanes, Modifier.padding(top = 6.dp), color = DiLinkColors.TextPrimary, laneSize = if (compact) 24.dp else 28.dp)
                 }
             }
         } else {
             Column(Modifier.clickable(onClick = onOpenMap)) {
                 Text(
                     if (!gpsReady) "GPS bekleniyor…" else if (hasRoute) "Rota hazırlanıyor" else "Rota yok",
-                    fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary,
+                    fontSize = if (compact) 20.sp else 24.sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Text(status ?: "Hedef seçmek için haritaya dokunun", fontSize = 15.sp, color = DiLinkColors.TextSecondary)
+                Text(
+                    status ?: "Hedef seçmek için haritaya dokunun", fontSize = if (compact) MinLabelSize else 15.sp,
+                    color = DiLinkColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -800,31 +882,114 @@ private fun DrawScope.arrowHead(tip: Offset, angle: Float, sw: Float, color: Col
 }
 
 @Composable
-private fun SpeedLimitSign(limit: Int, over: Boolean) {
+private fun SpeedLimitSign(limit: Int, over: Boolean, size: androidx.compose.ui.unit.Dp = 78.dp) {
+    val k = size / 78.dp
     Box(
-        Modifier.size(78.dp).clip(CircleShape).background(Color.White),
+        Modifier.size(size).clip(CircleShape).background(Color.White),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(Color(0xFFE5242B), size.minDimension / 2f - 5.dp.toPx(), style = Stroke(9.dp.toPx()))
-            if (over) drawCircle(Color(0xFFE5242B).copy(alpha = 0.18f), size.minDimension / 2f - 10.dp.toPx())
+            drawCircle(Color(0xFFE5242B), this.size.minDimension / 2f - 5.dp.toPx() * k, style = Stroke(9.dp.toPx() * k))
+            if (over) drawCircle(Color(0xFFE5242B).copy(alpha = 0.18f), this.size.minDimension / 2f - 10.dp.toPx() * k)
         }
-        Text("$limit", style = TabularDigits, fontSize = 28.sp, color = Color.Black)
+        Text("$limit", style = TabularDigits, fontSize = 28.sp * k, color = Color.Black)
     }
 }
 
+/** Alt çubuk metriği: değer + birim (birim ≥14sp). [compact]: dar bölmede küçük rakamlar (20/28sp). */
 @Composable
-private fun Metric(value: String, unit: String, big: Boolean = false) {
+private fun Metric(value: String, unit: String, big: Boolean = false, compact: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = TabularDigits, fontSize = if (big) 34.sp else 24.sp, color = DiLinkColors.TextPrimary)
-        Text(unit, fontSize = 12.sp, color = DiLinkColors.TextSecondary)
+        Text(
+            value, style = TabularDigits, maxLines = 1, color = DiLinkColors.TextPrimary,
+            fontSize = when {
+                compact && big -> 28.sp
+                compact -> 20.sp
+                big -> 34.sp
+                else -> 24.sp
+            },
+        )
+        Text(unit, fontSize = MinLabelSize, maxLines = 1, color = DiLinkColors.TextSecondary)
     }
 }
 
+/**
+ * Tek "Ufuk" kapsülü (56dp): dokununca yanında küçük cam panel açılır — durum (Otomatik/Elle/Öğreniliyor), ▲▼ ve elle
+ * moddaysa "Otomatiğe dön". Elle modda kapsülde turuncu nokta. Panel 6 sn dokunulmazsa kendiliğinden kapanır (sürüşte açık kalmaz).
+ * [opensToEnd]: düğme sol kenardaysa panel sağına açılır.
+ */
+@Composable
+private fun HorizonControl(
+    state: String,
+    manual: Boolean,
+    opensToEnd: Boolean,
+    onUp: () -> Unit,
+    onDown: () -> Unit,
+    onAuto: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    var touchedAt by remember { mutableStateOf(0L) }
+    var buttonW by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    LaunchedEffect(open, touchedAt) { if (open) { delay(6_000); open = false } }
+    Box(modifier) {
+        Row(
+            Modifier.height(SecondaryTouchTarget).onSizeChanged { buttonW = it.width }
+                .liquidGlass(SecondaryTouchTarget / 2, Color(0xFF1C2433), 0.9f)
+                .clickable(onClickLabel = "Ufuk ayarı") { open = true; touchedAt = SystemClock.elapsedRealtime() }
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Rounded.UnfoldMore, null, tint = DiLinkColors.TextPrimary, modifier = Modifier.size(22.dp))
+            Text("Ufuk", fontSize = MinLabelSize, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary, maxLines = 1)
+            if (manual) Box(Modifier.size(8.dp).clip(CircleShape).background(DiLinkColors.Orange))
+        }
+        if (open) {
+            val gapPx = with(density) { 8.dp.roundToPx() }
+            Popup(
+                alignment = if (opensToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+                offset = IntOffset(if (opensToEnd) buttonW + gapPx else -(buttonW + gapPx), 0),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Column(
+                    Modifier.liquidGlass(28.dp).padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "UFUK · ${state.uppercase(Locale("tr", "TR"))}", fontSize = MinLabelSize, fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp, maxLines = 1,
+                        color = if (manual) DiLinkColors.Orange else DiLinkColors.TextSecondary,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RoundIcon(Icons.Rounded.KeyboardArrowUp, DiLinkColors.TextPrimary, label = "Ufku yukarı al") {
+                            touchedAt = SystemClock.elapsedRealtime(); onUp()
+                        }
+                        RoundIcon(Icons.Rounded.KeyboardArrowDown, DiLinkColors.TextPrimary, label = "Ufku aşağı al") {
+                            touchedAt = SystemClock.elapsedRealtime(); onDown()
+                        }
+                    }
+                    if (manual) Box(
+                        Modifier.height(SecondaryTouchTarget).clip(RoundedCornerShape(50))
+                            .clickable { onAuto(); open = false }.padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Otomatiğe dön", fontSize = MinLabelSize, fontWeight = FontWeight.SemiBold, color = DiLinkColors.Blue, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Cam yuvarlak simge düğmesi: [SecondaryTouchTarget] (56dp, eldivenli parmak). */
 @Composable
 private fun RoundIcon(icon: ImageVector?, tint: Color, label: String? = null, onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).liquidGlass(16.dp, Color(0xFF1C2433), 0.9f).clickable(onClick = onClick),
+        Modifier.size(SecondaryTouchTarget).liquidGlass(18.dp, Color(0xFF1C2433), 0.9f).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) Icon(icon, contentDescription = label, tint = tint)

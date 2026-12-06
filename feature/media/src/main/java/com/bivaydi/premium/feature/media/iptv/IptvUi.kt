@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.CupertinoSlider
 import com.bivaydi.premium.core.ui.textStyle
+import com.bivaydi.premium.core.ui.MinLabelSize
+import com.bivaydi.premium.core.ui.PaneTokens
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.bivaydi.premium.core.vehicle.DrivingSafetyPolicy
 import com.bivaydi.premium.core.vehicle.model.VehicleState
 import kotlinx.coroutines.delay
@@ -101,27 +104,56 @@ internal fun IptvVideoSurface(controller: IptvPlayerController, aspect: Float, v
 /**
  * Sürüşte video kapalı: görüntünün üstünde sakin, opak cam kart. Ses sürer; siyah yanıp sönme yok
  * (oynatıcı aynı kalır, izin dönünce görüntü anında açılır).
+ * Boyuta uyar: büyük kart (≥640×340dp), dar bölmede orta kart (başlık [PaneTokens.PlaceholderTitle], çok darda
+ * [PaneTokens.PlaceholderTitleMin]; kısa alanda açıklama gizlenir), çok küçükte tek satırlık hap — metin kırpılmaz.
  */
 @Composable
 internal fun VideoLockedCard(compact: Boolean, modifier: Modifier = Modifier) {
-    Box(
+    BoxWithConstraints(
         modifier.background(Brush.verticalGradient(listOf(Color(0xFF10131A), Color(0xFF07080B)))),
         contentAlignment = Alignment.Center,
     ) {
-        if (compact) {
-            Row(
-                Modifier.iptvGlass(16.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        val tier = when {
+            compact || maxHeight < 150.dp || maxWidth < 300.dp -> 0
+            maxWidth >= 640.dp && maxHeight >= 340.dp -> 2
+            else -> 1
+        }
+        when (tier) {
+            0 -> Row(
+                Modifier.widthIn(max = maxWidth - 16.dp).iptvGlass(16.dp).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(Icons.Rounded.VideocamOff, null, tint = IptvGlass.Warn, modifier = Modifier.size(20.dp))
                 Column {
-                    Text("Video yalnız P'de", style = textStyle(14.sp, FontWeight.SemiBold, IptvGlass.Label), maxLines = 1)
-                    Text("Ses devam ediyor", style = textStyle(14.sp, FontWeight.Medium, IptvGlass.Secondary), maxLines = 1)
+                    Text("Video yalnız P'de", style = textStyle(14.sp, FontWeight.SemiBold, IptvGlass.Label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Ses devam ediyor", style = textStyle(14.sp, FontWeight.Medium, IptvGlass.Secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        } else {
-            Column(
+            1 -> {
+                val small = maxWidth < 420.dp || maxHeight < 220.dp
+                Column(
+                    Modifier.widthIn(max = maxWidth - 32.dp).iptvGlass(24.dp).padding(horizontal = 24.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).background(IptvGlass.Warn.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.VideocamOff, null, tint = IptvGlass.Warn, modifier = Modifier.size(24.dp)) }
+                    Text(
+                        "Video yalnız P'de · Ses devam ediyor",
+                        style = textStyle(if (small) PaneTokens.PlaceholderTitleMin else PaneTokens.PlaceholderTitle, FontWeight.SemiBold, IptvGlass.Label),
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (maxHeight >= 200.dp) Text(
+                        "Park edince görüntü kaldığı yerden açılır.",
+                        style = textStyle(MinLabelSize, FontWeight.Medium, IptvGlass.Secondary),
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            else -> Column(
                 Modifier.iptvGlass(32.dp).padding(horizontal = 40.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),

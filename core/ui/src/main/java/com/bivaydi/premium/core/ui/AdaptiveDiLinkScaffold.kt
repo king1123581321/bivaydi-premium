@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -319,22 +320,33 @@ private fun ConnectionDots(networkLabel: String, socPercent: Int?) {
     }
 }
 
-/** Ana ekran: dock'un birincil eylemi (64dp, mavi = etkileşim). */
+/**
+ * Ana ekran: dock'un birincil eylemi (64dp). Seçiliyken etkin tuş stilinin birincil yüzeyi (mavi = etkileşim),
+ * değilken ikincil yüzey + mavi simge; iki yüzey yayla çapraz geçer. Dock her zaman koyu katmanlı → koyu palet.
+ */
 @Composable
 private fun HomeAction(selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(
-        if (selected) CarTokens.AccentPrimary else CarTokens.SurfaceElevated, appleSpring(), label = "homeBg",
-    )
-    val fg by animateColorAsState(if (selected) Color.White else CarTokens.AccentPrimary, appleSpring(), label = "homeFg")
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        Modifier.size(TouchTarget).clip(shape).background(bg).border(1.dp, CarTokens.BorderSubtle, shape).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Rounded.Home, contentDescription = "Ana ekran", tint = fg, modifier = Modifier.size(30.dp)) }
+    CompositionLocalProvider(LocalApplePalette provides ApplePalette.Dark) {
+        val sel by animateFloatAsState(if (selected) 1f else 0f, appleSpring(), label = "homeSel")
+        val primary = rememberButtonTokens(ButtonRole.Primary)
+        val secondary = rememberButtonTokens(ButtonRole.Secondary)
+        val fg = androidx.compose.ui.graphics.lerp(
+            if (secondary.accentContent) CarTokens.AccentPrimary else secondary.content, primary.content, sel,
+        )
+        val shape = ContinuousRoundedShape(18.dp)
+        Box(
+            Modifier.size(TouchTarget).styledButton(ButtonRole.Secondary, shape, onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (sel > 0.01f) Box(Modifier.matchParentSize().graphicsLayer { alpha = sel }.styledSurface(ButtonRole.Primary, shape))
+            Icon(Icons.Rounded.Home, contentDescription = "Ana ekran", tint = fg, modifier = Modifier.size(30.dp))
+        }
+    }
 }
 
 /**
- * Dock simgesi: 56dp hedef; etkin sekme SurfaceElevated + ince kenar + mavi simge (yay geçişi).
+ * Dock simgesi: 56dp hedef; etkin sekme = tuş stilinin seçili yüzeyi (yayla belirir) + mavi simge.
+ * Dokunma tüm sütunda (simge + etiket); basma tepkisi (0.94 + parlaklık) simge yüzeyinde.
  * [onLongClick] verilirse uzun basma "Yan yana aç" eylemidir (bölünmüş ekran).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -342,23 +354,31 @@ private fun HomeAction(selected: Boolean, onClick: () -> Unit) {
 private fun DockIcon(
     item: DockItem, selected: Boolean, showLabel: Boolean, m: CarLayoutMetrics,
     modifier: Modifier = Modifier.width(72.dp), onLongClick: (() -> Unit)? = null, onClick: () -> Unit,
-) {
-    val bg by animateColorAsState(if (selected) CarTokens.SurfaceElevated else Color.Transparent, appleSpring(), label = "dockBg")
-    val edge by animateColorAsState(if (selected) CarTokens.BorderSubtle else Color.Transparent, appleSpring(), label = "dockEdge")
-    val fg by animateColorAsState(if (selected) CarTokens.AccentPrimary else CarTokens.TextSecondary, appleSpring(), label = "dockFg")
-    val shape = RoundedCornerShape(m.innerCorner)
+) = CompositionLocalProvider(LocalApplePalette provides ApplePalette.Dark) {
+    val sel by animateFloatAsState(if (selected) 1f else 0f, appleSpring(), label = "dockSel")
+    val on = rememberButtonTokens(ButtonRole.Selected)
+    val off = rememberButtonTokens(ButtonRole.Ghost)
+    val fg by animateColorAsState(
+        if (selected) (if (on.accentContent) CarTokens.AccentPrimary else on.content) else off.content,
+        appleSpring(), label = "dockFg",
+    )
+    val shape = ContinuousRoundedShape(m.innerCorner)
+    val source = remember { MutableInteractionSource() }
     Column(
-        modifier.clip(RoundedCornerShape(m.innerCorner)).then(
-            if (onLongClick != null) {
-                Modifier.combinedClickable(onLongClickLabel = "Yan yana aç", onLongClick = onLongClick, onClick = onClick)
-            } else Modifier.clickable(onClick = onClick),
+        modifier.clip(shape).combinedClickable(
+            interactionSource = source, indication = null,
+            onLongClickLabel = if (onLongClick != null) "Yan yana aç" else null,
+            onLongClick = onLongClick, onClick = onClick,
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(m.secondaryTarget).clip(shape).background(bg).border(1.dp, edge, shape),
+            Modifier.size(m.secondaryTarget).styledButton(ButtonRole.Ghost, shape, onClick = null, interactionSource = source),
             contentAlignment = Alignment.Center,
-        ) { Icon(item.icon, contentDescription = item.label, tint = fg, modifier = Modifier.size(28.dp)) }
+        ) {
+            if (sel > 0.01f) Box(Modifier.matchParentSize().graphicsLayer { alpha = sel }.styledSurface(ButtonRole.Selected, shape))
+            Icon(item.icon, contentDescription = item.label, tint = fg, modifier = Modifier.size(28.dp))
+        }
         if (showLabel) {
             Text(
                 item.label,

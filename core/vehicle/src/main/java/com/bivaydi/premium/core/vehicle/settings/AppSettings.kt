@@ -110,6 +110,11 @@ class AppSettings(context: Context) {
     val clusterShowDesign: StateFlow<Boolean> = _clusterShowDesign.asStateFlow()
     fun setClusterShowDesign(v: Boolean) { prefs.edit().putBoolean("cluster_show_design", v).apply(); _clusterShowDesign.value = v }
 
+    /** "Kadran rengi duvar kâğıdını izlesin": gösterge paleti duvar kâğıdının tonu + vurgusundan (yalnız arayüz). */
+    private val _clusterFollowWallpaper = boolFlow("cluster_follow_wallpaper", true)
+    val clusterFollowWallpaper: StateFlow<Boolean> = _clusterFollowWallpaper.asStateFlow()
+    fun setClusterFollowWallpaper(v: Boolean) { prefs.edit().putBoolean("cluster_follow_wallpaper", v).apply(); _clusterFollowWallpaper.value = v }
+
     private val _yieldClusterToCarPlay = boolFlow("yield_cluster_carplay", true)
     val yieldClusterToCarPlay: StateFlow<Boolean> = _yieldClusterToCarPlay.asStateFlow()
     fun setYieldClusterToCarPlay(v: Boolean) { prefs.edit().putBoolean("yield_cluster_carplay", v).apply(); _yieldClusterToCarPlay.value = v }
@@ -223,4 +228,12 @@ class AppSettings(context: Context) {
     private val _workPlace = stringFlow("place_work", "")
     val workPlace: StateFlow<String> = _workPlace.asStateFlow()
     fun setWorkPlace(v: String) { prefs.edit().putString("place_work", v.trim()).apply(); _workPlace.value = v.trim() }
+
+    /**
+     * "Ana ekran tuşu bivaydi'yi açsın" (varsayılan KAPALI). Uygulama HOME başlatıcısı OLMAZ (CLAUDE.md); sistem
+     * başlatıcısı öne gelince kullanım olaylarından algılanıp bivaydi öne getirilir. Bkz. app/home/HomeRedirect.
+     */
+    private val _homeButtonRedirect = boolFlow("home_button_redirect", false)
+    val homeButtonRedirect: StateFlow<Boolean> = _homeButtonRedirect.asStateFlow()
+    fun setHomeButtonRedirect(v: Boolean) { prefs.edit().putBoolean("home_button_redirect", v).apply(); _homeButtonRedirect.value = v }
 }

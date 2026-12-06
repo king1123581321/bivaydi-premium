@@ -55,7 +55,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.bivaydi.premium.core.ui.ApplePalette
+import com.bivaydi.premium.core.ui.ButtonRole
+import com.bivaydi.premium.core.ui.ContinuousRoundedShape
+import com.bivaydi.premium.core.ui.rememberButtonTokens
+import com.bivaydi.premium.core.ui.styledButton
 import com.bivaydi.premium.core.ui.CarLayoutMetrics
 import com.bivaydi.premium.core.ui.IconTile
 import com.bivaydi.premium.core.ui.LocalApplePalette
@@ -130,10 +136,12 @@ fun HomeHost(
     modifier: Modifier = Modifier,
     /** "Şimdi Çalınıyor" dikey kartı (media modülü); verilmezse launcher'ın kendi medya kartı. */
     mediaSlot: (@Composable (Modifier) -> Unit)? = null,
+    /** DiPlay canlı CarPlay haritası akıyor mu (medya alanındaki telefon kartının durum satırı için). */
+    projectionStreaming: Boolean = false,
 ) {
     // Duvar kâğıdı varsa kartlar hafif cam olur (Park), sürüşte neredeyse opak; renk anlamları değişmez.
     val p = if (rememberWallpaper(palette) != null) palette.overWallpaper(mode == DriveMode.DRIVE) else palette
-    CompositionLocalProvider(LocalApplePalette provides p) {
+    CompositionLocalProvider(LocalApplePalette provides p, LocalProjectionStreaming provides projectionStreaming) {
         BoxWithConstraints(modifier) {
             if (maxHeight > maxWidth) {
                 PortraitHome(data, mode, p, mapSlot, onOpen, onEdit)
@@ -155,6 +163,14 @@ fun HomeHost(
 }
 
 // ---------------------------------------------------------------- yardımcılar
+
+/** Medya alanındaki telefon kartı için DiPlay akış durumu (HomeHost sağlar). */
+private val LocalProjectionStreaming = staticCompositionLocalOf { false }
+
+/** Medya alanı: seçime göre müzik kartı ya da telefon yansıtma kartı (uzun basma → "Bu alana koy"). */
+@Composable
+private fun MediaSlot(modifier: Modifier, music: @Composable (Modifier) -> Unit) =
+    HomeSlotHost(LocalProjectionStreaming.current, modifier, music)
 
 private fun greeting(): String {
     val h = SimpleDateFormat("H", Locale.getDefault()).format(Date()).toIntOrNull() ?: 12
@@ -178,13 +194,15 @@ private fun money(v: Double) = "₺" + String.format(Locale("tr", "TR"), "%,.0f"
 
 @Composable
 private fun DesignScope.Pill(p: ApplePalette, text: String, icon: ImageVector? = null, tint: Color? = null, onClick: () -> Unit) {
+    val t = rememberButtonTokens(ButtonRole.Secondary, tint)
+    val fg = tint ?: t.content
     Row(
-        Modifier.clip(RoundedCornerShape(999.u)).background(tint?.copy(alpha = 0.18f) ?: p.fill).clickable(onClick = onClick)
+        Modifier.styledButton(ButtonRole.Secondary, RoundedCornerShape(50), onClick, tint = tint)
             .padding(horizontal = 22.u, vertical = 14.u),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.u),
     ) {
-        if (icon != null) Icon(icon, null, tint = tint ?: p.label, modifier = Modifier.size(26.u))
-        Text(text, style = textStyle(22.su, FontWeight.SemiBold, tint ?: p.label))
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(26.u))
+        Text(text, style = textStyle(22.su, FontWeight.SemiBold, fg))
     }
 }
 
@@ -195,14 +213,15 @@ private fun DesignScope.TopRight(
     onCockpit: (() -> Unit)? = null,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.u), verticalAlignment = Alignment.CenterVertically) {
+        val bt = rememberButtonTokens(ButtonRole.Secondary)
         if (onCockpit != null) {
             Row(
-                Modifier.height(maxOf(52.u, TouchTarget)).appleMaterial(p, 999.u).clickable(onClick = onCockpit)
+                Modifier.height(maxOf(52.u, TouchTarget)).styledButton(ButtonRole.Secondary, RoundedCornerShape(50), onCockpit)
                     .padding(horizontal = 22.u),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.u),
             ) {
-                Icon(Icons.Rounded.Dashboard, null, tint = p.blue, modifier = Modifier.size(24.u))
-                Text("Kokpit", style = textStyle(20.su, FontWeight.SemiBold, p.label))
+                Icon(Icons.Rounded.Dashboard, null, tint = if (bt.accentContent) p.blue else bt.content, modifier = Modifier.size(24.u))
+                Text("Kokpit", style = textStyle(20.su, FontWeight.SemiBold, bt.content))
             }
         }
         data.weather?.let { w ->
@@ -220,9 +239,9 @@ private fun DesignScope.TopRight(
         )
         Box(
             // ≥64dp dokunma hedefi (ölçekli tasarımda da)
-            Modifier.size(maxOf(52.u, TouchTarget)).appleMaterial(p, 999.u).clickable(onClick = onEdit),
+            Modifier.size(maxOf(52.u, TouchTarget)).styledButton(ButtonRole.Secondary, CircleShape, onEdit),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Edit, "Düzenle", tint = p.label, modifier = Modifier.size(24.u)) }
+        ) { Icon(Icons.Rounded.Edit, "Düzenle", tint = bt.content, modifier = Modifier.size(24.u)) }
     }
 }
 
@@ -396,7 +415,7 @@ private fun DesignScope.StudioHome(data: HomeData, mode: DriveMode, p: ApplePale
     Box(Modifier.at(700, 200, 1000, 560).clip(RoundedCornerShape(44.u))) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
     // widget şeridi
     Row(Modifier.at(0, 850, 1720, 180), horizontalArrangement = Arrangement.spacedBy(20.u)) {
-        MediaCard(p, Modifier.weight(1.3f).fillMaxSize(), onOpen)
+        MediaSlot(Modifier.weight(1.3f).fillMaxSize()) { mod -> MediaCard(p, mod, onOpen) }
         WhereCard(p, Modifier.weight(1.2f).fillMaxSize(), onOpen)
         SentryCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)
         TodayCard(p, data, Modifier.weight(1.1f).fillMaxSize(), onOpen)
@@ -417,11 +436,13 @@ private fun SplitHome(
     val m = LocalCarMetrics.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
         NavVehicleCard(data, mode, p, m, mapSlot, onOpen, Modifier.weight(0.40f).fillMaxHeight())
-        if (mediaSlot != null) {
-            mediaSlot(Modifier.weight(0.35f).fillMaxHeight())
-        } else {
-            DesignCanvas(636f, 1040f, Modifier.weight(0.35f).fillMaxHeight(), minTextSp = MinLabelSize.value) {
-                MediaCard(p, Modifier.fillMaxSize(), onOpen)
+        MediaSlot(Modifier.weight(0.35f).fillMaxHeight()) { mod ->
+            if (mediaSlot != null) {
+                mediaSlot(mod)
+            } else {
+                DesignCanvas(636f, 1040f, mod, minTextSp = MinLabelSize.value) {
+                    MediaCard(p, Modifier.fillMaxSize(), onOpen)
+                }
             }
         }
         val shortcuts = listOf(
@@ -534,16 +555,16 @@ private fun NavVehicleCard(
             if (real) Text(text, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Ana rota eylemi (64dp, kart içi düğme köşesi 16dp)
-        val btn = RoundedCornerShape(m.innerCorner)
+        val bt = rememberButtonTokens(ButtonRole.Secondary)
         Row(
-            Modifier.fillMaxWidth().height(TouchTarget).clip(btn).background(p.surfaceElevated).border(1.dp, p.border, btn)
-                .clickable { onOpen(if (routeActive) "ar" else "navigation") },
+            Modifier.fillMaxWidth().height(TouchTarget)
+                .styledButton(ButtonRole.Secondary, ContinuousRoundedShape(m.innerCorner), { onOpen(if (routeActive) "ar" else "navigation") }),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Rounded.Navigation, null, tint = p.blue, modifier = Modifier.size(24.dp))
+            Icon(Icons.Rounded.Navigation, null, tint = if (bt.accentContent) p.blue else bt.content, modifier = Modifier.size(24.dp))
             Text(
                 if (routeActive) "Rotayı yönet" else "Nereye gidiyoruz?",
-                style = textStyle(m.secondarySize, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = textStyle(m.secondarySize, FontWeight.SemiBold, bt.content), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 10.dp),
             )
         }
@@ -555,19 +576,21 @@ private fun NavVehicleCard(
 private fun ShortcutGrid(
     items: List<HomeShortcut>, p: ApplePalette, m: CarLayoutMetrics, onClick: (String) -> Unit, modifier: Modifier,
 ) {
+    val tile = rememberButtonTokens(ButtonRole.Tile)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(m.gutter)) {
         items.take(6).chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(m.gutter)) {
                 row.forEach { s ->
                     Column(
+                        // Kısayol kutusu: etkin tuş stilinin "kutu" yüzeyi (basınca 0.94 + parlaklık, yay).
                         Modifier.weight(1f).fillMaxHeight().heightIn(min = m.secondaryTarget)
-                            .carCard(p, m).clickable { onClick(s.id) }.padding(8.dp),
+                            .styledButton(ButtonRole.Tile, ContinuousRoundedShape(m.cardCorner), { onClick(s.id) }).padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         IconTile(s.icon, s.tint, if (m.compact) 40.dp else 48.dp)
                         Text(
-                            s.label, style = m.labelStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            s.label, style = m.labelStyle(tile.content), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = if (m.compact) 6.dp else 10.dp),
                         )
                     }
@@ -612,7 +635,7 @@ private fun DesignScope.GridHome(data: HomeData, mode: DriveMode, p: ApplePalett
         Column(Modifier.weight(2f).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(24.u)) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.u)) {
                 NavCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)
-                MediaCard(p, Modifier.weight(1f).fillMaxSize(), onOpen)
+                MediaSlot(Modifier.weight(1f).fillMaxSize()) { mod -> MediaCard(p, mod, onOpen) }
             }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.u)) {
                 EnergyCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)
@@ -642,7 +665,7 @@ private fun PortraitHome(data: HomeData, mode: DriveMode, p: ApplePalette, mapSl
         DesignCanvas(1000f, 900f, Modifier.fillMaxWidth().aspectRatio(1000f / 900f)) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.u)) {
                 NavCard(p, data, Modifier.fillMaxWidth().height(250.u), onOpen)
-                MediaCard(p, Modifier.fillMaxWidth().height(190.u), onOpen)
+                MediaSlot(Modifier.fillMaxWidth().height(190.u)) { mod -> MediaCard(p, mod, onOpen) }
                 Row(Modifier.fillMaxWidth().height(200.u), horizontalArrangement = Arrangement.spacedBy(20.u)) {
                     SentryCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)
                     TodayCard(p, data, Modifier.weight(1f).fillMaxSize(), onOpen)

@@ -413,6 +413,47 @@ object SplitTokens {
     val HandleThicknessActive: Dp = 8.dp
 }
 
+/**
+ * Dar bölme belirteçleri (bölünmüş ekranın yarısı ~640–960dp, dikey ekran ~720dp). İçerik genişliği [CompactWidth]'ın
+ * altındaysa ekranlar kompakt düzene geçer: yan yana → üst üste, segment → menü kapsülü, kısa metrik çubuğu.
+ * Ekranlara sabit serpiştirilmez; dar düzen kararları buradan beslenir.
+ */
+object PaneTokens {
+    val CompactWidth: Dp = 1100.dp
+    /** 1/3 bölme (~440dp): ikincil denetimler (kamera değiştir/döndür, ikincil metrikler) de gizlenir. */
+    val NarrowWidth: Dp = 560.dp
+    /** Dar bölmede yüzen bilgi kartı (ör. AR manevra kartı) en çok bu oranda genişler; kalan şerit kontrollerindir. */
+    const val CardMaxFraction = 0.60f
+    /** Bilgi kartının hiçbir zaman altına inmediği genişlik. */
+    val CardMinWidth: Dp = 200.dp
+    /** Karşı köşedeki menü kapsülü için ayrılan genişlik (simge + en uzun etiket "3D Harita" + ok + iç boşluk ≈ 176dp). */
+    val MenuButtonReserve: Dp = 184.dp
+    /** Açılır menü (iOS bağlam menüsü): satır yüksekliği (≥56dp), en küçük genişlik, köşe, düğmeye uzaklık. */
+    val MenuRowHeight: Dp = SecondaryTouchTarget
+    val MenuMinWidth: Dp = 208.dp
+    val MenuCorner: Dp = 28.dp
+    val MenuGap: Dp = 8.dp
+    /**
+     * Üst orta boş bölge: tek ekranda çoklu görev noktaları ([SplitTokens.QuickControlWidth] × 48dp, içeriğin üst kenarına
+     * biner) ve "Kilitler kapalı" rozeti burada durur. Köşe kartları bu genişliğe girmez; üst ortadaki bildirimler
+     * [TopCenterTop] kadar aşağıdan başlar.
+     */
+    val TopCenterClearance: Dp = SplitTokens.QuickControlWidth + 16.dp
+    val TopCenterTop: Dp = 48.dp
+    /**
+     * Dar medya düzeni: iki satırlı denetim kartının yüksekliği (8 + 72 satır + 9 ayraç + 64 satır + 8 ≈ 161dp) ve
+     * listenin video altında satır içi gösterilmesi için gereken en az yükseklik (arama + çipler + ~2 satır); azsa liste
+     * "Kanallar" alt sayfasına iner.
+     */
+    val CompactControlsHeight: Dp = 164.dp
+    val InlineListMinHeight: Dp = 320.dp
+    /** Yatay kaydırılan çip satırının kenar solması. */
+    val FadeEdge: Dp = 32.dp
+    /** Dar bölmede yer tutucu kart başlığı: tercih edilen ve en küçük boyut (≥ [MinLabelSize]). */
+    val PlaceholderTitle: TextUnit = 18.sp
+    val PlaceholderTitleMin: TextUnit = MinLabelSize
+}
+
 /** "Geliştiriciye Yaz" sohbeti (iMessage dili): balon, meta, yazma alanı ölçüleri. */
 object ChatTokens {
     /** Balon köşesi; gönderen tarafındaki alt köşe [BubbleTailCorner] ile "kuyruk" hissi verir. */
@@ -480,4 +521,48 @@ object WallpaperTokens {
         val driveExtra = if (drive) 0.18f else 0f
         return p.background.copy(alpha = (base + mismatch + driveExtra).coerceAtMost(0.88f))
     }
+}
+
+/**
+ * Tuş stili seçicisi ("Tuş stili", Ana ekranı düzenle) ve ana ekran medya alanı (Müzik / telefon yansıtma) ölçüleri.
+ * Stillerin kendi dolgu/kenar/parlama belirteçleri `ButtonStyles.kt` → [buttonTokens].
+ */
+object ButtonStyleUiTokens {
+    /** Seçici kartı (16:10 örnek tuş kümesi) ve aralıkları — duvar kâğıdı seçicisiyle aynı ritim. */
+    val CardWidth: Dp = 208.dp
+    val CardHeight: Dp = 130.dp
+    val CardCorner: Dp = 24.dp
+    val CardGap: Dp = 16.dp
+    val LabelGap: Dp = 8.dp
+    /** Örnek kümedeki minyatür tuşlar (dokunma hedefi değil; tüm kart dokunulur). */
+    val SampleSmall: Dp = 38.dp
+    val SampleLarge: Dp = 48.dp
+    val SampleSegmentHeight: Dp = 30.dp
+    /** Seçili kartın mavi halkası (etkileşim rengi). */
+    val SelectedRing: Dp = 3.dp
+    val LabelText: TextUnit = MinLabelSize
+}
+
+/** Ana ekran medya alanı → telefon yansıtma kartı (CarPlay / Android Auto / DiPlay). */
+object PhoneSlotTokens {
+    /** Dikey liste satırı (≥64dp, eldivenli parmak) ve yatay kompakt kutu en küçük yüksekliği. */
+    val RowHeight: Dp = 76.dp
+    val CompactTileMinHeight: Dp = TouchTarget
+    /** Bu yüksekliğin altında kart yatay kompakt düzene geçer (Stüdyo widget şeridi). */
+    val CompactBelow: Dp = 220.dp
+    /** Simge kutusu (glif) boyutları. */
+    val Glyph: Dp = 44.dp
+    val GlyphCompact: Dp = 32.dp
+    val HeroGlyph: Dp = 88.dp
+    /** Yazı kademeleri (en çok 3): başlık, satır adı, durum/eyebrow. */
+    val TitleText: TextUnit = 22.sp
+    val RowText: TextUnit = 17.sp
+    val MetaText: TextUnit = MinLabelSize
+    /** Uzun basma menüsü. */
+    val MenuWidth: Dp = 300.dp
+    val MenuCorner: Dp = 28.dp
+    val MenuRowHeight: Dp = SecondaryTouchTarget
+    /** Paket/USB durumunun yeniden okunma aralıkları (ms). */
+    const val InstalledPollMs: Long = 15_000
+    const val UsbPollMs: Long = 3_000
 }

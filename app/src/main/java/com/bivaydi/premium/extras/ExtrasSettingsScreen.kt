@@ -99,6 +99,8 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
 
         VoiceCommandSettings(c.settings, currentGps = { c.vehicle.state.value.gps })
 
+        com.bivaydi.premium.home.HomeButtonSettingsSection(c.settings)
+
         val locksOff by c.settings.allLocksOff.collectAsStateWithLifecycle()
         var confirmLocks by remember { mutableStateOf(false) }
         GroupedSection(

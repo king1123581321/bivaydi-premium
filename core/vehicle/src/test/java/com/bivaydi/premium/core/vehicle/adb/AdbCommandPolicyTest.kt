@@ -49,11 +49,20 @@ class AdbCommandPolicyTest {
         allowed(AdbCommandPolicy.disallowListener(own))
         allowed(AdbCommandPolicy.allowUsageStats(own))
         allowed(AdbCommandPolicy.allowOverlay(own))
+        allowed(AdbCommandPolicy.RESOLVE_HOME)
         com.bivaydi.premium.core.vehicle.memory.AnimationScales.KEYS.forEach { k ->
             listOf(0f, 0.5f, 1f).forEach { v ->
                 allowed(com.bivaydi.premium.core.vehicle.memory.AnimationScales.putCommand(k, com.bivaydi.premium.core.vehicle.memory.AnimationScales.format(v)))
             }
         }
+    }
+
+    @Test fun resolveHomeIsExactMatchOnly() {
+        rejected("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER")
+        rejected("cmd package resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME")
+        rejected("cmd package set-home-activity com.bivaydi.premium/.MainActivity")
+        rejected("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME com.x")
+        rejected("cmd package list packages")
     }
 
     @Test fun rejectsInjection() {

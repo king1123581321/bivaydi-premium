@@ -61,12 +61,15 @@ import java.util.Locale
 enum class AdbGrantKind(val label: String) {
     NotificationListener("Bildirim erişimi"),
     UsageAccess("Kullanım erişimi"),
+    /** "Diğer uygulamaların üzerinde göster" (SYSTEM_ALERT_WINDOW): ana ekran tuşu yönlendirmesi için arka plandan açılış. */
+    Overlay("Diğer uygulamaların üzerinde gösterme"),
 }
 
 object AdbGrants {
     fun command(ctx: Context, kind: AdbGrantKind): String = when (kind) {
         AdbGrantKind.NotificationListener -> AdbCommandPolicy.allowListener(ctx.packageName, NowPlayingListenerService::class.java.name)
         AdbGrantKind.UsageAccess -> AdbCommandPolicy.allowUsageStats(ctx.packageName)
+        AdbGrantKind.Overlay -> AdbCommandPolicy.allowOverlay(ctx.packageName)
     }
 
     fun isGranted(ctx: Context, kind: AdbGrantKind): Boolean = when (kind) {
@@ -75,6 +78,7 @@ object AdbGrants {
             val ops = ctx.getSystemService(AppOpsManager::class.java) ?: return false
             ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName) == AppOpsManager.MODE_ALLOWED
         }.getOrDefault(false)
+        AdbGrantKind.Overlay -> runCatching { Settings.canDrawOverlays(ctx) }.getOrDefault(false)
     }
 
     /** Yerel ADB ile verir (IO). Sonuçta erişim varsa true; hata metni ikinci değerde. */

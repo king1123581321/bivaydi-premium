@@ -50,7 +50,11 @@
     var t = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: ATTR });
     // Tanı: ilk yüklenen ve hatalı karoları günlüğe yaz (ekranda siyah harita = ağ mı, çizim mi?)
     var ok = 0, bad = 0;
-    t.on('tileload', function () { if (++ok === 1 || ok % 50 === 0) console.log('karo yüklendi: ' + ok + ' (' + style + ')'); });
+    t.on('tileload', function () {
+      if (++ok === 1 || ok % 50 === 0) console.log('karo yüklendi: ' + ok + ' (' + style + ')');
+      // Gösterge penceresi: ilk karo geldi → harita gerçekten çiziyor (yoksa yerel vektör yedeği görünür).
+      if (ok === 1) { var n = native(); if (n && n.onTileLoaded) n.onTileLoaded(); }
+    });
     t.on('tileerror', function (e) { if (++bad <= 3) console.log('karo hatası: ' + (e.tile && e.tile.src)); });
     return t;
   }

@@ -36,7 +36,9 @@ class AdbCommandPolicy(
         return when (t[0]) {
             "id" -> ok(t == listOf("id", "-u"))
             "cmd" -> ok(
-                t.size == 4 && t[1] == "notification" && t[2] in LISTENER_VERBS && t[3] == "$ownPackage/$listenerClass",
+                (t.size == 4 && t[1] == "notification" && t[2] in LISTENER_VERBS && t[3] == "$ownPackage/$listenerClass") ||
+                    // Salt okunur: varsayılan ana ekran uygulaması hangisi (ana ekran tuşu yönlendirmesi).
+                    command == RESOLVE_HOME,
             )
             "appops" -> ok(
                 t.size == 5 && t[1] == "set" && t[2] == ownPackage && t[3] in APP_OPS && t[4] in APP_OP_MODES,
@@ -97,6 +99,9 @@ class AdbCommandPolicy(
         fun disallowListener(ownPackage: String, cls: String = NOTIFICATION_LISTENER_CLASS) = "cmd notification disallow_listener $ownPackage/$cls"
         fun allowUsageStats(ownPackage: String) = "appops set $ownPackage GET_USAGE_STATS allow"
         fun allowOverlay(ownPackage: String) = "appops set $ownPackage SYSTEM_ALERT_WINDOW allow"
+
+        /** Varsayılan HOME etkinliğini SORGULAR (yazma yok). Çıktı: HomeLauncherParser.parseResolveActivity. */
+        const val RESOLVE_HOME = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
     }
 }
 

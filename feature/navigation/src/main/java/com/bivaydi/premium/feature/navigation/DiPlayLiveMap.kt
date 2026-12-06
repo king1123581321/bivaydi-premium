@@ -35,6 +35,9 @@ import androidx.compose.ui.viewinterop.AndroidView
  * ya da CarPlay haritası akmıyorsa [fallback] (kendi haritamız) görünür. Yalnızca görüntü alınır;
  * DiPlay'e komut gönderilmez. Android 11+ gerekir.
  */
+/** [com.bivaydi.premium.core.ui.LocalMapFrameReporter] kaynak adı: DiPlay'in gömülü CarPlay haritası. */
+const val MAP_SOURCE_DIPLAY = "diplay"
+
 @Composable
 fun DiPlayLiveMap(modifier: Modifier = Modifier, fallback: @Composable (Modifier) -> Unit) {
     // DiPlay çözücüsü + içteki yedek harita tek canlı harita sayılır (içteki yeniden pay istemez).
@@ -50,11 +53,15 @@ private fun DiPlayLiveMapLive(modifier: Modifier, fallback: @Composable (Modifie
         return
     }
     var streaming by remember { mutableStateOf(false) }
+    // Gösterge penceresi dinliyorsa: CarPlay haritası akıyor mu (akmıyorsa içteki Leaflet kendi durumunu bildirir).
+    val frameReporter = com.bivaydi.premium.core.ui.LocalMapFrameReporter.current
+    androidx.compose.runtime.LaunchedEffect(streaming, frameReporter) { frameReporter?.invoke(MAP_SOURCE_DIPLAY, streaming) }
+    DisposableEffect(frameReporter) { onDispose { frameReporter?.invoke(MAP_SOURCE_DIPLAY, false) } }
     Box(modifier) {
         if (!streaming) fallback(Modifier.fillMaxSize())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val client = remember { DiPlayEmbed(ctx.applicationContext) { streaming = it } }
-            DisposableEffect(client) { onDispose { client.release() } }
+            val client = remember { DiPlayEmbed(ctx.applicationContext) { streaming = it; DiPlayStream.report(it) } }
+            DisposableEffect(client) { onDispose { client.release(); DiPlayStream.report(false) } }
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { c -> SurfaceView(c).also { client.attachTo(it) } },
@@ -169,5 +176,18 @@ internal class DiPlayEmbed(private val ctx: Context, private val onStreaming: (B
         if (bound) runCatching { ctx.unbindService(connection) }
         service = null
         view = null
+    }
+}
+
+/**
+ * DiPlay canlı CarPlay haritasının akış durumu (yalnız okunur; ana ekranın telefon kartı "Bağlı" satırı için).
+ * Değer yalnız bir [DiPlayLiveMap] ekrandayken bilinir; harita kapanınca false olur.
+ */
+object DiPlayStream {
+    private val _active = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val active: kotlinx.coroutines.flow.StateFlow<Boolean> = _active
+
+    internal fun report(streaming: Boolean) {
+        _active.value = streaming
     }
 }
