@@ -277,12 +277,15 @@ fun ArNavigationScreen(
         tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), bw, bh, rotation))
     }
     LaunchedEffect(textureView, rotation, bufferSize) { applyTransform() }
+    // Kamera sahipliği (DashcamLoopController): bu ekran kamerayı kendi jetonuyla açar ve yalnız kendi oturumunu kapatır.
+    // Bölünmüş ekranda kamera öbür bölmeye geçerken (ya da başka sahip devraldığında) geç gelen kapanış onu düşürmez.
+    val camOwner = remember { Any() }
     LaunchedEffect(texture, camId, recording) {
         val t = texture
         dashcam.orientationOverride = rotation
-        if (t != null && camId != null) dashcam.start(camId, t, recording, preferHevc = false)
+        if (t != null && camId != null) dashcam.start(camId, t, recording, preferHevc = false, by = camOwner)
     }
-    DisposableEffect(Unit) { onDispose { dashcam.stop() } }
+    DisposableEffect(Unit) { onDispose { dashcam.stopIfOwner(camOwner) } }
     LaunchedEffect(voiceOn) { voice.enabled = voiceOn }
     // Ekran modu (kalıcı): 0 Kamera, 1 3D Harita, 2 Hibrit. 3D'de kamera/kayıt sürer, yalnız çizilmez.
     val arPrefs = remember { context.getSharedPreferences("bivaydi_ar", android.content.Context.MODE_PRIVATE) }
@@ -319,7 +322,7 @@ fun ArNavigationScreen(
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = applyTransform()
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                             texture = null
-                            dashcam.stop()
+                            dashcam.stopIfOwner(camOwner)
                             return true
                         }
                         override fun onSurfaceTextureUpdated(st: SurfaceTexture) {

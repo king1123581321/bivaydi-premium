@@ -2,15 +2,15 @@ package com.bivaydi.premium.feature.media
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,6 +66,7 @@ import com.bivaydi.premium.core.ui.secondaryStyle
 import com.bivaydi.premium.core.ui.titleStyle
 import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.ui.RoundIconButton
+import com.bivaydi.premium.core.ui.StatusBadge
 import com.bivaydi.premium.core.ui.TouchTarget
 import com.bivaydi.premium.core.ui.appleMaterial
 import com.bivaydi.premium.core.ui.eyebrow
@@ -85,46 +86,104 @@ data class NowPlayingState(
     val positionMs: Long,
     val positionAtMs: Long,
     val speed: Float,
+    val album: String = "",
+    val source: NowPlayingSource = NowPlayingSource.SESSION,
 )
+
+/** Çalan bilginin kaynağı: bildirim erişimiyle medya oturumu ya da (izinsiz) Spotify yayını. */
+enum class NowPlayingSource { SESSION, SPOTIFY_BROADCAST }
 
 /**
  * Herhangi bir uygulamanın (YT Music, Spotify, radyo, BYD müzik…) aktif medya oturumu.
- * Bildirim erişimi verildiğinde [NowPlayingListenerService] üzerinden doldurulur.
+ * İki kaynak birleştirilir ([NowPlayingMerge]):
+ *  - bildirim erişimi verildiyse [NowPlayingListenerService] (tüm uygulamalar, tam kontrol);
+ *  - erişim olmadan da [SpotifyBridge] (Spotify'da "Cihaz yayın durumu" açıksa).
+ * Kontroller: MediaController varsa onunla; yoksa [AudioManager.dispatchMediaKeyEvent] ile etkin medya oturumuna
+ * (son çalan uygulama — Spotify dahil) medya tuşu gönderilir.
  */
 object NowPlaying {
     private val _state = MutableStateFlow<NowPlayingState?>(null)
     val state: StateFlow<NowPlayingState?> = _state.asStateFlow()
 
     @Volatile internal var controller: MediaController? = null
+    @Volatile private var appContext: Context? = null
+    private var sessionState: NowPlayingState? = null
+    private var spotifyState: NowPlayingState? = null
+
+    /** Medya tuşları için uygulama bağlamı ([SpotifyBridge.start] bağlar). */
+    fun attach(ctx: Context) { appContext = ctx.applicationContext }
 
     fun hasAccess(ctx: Context): Boolean =
-        NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+        runCatching { NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName) }.getOrDefault(false)
 
-    fun openAccessSettings(ctx: Context) {
-        runCatching { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    /** "Erişim ver": ayar sayfası; DiLink gizliyorsa ADB yönergesi ([NotificationAccess]). */
+    fun openAccessSettings(ctx: Context) = NotificationAccess.request(ctx)
+
+    /** Etkin medya oturumuna medya tuşu (basış + bırakış). Bağlam yoksa false. */
+    fun dispatchMediaKey(code: Int): Boolean {
+        val ctx = appContext ?: return false
+        return runCatching {
+            val am = ctx.getSystemService(AudioManager::class.java) ?: return false
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Gösterilen parçayı yöneten denetleyici: ekranda Spotify yayını varken denetleyici başka bir uygulamanınsa
+     * kullanılmaz (tuş, şu an çalan Spotify'a gitsin).
+     */
+    private fun activeController(): MediaController? {
+        val c = controller ?: return null
+        val shown = _state.value
+        return if (shown?.source == NowPlayingSource.SPOTIFY_BROADCAST && c.packageName != SpotifyBroadcast.PACKAGE) null else c
     }
 
     fun playPause() {
-        val c = controller ?: return
-        if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
+        val c = activeController()
+        if (c != null) {
+            if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
+            return
+        }
+        if (dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) && _state.value?.source == NowPlayingSource.SPOTIFY_BROADCAST) {
+            SpotifyBridge.optimisticToggle()
+        }
     }
     /** Etkin medya oturumu var mı (bildirim erişimi verilmiş ve bir uygulama oturum açmış). */
     val hasSession: Boolean get() = controller != null
-    /** Açık durdur / oynat (sesli komut); oturum yoksa false. */
+    /** Açık durdur / oynat (sesli komut); oturum yoksa false (çağıran medya tuşuna düşer). */
     fun pause(): Boolean { val c = controller ?: return false; c.transportControls.pause(); return true }
     fun play(): Boolean { val c = controller ?: return false; c.transportControls.play(); return true }
-    fun next() { controller?.transportControls?.skipToNext() }
-    fun previous() { controller?.transportControls?.skipToPrevious() }
+    fun next() {
+        val c = activeController()
+        if (c != null) c.transportControls.skipToNext() else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+    }
+    fun previous() {
+        val c = activeController()
+        if (c != null) c.transportControls.skipToPrevious() else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+    }
 
+    @Synchronized
     internal fun publish(ctx: Context, c: MediaController?) {
-        if (c == null) { _state.value = null; return }
+        sessionState = if (c == null) null else sessionOf(ctx, c)
+        _state.value = NowPlayingMerge.pick(sessionState, spotifyState)
+    }
+
+    @Synchronized
+    internal fun publishSpotify(s: NowPlayingState?) {
+        spotifyState = s
+        _state.value = NowPlayingMerge.pick(sessionState, spotifyState)
+    }
+
+    private fun sessionOf(ctx: Context, c: MediaController): NowPlayingState {
         val md = c.metadata
         val ps = c.playbackState
         val label = runCatching {
             val pm = ctx.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(c.packageName, 0)).toString()
         }.getOrNull()
-        _state.value = NowPlayingState(
+        return NowPlayingState(
             title = md?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "",
             artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "",
             appLabel = label,
@@ -136,6 +195,8 @@ object NowPlaying {
             positionMs = ps?.position ?: 0L,
             positionAtMs = ps?.lastPositionUpdateTime ?: 0L,
             speed = ps?.playbackSpeed ?: 1f,
+            album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "",
+            source = NowPlayingSource.SESSION,
         )
     }
 }
@@ -263,38 +324,44 @@ class NowPlayingListenerService : NotificationListenerService() {
  * "Şimdi Çalınıyor" kahraman kartı: kapak · (etiket → başlık → sanatçı → ilerleme) · büyük kontroller.
  * Kontroller ≥64dp (geniş kartta oynat 80dp, ters renkli). Yüksekliği çağıran verir (≈180–220dp).
  * Genişlik < [WIDE_MIN] ise iki satırlı yerleşim: kapak + başlık üstte, kontroller + ilerleme altta.
- * Durumlar: çalıyor / erişim yok (açıklama + "Erişim ver") / çalan yok (pasif kontroller).
+ * Durumlar: çalıyor (oturum ya da Spotify yayını; erişim yoksa küçük "Tam kontrol için erişim ver" bağlantısı) /
+ * erişim yok + Spotify kurulu ("Cihaz yayın durumu" ipucu, medya tuşlu kontroller, "Spotify'ı aç") /
+ * erişim yok + Spotify yok ("Erişim ver") / çalan yok (kontroller medya tuşuyla son çalan uygulamaya gider).
  */
 @Composable
 fun NowPlayingCard(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = null) {
     val p = LocalApplePalette.current
     val ctx = LocalContext.current
     val np by NowPlaying.state.collectAsState()
-    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(np?.playing) {
-        while (np?.playing == true) { now = android.os.SystemClock.elapsedRealtime(); delay(500) }
-    }
+    val now = rememberPlaybackNow(np?.playing == true)
     val s = np?.takeIf { it.title.isNotBlank() }
-    val hasAccess = s != null || NowPlaying.hasAccess(ctx)
-    val pos = s?.takeIf { it.durationMs > 0 }?.let {
-        (if (it.playing) it.positionMs + ((now - it.positionAtMs) * it.speed).toLong() else it.positionMs).coerceIn(0L, it.durationMs)
-    }
+    val hasAccess = NowPlaying.hasAccess(ctx)
+    val spotify = rememberSpotifyInstalled()
+    val pos = s?.takeIf { it.durationMs > 0 }?.let { PlaybackClock.positionAt(it.positionMs, it.positionAtMs, it.playing, it.speed, it.durationMs, now) }
+    // Erişim yok, Spotify yok, çalan yok: eski "Erişim ver" çağrısı (tek yol).
+    val needsAccessCta = s == null && !hasAccess && !spotify
     BoxWithConstraints(
         modifier.appleMaterial(p, 36.dp).then(if (onOpenMedia != null) Modifier.clickable(onClick = onOpenMedia) else Modifier).padding(20.dp),
     ) {
         val wide = maxWidth >= WIDE_MIN
+        val controlSize = if (wide) LocalCarMetrics.current.primaryTarget else TouchTarget
         val trailing: @Composable () -> Unit = {
-            if (!hasAccess) {
-                PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true, modifier = Modifier.height(TouchTarget))
-            } else {
-                TransportControls(s, if (wide) LocalCarMetrics.current.primaryTarget else TouchTarget)
+            when {
+                needsAccessCta ->
+                    PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true, modifier = Modifier.height(TouchTarget))
+                s == null && !hasAccess && wide ->
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TransportControls(null, TouchTarget)
+                        PillButton("Spotify'ı aç", { SpotifyBridge.open(ctx) }, primary = true)
+                    }
+                else -> TransportControls(s, controlSize)
             }
         }
         if (wide) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Artwork(s, Modifier.fillMaxHeight().aspectRatio(1f))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Info(s, hasAccess, bodyLines = 2)
+                    Info(s, hasAccess, spotify, bodyLines = 2)
                     if (s != null && pos != null) Progress(pos, s.durationMs, Modifier.padding(top = 12.dp))
                 }
                 trailing()
@@ -303,12 +370,18 @@ fun NowPlayingCard(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = n
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Artwork(s, Modifier.size(72.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Info(s, hasAccess, bodyLines = 1) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Info(s, hasAccess, spotify, bodyLines = 1) }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (!hasAccess) Box(Modifier.weight(1f))
+                    if (needsAccessCta) Box(Modifier.weight(1f))
                     trailing()
-                    if (s != null && pos != null) Progress(pos, s.durationMs, Modifier.weight(1f))
+                    when {
+                        s != null && pos != null -> Progress(pos, s.durationMs, Modifier.weight(1f))
+                        s == null && !hasAccess && spotify -> {
+                            Box(Modifier.weight(1f))
+                            PillButton("Spotify'ı aç", { SpotifyBridge.open(ctx) }, primary = true, modifier = Modifier.height(TouchTarget))
+                        }
+                    }
                 }
             }
         }
@@ -317,6 +390,67 @@ fun NowPlayingCard(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = n
 
 /** Bu genişliğin altında kart iki satıra geçer (kontroller ≥64dp kalır, başlık sıkışmaz). */
 private val WIDE_MIN = 680.dp
+
+/** Çalarken yarım saniyede bir ilerleyen elapsedRealtime (ilerleme çubuğu için yerel sayaç). */
+@Composable
+private fun rememberPlaybackNow(playing: Boolean): Long {
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(playing) {
+        now = android.os.SystemClock.elapsedRealtime()
+        while (playing) { delay(500); now = android.os.SystemClock.elapsedRealtime() }
+    }
+    return now
+}
+
+/** Spotify kurulu mu (ekran açılışında bir kez bakılır). */
+@Composable
+internal fun rememberSpotifyInstalled(): Boolean {
+    val ctx = LocalContext.current
+    return remember { SpotifyBridge.isInstalled(ctx) }
+}
+
+/** Erişim yokken ikincil, küçük bağlantı: bildirim erişimi (tam kontrol: tüm uygulamalar, kapak, konum). */
+@Composable
+internal fun FullAccessLink(modifier: Modifier = Modifier) {
+    val p = LocalApplePalette.current
+    val ctx = LocalContext.current
+    Text(
+        "Tam kontrol için erişim ver",
+        style = textStyle(MinLabelSize, FontWeight.SemiBold, p.blue), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.clip(RoundedCornerShape(50)).clickable { NowPlaying.openAccessSettings(ctx) }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    )
+}
+
+/** Üst satır: kaynak (Spotify yayınıysa yeşil "Spotify" rozeti, değilse uygulama adı) · erişim yoksa küçük bağlantı. */
+@Composable
+internal fun SourceRow(s: NowPlayingState?, hasAccess: Boolean, showLink: Boolean, labelSize: androidx.compose.ui.unit.TextUnit = MinLabelSize) {
+    val p = LocalApplePalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (s?.source == NowPlayingSource.SPOTIFY_BROADCAST) {
+            StatusBadge("Spotify", p.green)
+        } else {
+            Text(
+                (s?.appLabel ?: "Şimdi çalınıyor").uppercase(),
+                style = eyebrow(labelSize, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (!hasAccess && showLink) {
+            Box(Modifier.weight(1f))
+            FullAccessLink()
+        }
+    }
+}
+
+/** Erişim yokken, çalan da yokken gösterilecek başlık / açıklama. */
+internal fun idleTexts(hasAccess: Boolean, spotify: Boolean, long: Boolean): Pair<String, String> = when {
+    hasAccess -> "Çalan bir şey yok" to if (long) "Müzik başlatınca kapak ve kontroller burada görünür." else "Müzik başlatınca burada görünür."
+    spotify -> "Müziği buradan yönetin" to if (long) "Spotify → Ayarlar → \"Cihaz yayın durumu\"nu açın; şarkı ve kapak burada görünür."
+        else "Spotify'da \"Cihaz yayın durumu\"nu açın"
+    else -> "Müziği buradan yönetin" to if (long) "Bildirim erişimi verin; çalan uygulamanın kapağı, başlığı ve kontrolleri burada görünür."
+        else "Bildirim erişimi verin"
+}
 
 /** Kapak (eşmerkezli köşe: kart 36 − iç boşluk 20 = 16dp). Kapak yoksa: çalıyorsa renkli, değilse nötr yer tutucu. */
 @Composable
@@ -328,24 +462,19 @@ private fun Artwork(s: NowPlayingState?, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         val art = s?.art
-        if (art != null) Image(art.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        val img = remember(art) { art?.let { runCatching { it.asImageBitmap() }.getOrNull() } }
+        if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else Icon(Icons.Rounded.MusicNote, null, tint = if (s != null) Color.White else p.tertiaryLabel, modifier = Modifier.fillMaxSize(0.4f))
     }
 }
 
 /** Etiket → başlık → ikincil satır (3 boyut: 14 / 28 / 17sp). */
 @Composable
-private fun Info(s: NowPlayingState?, hasAccess: Boolean, bodyLines: Int) {
+private fun Info(s: NowPlayingState?, hasAccess: Boolean, spotify: Boolean, bodyLines: Int) {
     val p = LocalApplePalette.current
-    Text(
-        (s?.appLabel ?: "Şimdi çalınıyor").uppercase(),
-        style = eyebrow(MinLabelSize, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
-    )
-    val (title, body) = when {
-        s != null -> s.title to s.artist
-        !hasAccess -> "Müziği buradan yönetin" to "Bildirim erişimi verin; çalan uygulamanın kapağı, başlığı ve kontrolleri burada görünür."
-        else -> "Çalan bir şey yok" to "Müzik başlatınca kapak ve kontroller burada görünür."
-    }
+    // Bağlantı: çalan bir şey varken (Spotify yayını) ya da Spotify ipucu gösterilirken; tek yol "Erişim ver" ise gerek yok.
+    SourceRow(s, hasAccess, showLink = s != null || spotify)
+    val (title, body) = if (s != null) s.title to s.artist else idleTexts(hasAccess, spotify, long = true)
     Text(title, style = textStyle(28.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (body.isNotBlank()) {
         Text(body, style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel), maxLines = bodyLines, overflow = TextOverflow.Ellipsis)
@@ -370,12 +499,12 @@ private fun Progress(posMs: Long, durationMs: Long, modifier: Modifier) {
 }
 
 /**
- * Önceki / Oynat-Duraklat / Sonraki; çalan yoksa pasif (gri) görünür.
+ * Önceki / Oynat-Duraklat / Sonraki.
  * Spec: ileri/geri ikincil (56dp, SurfaceElevated), oynat birincil (64–72dp, AccentPrimary).
+ * Çalan bilinmiyorsa da etkindir: denetleyici yoksa medya tuşu son çalan uygulamaya (Spotify dahil) gider.
  */
 @Composable
 private fun TransportControls(s: NowPlayingState?, playSize: Dp, modifier: Modifier = Modifier, spread: Boolean = false) {
-    val enabled = s != null
     val playing = s?.playing == true
     val secondary = LocalCarMetrics.current.secondaryTarget
     Row(
@@ -383,21 +512,21 @@ private fun TransportControls(s: NowPlayingState?, playSize: Dp, modifier: Modif
         horizontalArrangement = if (spread) Arrangement.SpaceEvenly else Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = secondary, enabled = enabled)
+        RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = secondary)
         RoundIconButton(
             if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (playing) "Duraklat" else "Oynat",
             { NowPlaying.playPause() },
-            size = playSize, filled = true, enabled = enabled,
+            size = playSize, filled = true,
         )
-        RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = secondary, enabled = enabled)
+        RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = secondary)
     }
 }
 
 /**
  * Dikey "Şimdi Çalınıyor" kartı (ana ekranın %35 sütunu): kapak üstte, başlık/sanatçı, ilerleme, kontroller altta.
  * Ölçüler [LocalCarMetrics]'ten (kart köşesi/iç boşluk, 20/15sp başlık/ikincil, 56/72dp kontroller).
- * Durumlar: çalıyor / erişim yok (açıklama + "Erişim ver") / çalan yok (zarif yer tutucu, pasif kontroller).
+ * Durumlar [NowPlayingCard] ile aynı.
  */
 @Composable
 fun NowPlayingPanel(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = null) {
@@ -405,15 +534,12 @@ fun NowPlayingPanel(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = 
     val m = LocalCarMetrics.current
     val ctx = LocalContext.current
     val np by NowPlaying.state.collectAsState()
-    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
-    LaunchedEffect(np?.playing) {
-        while (np?.playing == true) { now = android.os.SystemClock.elapsedRealtime(); delay(500) }
-    }
+    val now = rememberPlaybackNow(np?.playing == true)
     val s = np?.takeIf { it.title.isNotBlank() }
-    val hasAccess = s != null || NowPlaying.hasAccess(ctx)
-    val pos = s?.takeIf { it.durationMs > 0 }?.let {
-        (if (it.playing) it.positionMs + ((now - it.positionAtMs) * it.speed).toLong() else it.positionMs).coerceIn(0L, it.durationMs)
-    }
+    val hasAccess = NowPlaying.hasAccess(ctx)
+    val spotify = rememberSpotifyInstalled()
+    val pos = s?.takeIf { it.durationMs > 0 }?.let { PlaybackClock.positionAt(it.positionMs, it.positionAtMs, it.playing, it.speed, it.durationMs, now) }
+    val needsAccessCta = s == null && !hasAccess && !spotify
     Column(
         modifier.carCard(p, m).then(if (onOpenMedia != null) Modifier.clickable(onClick = onOpenMedia) else Modifier)
             .padding(m.cardPadding),
@@ -423,26 +549,23 @@ fun NowPlayingPanel(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = 
             Artwork(s, Modifier.aspectRatio(1f))
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                (s?.appLabel ?: "Şimdi çalınıyor").uppercase(),
-                style = eyebrow(m.labelSize, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            val (title, body) = when {
-                s != null -> s.title to s.artist
-                !hasAccess -> "Müziği buradan yönetin" to "Bildirim erişimi verin; kapak ve kontroller burada görünür."
-                else -> "Çalan bir şey yok" to "Müzik başlatınca burada görünür."
-            }
+            SourceRow(s, hasAccess = true, showLink = false, labelSize = m.labelSize)
+            val (title, body) = if (s != null) s.title to s.artist else idleTexts(hasAccess, spotify, long = false)
             Text(title, style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(body.ifBlank { " " }, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (s != null && pos != null) Progress(pos, s.durationMs, Modifier.fillMaxWidth())
-        if (!hasAccess) {
+        if (needsAccessCta) {
             PillButton(
                 "Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true,
                 modifier = Modifier.fillMaxWidth().height(TouchTarget),
             )
         } else {
             TransportControls(s, m.primaryTarget, Modifier.fillMaxWidth(), spread = true)
+            if (s == null && !hasAccess) {
+                PillButton("Spotify'ı aç", { SpotifyBridge.open(ctx) }, primary = true, modifier = Modifier.fillMaxWidth().height(TouchTarget))
+            }
+            if (!hasAccess) FullAccessLink(Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }

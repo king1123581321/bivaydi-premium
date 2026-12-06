@@ -30,7 +30,6 @@ private class Map3DBridge(private val main: Handler, private val onReady: () -> 
  * 60° eğim, araç yönüne dönen takip kamerası, 3D binalar, parlak rota çizgisi, gece/gündüz paleti.
  * Salt görüntü: dokunma/sürükleme kapalı. WebGL için donanım hızlandırma gerekir.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun Map3DPanel(
     gps: GpsSample?,
@@ -38,6 +37,19 @@ fun Map3DPanel(
     day: Boolean,
     modifier: Modifier = Modifier,
     overview: Boolean = false,
+) {
+    // Ekranda en fazla 2 canlı harita (bölünmüş ekran): sınır doluysa duran yer tutucu.
+    LiveMapGate(modifier) { Map3DPanelLive(gps, route, day, modifier, overview) }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun Map3DPanelLive(
+    gps: GpsSample?,
+    route: List<Pair<Double, Double>>?,
+    day: Boolean,
+    modifier: Modifier,
+    overview: Boolean,
 ) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }

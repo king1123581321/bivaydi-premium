@@ -203,8 +203,11 @@ private fun MemoryTab(modifier: Modifier) {
                         style = textStyle(14.sp, FontWeight.Normal, p.secondaryLabel),
                     )
                 }
-                if (!st.usageAccess) PillButton("Erişim ver", { UsageAccess.openSettings(ctx) }, primary = true, modifier = Modifier.height(TouchTarget))
-                else StatusBadge("Açık", p.green)
+                if (!st.usageAccess) {
+                    PillButton("Erişim ver", { UsageAccess.openSettings(ctx) }, primary = true, modifier = Modifier.height(TouchTarget))
+                    // DiLink ayar sayfasını gizliyorsa: uygulama içi yerel ADB ile tek dokunuş (appops).
+                    com.bivaydi.premium.feature.media.adb.AdbGrantButton(com.bivaydi.premium.feature.media.adb.AdbGrantKind.UsageAccess)
+                } else StatusBadge("Açık", p.green)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {

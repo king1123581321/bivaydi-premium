@@ -35,7 +35,6 @@ internal fun hazardsJson(points: List<Pair<Double, Double>>): String =
  * Salt izleme amaçlı canlı harita (launcher "Bölünmüş" düzeni ve gösterge tasarımları).
  * Aynı Leaflet + OSM sayfasını panel modunda kullanır: sürükleme kapalı, araç takip edilir.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MapPanel(
     gps: GpsSample?,
@@ -45,6 +44,20 @@ fun MapPanel(
     zoom: Int = 16,
     /** Bozuk yol hafızasındaki noktalar (yalnız yerel); haritada küçük turuncu noktalar. */
     hazards: List<Pair<Double, Double>> = emptyList(),
+) {
+    // Ekranda en fazla 2 canlı harita (bölünmüş ekran): sınır doluysa duran yer tutucu.
+    LiveMapGate(modifier) { MapPanelLive(gps, routeCoords, day, modifier, zoom, hazards) }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun MapPanelLive(
+    gps: GpsSample?,
+    routeCoords: List<Pair<Double, Double>>?,
+    day: Boolean,
+    modifier: Modifier,
+    zoom: Int,
+    hazards: List<Pair<Double, Double>>,
 ) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }

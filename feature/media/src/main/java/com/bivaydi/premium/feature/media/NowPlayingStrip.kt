@@ -41,14 +41,15 @@ import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.TouchTarget
 import com.bivaydi.premium.core.ui.appleMaterial
-import com.bivaydi.premium.core.ui.eyebrow
 import com.bivaydi.premium.core.ui.secondaryStyle
 import com.bivaydi.premium.core.ui.titleStyle
 
 /**
  * Yüzen yatay "Şimdi Çalınıyor" şeridi (Kokpit haritasının altı): kapak · uygulama / başlık / sanatçı · kontroller.
  * Tek satırlık metinler üç noktayla kısalır; yükseklik çağırandan (≈88–96dp; kontroller 56/64/56dp).
- * Durumlar: çalıyor / erişim yok ("Erişim ver") / çalan yok (pasif kontroller, sade yer tutucu).
+ * Durumlar: çalıyor (oturum ya da "Spotify" rozetli yayın) / erişim yok + Spotify kurulu ("Cihaz yayın durumu" ipucu,
+ * medya tuşlu kontroller) / erişim yok + Spotify yok ("Erişim ver") / çalan yok (kontroller medya tuşuyla).
+ * Ayrıntılı yönlendirme (Spotify'ı aç, tam erişim) şeride dokununca açılan Medya ekranındaki kartta.
  */
 @Composable
 fun NowPlayingStrip(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = null) {
@@ -57,10 +58,11 @@ fun NowPlayingStrip(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = 
     val ctx = LocalContext.current
     val np by NowPlaying.state.collectAsState()
     val s = np?.takeIf { it.title.isNotBlank() }
-    val hasAccess = s != null || NowPlaying.hasAccess(ctx)
+    val hasAccess = NowPlaying.hasAccess(ctx)
+    val spotify = rememberSpotifyInstalled()
+    val needsAccessCta = s == null && !hasAccess && !spotify
     val art = s?.art
     val artImage = remember(art) { art?.let { runCatching { it.asImageBitmap() }.getOrNull() } }
-    val enabled = s != null
     val playing = s?.playing == true
 
     Row(
@@ -82,30 +84,23 @@ fun NowPlayingStrip(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = 
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                (s?.appLabel ?: "Şimdi çalınıyor").uppercase(),
-                style = eyebrow(m.labelSize, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            val (title, body) = when {
-                s != null -> s.title to s.artist
-                !hasAccess -> "Müziği buradan yönetin" to "Bildirim erişimi verin"
-                else -> "Çalan bir şey yok" to "Müzik başlatınca burada görünür"
-            }
+            SourceRow(s, hasAccess = true, showLink = false, labelSize = m.labelSize)
+            val (title, body) = if (s != null) s.title to s.artist else idleTexts(hasAccess, spotify, long = false)
             Text(title, style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(body.ifBlank { " " }, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (!hasAccess) {
+        if (needsAccessCta) {
             PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true, modifier = Modifier.height(m.secondaryTarget))
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = m.secondaryTarget, enabled = enabled)
+                RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = m.secondaryTarget)
                 RoundIconButton(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     if (playing) "Duraklat" else "Oynat",
                     { NowPlaying.playPause() },
-                    size = TouchTarget, filled = true, enabled = enabled,
+                    size = TouchTarget, filled = true,
                 )
-                RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = m.secondaryTarget, enabled = enabled)
+                RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = m.secondaryTarget)
             }
         }
     }

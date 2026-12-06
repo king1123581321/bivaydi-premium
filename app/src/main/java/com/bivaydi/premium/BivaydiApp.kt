@@ -101,5 +101,15 @@ class BivaydiApp : Application() {
         container = AppContainer(this)
         container.start()
         com.bivaydi.premium.memory.MemoryCleaner.get(this).start()
+        // Uygulama içi yerel ADB: daha önce araç ekranında onaylandıysa sessizce (pencere açmadan) bağlan.
+        com.bivaydi.premium.core.vehicle.adb.LocalAdb.get(this).autoConnect()
+        // Şimdi Çalınıyor: bildirim erişimi olmadan Spotify yayınlarını dinle (Spotify'da "Cihaz yayın durumu" açıksa)
+        // ve medya tuşları için bağlamı bağla.
+        com.bivaydi.premium.feature.media.SpotifyBridge.start(this)
+        // "Erişim ver" ADB sayfası: kabuk UID 2000/0 ise izni tek dokunuşla verebilsin.
+        com.bivaydi.premium.feature.media.NotificationAccess.privileged = object : com.bivaydi.premium.feature.media.PrivilegedRunner {
+            override fun isPrivileged(): Boolean = com.bivaydi.premium.memory.PrivilegedShell.isPrivileged()
+            override fun run(command: String): String? = com.bivaydi.premium.memory.PrivilegedShell.run(command)
+        }
     }
 }

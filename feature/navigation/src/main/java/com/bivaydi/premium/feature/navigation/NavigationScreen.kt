@@ -329,6 +329,8 @@ fun NavigationScreen(
     DisposableEffect(Unit) { onDispose { webView?.destroy(); webView = null } }
 
     Box(modifier.clip(RoundedCornerShape(28.dp)).background(DiLinkColors.Background)) {
+        // Ekranda en fazla 2 canlı harita (bölünmüş ekran): sınır doluysa harita yerine duran yer tutucu; arama/rota sürer.
+        LiveMapGate(Modifier.fillMaxSize()) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -357,6 +359,7 @@ fun NavigationScreen(
                 }
             },
         )
+        }
 
         // Üst sol: arama
         Column(Modifier.align(Alignment.TopStart).padding(12.dp).widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

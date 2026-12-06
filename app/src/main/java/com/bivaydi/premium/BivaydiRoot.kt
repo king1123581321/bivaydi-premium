@@ -22,6 +22,11 @@ import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,7 +139,15 @@ private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehi
 @Composable
 fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, themeConfig: ThemeConfig) {
     val context = LocalContext.current
-    var selected by rememberSaveable { mutableStateOf("home") }
+    // Etkin içerik. Bölünmüş ekranda `selected` ODAKLI bölmenin içeriğidir (bkz. SplitController): dock, sekme
+    // istekleri, rota kutusu, Geliştiriciye Yaz… hepsi odaklı bölmeyi değiştirir; Ana ekran istenirse bölünmüş ekran kapanır.
+    val singleTab = rememberSaveable { mutableStateOf("home") }
+    val split = com.bivaydi.premium.split.rememberSplitController(
+        singleTab,
+        initial = { com.bivaydi.premium.split.SplitConfig.decode(container.settings.splitConfig.value) },
+        persist = { container.settings.setSplitConfig(it.encode()) },
+    )
+    var selected by split
     var appLibrary by rememberSaveable { mutableStateOf(false) }
     val state by container.vehicle.state.collectAsStateWithLifecycle()
     val history by container.vehicle.history.collectAsStateWithLifecycle()
@@ -190,7 +203,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val iptvMode by container.iptv.mode.collectAsStateWithLifecycle()
     var lastNonIptvTab by rememberSaveable { mutableStateOf("home") }
     LaunchedEffect(selected) { if (selected != "iptv") lastNonIptvTab = selected }
-    val iptvToMini: () -> Unit = { selected = lastNonIptvTab.takeIf { it != "iptv" } ?: "home" }
+    val iptvToMini: () -> Unit = {
+        // Bölünmüş ekranda TV bir bölmedeyse "Mini": o bölme kapanır, oynatma öbür içeriğin üstünde mini oynatıcıda sürer.
+        val tvPane = if (split.active) split.session.paneOf("iptv") else null
+        if (tvPane != null) split.close(tvPane) else selected = lastNonIptvTab.takeIf { it != "iptv" } ?: "home"
+    }
 
     // CarPlay yönlendirmesi (bildirimden, ikincil kaynak): yalnız kendi rotamız yokken kullanılır.
     // Dinleyici bildirim kaybolunca / 3 sn'lik yeniden okumada bulamayınca temizler; HUD döngüsü ayrıca 10 sn tazeliğe bakar.
@@ -264,6 +281,16 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     // Yanıtlar manevraya yakınken (≤400 m) sesli okunmaz.
     LaunchedEffect(Unit) {
         container.devChat.maneuverSoon = { (nav.liveInstruction?.distanceMeters ?: Int.MAX_VALUE) <= 400 }
+    }
+
+    // Bölünmüş ekran isteği (kısayol / ekran görüntüsü testleri): --es split ar,iptv --ef split_ratio 0.6
+    val splitRequest by com.bivaydi.premium.split.SplitRequests.pending.collectAsStateWithLifecycle()
+    val landscapeNow = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(splitRequest) {
+        splitRequest?.let { req ->
+            split.applyRequest(req, landscapeNow) { container.tv.routeTab(it) }
+            com.bivaydi.premium.split.SplitRequests.pending.value = null
+        }
     }
 
     val tabRequest by TabRequests.pending.collectAsStateWithLifecycle()
@@ -488,6 +515,154 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         return
     }
 
+    // Sekme / alt sayfa içeriği: tek ekranda tam alan, bölünmüş ekranda her bölmede (kimlik, bölme içi gezinme, değiştirici).
+    // Bölme içinden açılan sayfalar [go] ile o bölmede açılır; tek ekranda `selected`'ı değiştirir (eski davranış).
+    val tabContent: @Composable (String, (String) -> Unit, Modifier) -> Unit = { id, go, outer ->
+        val parent = SUBPAGE_PARENT[id]
+        val subPage: @Composable (@Composable (Modifier) -> Unit) -> Unit = { body ->
+            SubPage(
+                title = SUBPAGE_TITLE[id] ?: "",
+                onBack = { go(parent ?: "home") },
+                backLabel = PARENT_TITLE[parent] ?: "Geri",
+                modifier = outer,
+            ) { body(Modifier.fillMaxWidth().weight(1f)) }
+        }
+        val m = outer
+        // Vale açıkken ayarlar, yolculuk geçmişi, Nöbetçi olayları PIN ister (yalnız bu uygulamada).
+        if (com.bivaydi.premium.extras.valetLocks(container, id)) {
+            subPage { sm -> com.bivaydi.premium.extras.ValetLockedScreen(container, sm) }
+        } else when (id) {
+            "carplay" -> CarPlayHomeScreen(
+                state = state, nav = navSummary, mapSlot = mapSlot, onOpen = go,
+                onHandClusterToCarPlay = ::handClusterToCarPlay, modifier = m,
+            )
+            "vehicle" -> VehicleHubScreen(
+                state = state, paintArgb = paint, sentryArmed = sentryArmed, sentryEvents = sentryEvents.size,
+                tripKm = trip.distanceKm, onOpen = { if (it == "devchat") openDevChat() else go(it) },
+                onEditHome = { editing = true }, modifier = m,
+                personalRangeKm = personalRangeKm, devChatUnread = devChatUnread,
+            )
+            "home" -> {
+                val mode = homeMode
+                val trusted = !state.isDemo && trip.energyKwh > 0.0
+                val cost = if (trusted) trip.energyKwh * elecPrice else null
+                val savings = cost?.let { trip.distanceKm * iceL100 / 100.0 * fuelPrice - it }
+                HomeHost(
+                    data = HomeData(
+                        state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint,
+                        personalRangeKm = personalRangeKm,
+                    ),
+                    style = homeStyle,
+                    mode = mode, palette = palette, mapSlot = mapSlot,
+                    onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
+                    mediaSlot = { mod -> NowPlayingPanel(mod, onOpenMedia = { go("media") }) },
+                )
+            }
+            "cluster" -> ClusterDialScreen(
+                p = palette, state = state, nav = navSummary, paintArgb = paint, design = clusterDesign,
+                appearance = appearance, centerMap = ringsCenterMap, yieldToCarPlay = yieldToCarPlay, mapSlot = mapSlot,
+                onDesign = { st.setClusterDesign(it.ordinal); container.settings.setClusterShowDesign(true) }, onAppearance = st::setAppearance,
+                showDesignOnCar = clusterShowDesignUi, onShowDesignOnCar = container.settings::setClusterShowDesign,
+                onCenterMap = st::setRingsCenterMap, onYieldToCarPlay = st::setYieldClusterToCarPlay,
+                onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay,
+                clusterStatus = clusterStatus, modifier = m,
+            )
+            "ar" -> ArNavigationScreen(
+                state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
+                voice = container.voice, onOpenMap = { go("navigation") }, modifier = m,
+                assistLane = assistLane, assistHeadway = assistHeadway,
+                assistCollision = assistCollision, assistLeadDeparted = assistLeadDeparted,
+            )
+            "navigation" -> subPage { sm ->
+                NavigationScreen(
+                    state = state, controller = nav, phoneRouteUrls = phoneUrls,
+                    hazards = extras.mapHazards,
+                    onInstruction = { /* nav.liveInstruction üzerinden izleniyor */ }, modifier = sm,
+                )
+            }
+            "telemetry" -> subPage { sm ->
+                TelemetryScreen(
+                    state, history, trip, container.vehicle.gpsSamples, container.settings,
+                    onResetTrip = container.vehicle::resetTrip, modifier = sm,
+                )
+            }
+            "sentry" -> subPage { sm -> SentryScreen(
+                state = state, sentry = container.sentry, cameras = container.cameras, dashcam = container.dashcam,
+                decibel = container.decibel, preferHevc = preferHevc && hevcAvailable,
+                onSimulateTurnSignal = { container.vehicle.mock.simulatedTurnSignal = it },
+                onArmedChanged = { on ->
+                    if (on) SentryForegroundService.start(context) else SentryForegroundService.stop(context)
+                },
+                modifier = sm,
+            ) }
+            // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
+            "media" -> MediaScreen(state, m)
+            // IPTV Orta (bölünmüş) görünüm; Tam ekran aşağıda dock'un da üstünde ayrı katman olarak çizilir.
+            // TV merkezi: Canlı TV (Orta görünüm) · Film & Dizi; tam ekran katmanlar aşağıda TvOverlays'te.
+            "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
+            "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
+            "memory" -> subPage { sm -> com.bivaydi.premium.memory.MemoryHubScreen(container.settings, sm) }
+            "bridge" -> subPage { sm ->
+                CarPlayBridgeScreen(
+                    container.connectivity, container.mdns, container.settings, hevcAvailable,
+                    onMirrorToCluster = ::mirrorToCluster, modifier = sm,
+                    carProperty = container.vehicle.carProperty,
+                    topSection = {
+                        val valet by container.modes.valet.collectAsStateWithLifecycle()
+                        com.bivaydi.premium.carlink.CarLinkSection(container.carLink, valet)
+                        com.bivaydi.premium.feature.media.adb.AdbConnectionSection()
+                    },
+                )
+            }
+            "devchat" -> subPage { sm ->
+                val valet by container.modes.valet.collectAsStateWithLifecycle()
+                com.bivaydi.premium.carlink.DevChatScreen(container.devChat, container.carLink, valet, sm)
+            }
+            "hud" -> subPage { sm ->
+                ClusterHudControlScreen(
+                    manager = cluster, settings = container.settings, hud = container.hud,
+                    liveInstruction = nav.liveInstruction, projectedContent = projected,
+                    state = state, nav = navSummary, modifier = sm,
+                    cameras = container.cameras,
+                )
+            }
+            // Bilinmeyen kimlik (eski kısayol): boş bölme yerine hiçbir şey çizilmez (eski davranış).
+            else -> Unit
+        }
+    }
+
+    // Bölme seçicisi: yalnız bölmeye konabilen içerikler. Simge kutucuğu renkleri yalnız ApplePalette'ten.
+    val tvTab by container.tv.tab.collectAsStateWithLifecycle()
+    val splitCatalog = remember(palette, tvTab) {
+        val options = listOf(
+            com.bivaydi.premium.core.ui.SplitPickerOption("cluster", "Kadran", Icons.Rounded.Speed, palette.indigo),
+            com.bivaydi.premium.core.ui.SplitPickerOption("ar", "AR Nav", Icons.Rounded.Navigation, palette.blue),
+            com.bivaydi.premium.core.ui.SplitPickerOption("navigation", "Harita", Icons.Rounded.Map, palette.teal),
+            com.bivaydi.premium.core.ui.SplitPickerOption("carplay", "CarPlay", Icons.Rounded.CastConnected, palette.green),
+            com.bivaydi.premium.core.ui.SplitPickerOption("media", "Medya", Icons.Rounded.PlayCircle, palette.pink),
+            com.bivaydi.premium.core.ui.SplitPickerOption("live", "Canlı TV", Icons.Rounded.LiveTv, palette.indigo),
+            com.bivaydi.premium.core.ui.SplitPickerOption("vod", "Film & Dizi", Icons.Rounded.Movie, palette.pink),
+            com.bivaydi.premium.core.ui.SplitPickerOption("vehicle", "Araç", Icons.Rounded.DirectionsCar, palette.blue),
+            com.bivaydi.premium.core.ui.SplitPickerOption("sentry", "Nöbetçi", Icons.Rounded.Shield, palette.red),
+            com.bivaydi.premium.core.ui.SplitPickerOption("telemetry", "Sürüş ve enerji", Icons.Rounded.BatteryChargingFull, palette.green),
+            com.bivaydi.premium.core.ui.SplitPickerOption("memory", "Bellek", Icons.Rounded.Memory, palette.gray),
+            com.bivaydi.premium.core.ui.SplitPickerOption("devchat", "Geliştirici", Icons.Rounded.ChatBubble, palette.teal),
+        )
+        val highlight: (String) -> String = { id ->
+            if (id == com.bivaydi.premium.feature.media.tv.TvHub.TAB_ID) {
+                if (tvTab == com.bivaydi.premium.feature.media.tv.TvTab.VOD) "vod" else "live"
+            } else id
+        }
+        com.bivaydi.premium.split.SplitCatalog(
+            options = options,
+            resolve = { container.tv.routeTab(it) },
+            highlight = highlight,
+            title = { id -> options.firstOrNull { it.id == highlight(id) }?.title ?: SUBPAGE_TITLE[id] ?: id },
+            icon = { id -> options.firstOrNull { it.id == highlight(id) }?.icon ?: Icons.Rounded.Apps },
+            tint = { id -> options.firstOrNull { it.id == highlight(id) }?.tint ?: palette.gray },
+        )
+    }
+
     CompositionLocalProvider(LocalApplePalette provides palette) {
     Box(Modifier.fillMaxSize()) {
     Crossfade(targetState = cockpitOn, animationSpec = appleSpring(), label = "homeCockpit") { cockpit ->
@@ -531,6 +706,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         selectedId = SUBPAGE_PARENT[selected] ?: selected,
         onSelect = { if (it == APPS_ID) appLibrary = true else selected = it },
         onHome = { selected = "home" },
+        // Dock'ta uzun basma → "Yan yana aç": o içerik bölünmüş ekranın yeni bölmesinde açılır.
+        onLongSelect = { id -> if (com.bivaydi.premium.split.SplitRouting.canPane(id)) split.open(with = id) },
         networkLabel = networkLabel,
         socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
         dockPosition = if (dockPosIdx == 1) com.bivaydi.premium.core.ui.DockPosition.Bottom else com.bivaydi.premium.core.ui.DockPosition.Side,
@@ -552,112 +729,19 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             }
         },
     ) { modifier ->
-        val outer = modifier.then(Modifier.fillMaxSize())
-        val parent = SUBPAGE_PARENT[selected]
-        val subPage: @Composable (@Composable (Modifier) -> Unit) -> Unit = { body ->
-            SubPage(
-                title = SUBPAGE_TITLE[selected] ?: "",
-                onBack = { selected = parent ?: "home" },
-                backLabel = PARENT_TITLE[parent] ?: "Geri",
-                modifier = outer,
-            ) { body(Modifier.fillMaxWidth().weight(1f)) }
-        }
-        val m = outer
-        // Vale açıkken ayarlar, yolculuk geçmişi, Nöbetçi olayları PIN ister (yalnız bu uygulamada).
-        if (com.bivaydi.premium.extras.valetLocks(container, selected)) {
-            subPage { sm -> com.bivaydi.premium.extras.ValetLockedScreen(container, sm) }
-        } else when (selected) {
-            "carplay" -> CarPlayHomeScreen(
-                state = state, nav = navSummary, mapSlot = mapSlot, onOpen = { selected = it },
-                onHandClusterToCarPlay = ::handClusterToCarPlay, modifier = m,
-            )
-            "vehicle" -> VehicleHubScreen(
-                state = state, paintArgb = paint, sentryArmed = sentryArmed, sentryEvents = sentryEvents.size,
-                tripKm = trip.distanceKm, onOpen = { if (it == "devchat") openDevChat() else selected = it },
-                onEditHome = { editing = true }, modifier = m,
-                personalRangeKm = personalRangeKm, devChatUnread = devChatUnread,
-            )
-            "home" -> {
-                val mode = homeMode
-                val trusted = !state.isDemo && trip.energyKwh > 0.0
-                val cost = if (trusted) trip.energyKwh * elecPrice else null
-                val savings = cost?.let { trip.distanceKm * iceL100 / 100.0 * fuelPrice - it }
-                HomeHost(
-                    data = HomeData(
-                        state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint,
-                        personalRangeKm = personalRangeKm,
-                    ),
-                    style = homeStyle,
-                    mode = mode, palette = palette, mapSlot = mapSlot,
-                    onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
-                    mediaSlot = { mod -> NowPlayingPanel(mod, onOpenMedia = { selected = "media" }) },
-                )
-            }
-            "cluster" -> ClusterDialScreen(
-                p = palette, state = state, nav = navSummary, paintArgb = paint, design = clusterDesign,
-                appearance = appearance, centerMap = ringsCenterMap, yieldToCarPlay = yieldToCarPlay, mapSlot = mapSlot,
-                onDesign = { st.setClusterDesign(it.ordinal); container.settings.setClusterShowDesign(true) }, onAppearance = st::setAppearance,
-                showDesignOnCar = clusterShowDesignUi, onShowDesignOnCar = container.settings::setClusterShowDesign,
-                onCenterMap = st::setRingsCenterMap, onYieldToCarPlay = st::setYieldClusterToCarPlay,
-                onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay,
-                clusterStatus = clusterStatus, modifier = m,
-            )
-            "ar" -> ArNavigationScreen(
-                state = state, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
-                voice = container.voice, onOpenMap = { selected = "navigation" }, modifier = m,
-                assistLane = assistLane, assistHeadway = assistHeadway,
-                assistCollision = assistCollision, assistLeadDeparted = assistLeadDeparted,
-            )
-            "navigation" -> subPage { sm ->
-                NavigationScreen(
-                    state = state, controller = nav, phoneRouteUrls = phoneUrls,
-                    hazards = extras.mapHazards,
-                    onInstruction = { /* nav.liveInstruction üzerinden izleniyor */ }, modifier = sm,
-                )
-            }
-            "telemetry" -> subPage { sm ->
-                TelemetryScreen(
-                    state, history, trip, container.vehicle.gpsSamples, container.settings,
-                    onResetTrip = container.vehicle::resetTrip, modifier = sm,
-                )
-            }
-            "sentry" -> subPage { sm -> SentryScreen(
-                state = state, sentry = container.sentry, cameras = container.cameras, dashcam = container.dashcam,
-                decibel = container.decibel, preferHevc = preferHevc && hevcAvailable,
-                onSimulateTurnSignal = { container.vehicle.mock.simulatedTurnSignal = it },
-                onArmedChanged = { on ->
-                    if (on) SentryForegroundService.start(context) else SentryForegroundService.stop(context)
-                },
-                modifier = sm,
-            ) }
-            // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
-            "media" -> MediaScreen(state, m)
-            // IPTV Orta (bölünmüş) görünüm; Tam ekran aşağıda dock'un da üstünde ayrı katman olarak çizilir.
-            // TV merkezi: Canlı TV (Orta görünüm) · Film & Dizi; tam ekran katmanlar aşağıda TvOverlays'te.
-            "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
-            "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
-            "memory" -> subPage { sm -> com.bivaydi.premium.memory.MemoryHubScreen(container.settings, sm) }
-            "bridge" -> subPage { sm ->
-                CarPlayBridgeScreen(
-                    container.connectivity, container.mdns, container.settings, hevcAvailable,
-                    onMirrorToCluster = ::mirrorToCluster, modifier = sm,
-                    carProperty = container.vehicle.carProperty,
-                    topSection = {
-                        val valet by container.modes.valet.collectAsStateWithLifecycle()
-                        com.bivaydi.premium.carlink.CarLinkSection(container.carLink, valet)
-                    },
-                )
-            }
-            "devchat" -> subPage { sm ->
-                val valet by container.modes.valet.collectAsStateWithLifecycle()
-                com.bivaydi.premium.carlink.DevChatScreen(container.devChat, container.carLink, valet, sm)
-            }
-            "hud" -> subPage { sm ->
-                ClusterHudControlScreen(
-                    manager = cluster, settings = container.settings, hud = container.hud,
-                    liveInstruction = nav.liveInstruction, projectedContent = projected,
-                    state = state, nav = navSummary, modifier = sm,
-                    cameras = container.cameras,
+        // Bölünmüş ekran: tek ekranda yalnız içerik (eski davranış), açıkken iki bölme + sürüklenebilir ayırıcı.
+        com.bivaydi.premium.split.SplitScreenHost(
+            controller = split, catalog = splitCatalog, landscape = landscape,
+            modifier = modifier.then(Modifier.fillMaxSize()), content = tabContent,
+        )
+        // Çoklu görev noktaları (iPadOS): tek ekranda üst ortada; dokununca bu içerik + son düzenle bölünmüş ekran açılır.
+        if (!split.active && com.bivaydi.premium.split.SplitRouting.canPane(selected)) {
+            val gutter = com.bivaydi.premium.core.ui.LocalCarMetrics.current.gutter
+            Box(Modifier.fillMaxSize()) {
+                com.bivaydi.premium.core.ui.SplitQuickControl(
+                    onClick = { split.open() },
+                    modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                        .offset(y = -gutter),
                 )
             }
         }
@@ -672,7 +756,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     // TV: Canlı TV tam ekran / VOD oynatıcı (sinematik, dock'un da üstünde) ve yüzen mini oynatıcı (tek paylaşılan oynatıcı).
     run {
         com.bivaydi.premium.feature.media.tv.TvOverlays(
-            container.tv, state, tvSelected = selected == "iptv", onMini = iptvToMini, onOpenTv = { selected = "iptv" },
+            // Bir bölme TV'yi gösteriyorsa yüzen mini oynatıcı gizlenir (paylaşılan tek oynatıcı yüzeyi bölmede).
+            container.tv, state, tvSelected = "iptv" in split.visible, onMini = iptvToMini, onOpenTv = { selected = "iptv" },
             lockedBadge = { LocksOffBadge(container.settings) },
             miniInsets = when {
                 cockpitOn -> androidx.compose.foundation.layout.PaddingValues(bottom = 112.dp)
@@ -688,6 +773,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         origin = if (landscape && !dockBottomLandscape) androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
         else androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
     )
+    // "Erişim ver" → DiLink ayar sayfasını gizliyorsa "ADB ile tek seferlik izin" sayfası (tek örnek).
+    com.bivaydi.premium.feature.media.NotificationAccessSheetHost()
     }
     }
 }

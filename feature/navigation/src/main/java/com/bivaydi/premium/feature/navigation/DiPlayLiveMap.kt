@@ -37,6 +37,12 @@ import androidx.compose.ui.viewinterop.AndroidView
  */
 @Composable
 fun DiPlayLiveMap(modifier: Modifier = Modifier, fallback: @Composable (Modifier) -> Unit) {
+    // DiPlay çözücüsü + içteki yedek harita tek canlı harita sayılır (içteki yeniden pay istemez).
+    LiveMapGate(modifier) { DiPlayLiveMapLive(modifier, fallback) }
+}
+
+@Composable
+private fun DiPlayLiveMapLive(modifier: Modifier, fallback: @Composable (Modifier) -> Unit) {
     val ctx = LocalContext.current
     val available = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && DiPlayEmbed.find(ctx) != null }
     if (!available) {

@@ -59,6 +59,7 @@ class CarLinkStatusCollector(private val app: Context, private val c: AppContain
                 .put("snapshotAgeMs", now - s.snapshot.timestampMs)
         }
         safe(root, "carPlay") { carPlay() }
+        safe(root, "media") { media(now) }
         safe(root, "cluster") {
             JSONObject().put("status", CarLinkUiBus.clusterStatus.value ?: JSONObject.NULL)
                 .put("windowShown", clusterWindowShown)
@@ -141,6 +142,21 @@ class CarLinkStatusCollector(private val app: Context, private val c: AppContain
                         .put("parsed", e.parsed ?: JSONObject.NULL).put("at", CarLinkPaths.stamp(e.wallMs)))
                 }
             })
+    }
+
+    /** Şimdi Çalınıyor kaynak durumu (parça adı / sanatçı GÖNDERİLMEZ). */
+    private fun media(now: Long): JSONObject {
+        val np = com.bivaydi.premium.feature.media.NowPlaying
+        val sp = com.bivaydi.premium.feature.media.SpotifyBridge
+        val shown = np.state.value
+        return JSONObject()
+            .put("listenerGranted", np.hasAccess(app))
+            .put("sessionController", np.hasSession)
+            .put("spotifyInstalled", sp.isInstalled(app))
+            .put("spotifyBroadcastSeen", sp.seen)
+            .put("spotifyLastBroadcastAgeS", if (sp.seen) (now - sp.lastSeenWallMs) / 1000 else JSONObject.NULL)
+            .put("shownSource", shown?.takeIf { it.title.isNotBlank() }?.source?.name ?: JSONObject.NULL)
+            .put("playing", shown?.playing ?: false)
     }
 
     private fun ai(): JSONObject {

@@ -184,6 +184,17 @@ class AppSettings(context: Context) {
     }
 
     /**
+     * Bölünmüş ekranın son düzeni (iki bölmenin içeriği, yatay/dikey oranlar, yatay/dikey diziliş). Biçimi uygulama
+     * kökündeki `SplitConfig.encode/decode` belirler; burada yalnız saklanır. "" = varsayılan.
+     */
+    private val _splitConfig = stringFlow("split_config", "")
+    val splitConfig: StateFlow<String> = _splitConfig.asStateFlow()
+    fun setSplitConfig(v: String) {
+        if (v == _splitConfig.value) return
+        prefs.edit().putString("split_config", v).apply(); _splitConfig.value = v
+    }
+
+    /**
      * Kokpit "Klima" düğmesinin açacağı BYD paketi ("" = aday listesi + otomatik arama).
      * Yalnız BYD'nin kendi klima ekranını AÇAR; araca hiçbir komut gönderilmez.
      */

@@ -113,6 +113,13 @@ class MainActivity : ComponentActivity() {
             if (i.getBooleanExtra("iptv_stop", false)) container.tv.stopAll()
             // Film & Dizi ayrıntı sayfası (ekran görüntüsü testleri): --es vod_detail curated:sintel
             i.getStringExtra("vod_detail")?.let { container.tv.openDetail(it) }
+            // Bölünmüş ekran (kısayol / ekran görüntüsü testleri): --es split ar,iptv --ef split_ratio 0.6
+            // [--es split_axis side|stack] (o anki ekran yönü için) ; --es split off → kapat.
+            com.bivaydi.premium.split.SplitRequests.parse(
+                i.getStringExtra("split"),
+                if (i.hasExtra("split_ratio")) i.getFloatExtra("split_ratio", 0.5f) else null,
+                i.getStringExtra("split_axis"),
+            )?.let { com.bivaydi.premium.split.SplitRequests.pending.value = it }
             i.getStringExtra("tab")?.let { tab ->
                 // 360° Görüş ayrı etkinliktir (kendi kamera yaşam döngüsü); sekme isteği onu açar.
                 if (tab == com.bivaydi.premium.surround.SurroundViewActivity.TAB_ID) {

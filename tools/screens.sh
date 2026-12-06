@@ -150,6 +150,14 @@ go --es tab home
 shot 24b-ana-ekran-duvar-kagidi 6
 go --es wallpaper wp01 --ei layout_park 0 --es tab home
 sleep 2
+# Bölünmüş ekran (yatay, yan yana): solda AR Nav 3D harita kipi, sağda Canlı TV (Orta görünüm); ayırıcı %60.
+# AR kipi ekran açılırken okunur → önce başka sekmeye geçilir. Sonda bölünmüş ekran kapatılır ve AR kipi geri alınır.
+go --es tab carplay
+sleep 2
+go --ei appearance 1 --ei ar_mode 1 --ei iptv_mode 1 --es split ar,live --ef split_ratio 0.6 --es split_axis side
+shot 26-bolunmus-yatay 14
+go --es split off --ei ar_mode 0 --es tab carplay
+sleep 2
 # Dikey (9:16) birkaç ekran
 adb shell wm size 1080x1920
 go --ei appearance 1 --ei layout_park 0 --es tab home
@@ -161,5 +169,12 @@ shot 21-dikey-ar-navigasyon 10
 go --es tab apps
 shot 22-dikey-uygulama-arsivi 6
 adb shell input keyevent KEYCODE_BACK
+# Bölünmüş ekran (dikey, üst-alt): üstte AR Nav 3D harita, altta Canlı TV; ayırıcı %50.
+go --es tab carplay
+sleep 2
+go --ei ar_mode 1 --ei iptv_mode 1 --es split ar,live --ef split_ratio 0.5 --es split_axis stack
+shot 26b-bolunmus-dikey 14
+go --es split off --ei ar_mode 0 --es tab carplay
+sleep 2
 adb logcat -d | grep -iE "BivaydiWeb|bivaydi|filament|AndroidRuntime|FATAL" | tail -300 > "$OUT/logcat.txt" || true
 ls -la "$OUT"

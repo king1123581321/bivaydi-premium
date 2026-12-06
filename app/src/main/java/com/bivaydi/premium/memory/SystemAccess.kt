@@ -17,6 +17,7 @@ import android.os.Process
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import com.bivaydi.premium.BivaydiApp
+import com.bivaydi.premium.core.vehicle.adb.LocalAdb
 import com.bivaydi.premium.core.vehicle.data.RuntimeShellExecutor
 import com.bivaydi.premium.core.vehicle.data.ShellExecutor
 import com.bivaydi.premium.core.vehicle.memory.PackageNames
@@ -102,20 +103,37 @@ fun requestUninstall(ctx: Context, pkg: String) {
 }
 
 /**
- * "ADB köprüsü": bu uygulamada gerçek bir adb istemcisi YOK; [RuntimeShellExecutor] `sh`'yi uygulamanın kendi
- * UID'siyle çalıştırır. Ayrıcalıklı komutlar (am kill, settings put global, pm trim-caches) yalnız kabuk
- * UID 2000 (adb) ya da 0 (root) ise denenir; aksi halde yalnız genel API'ler kullanılır.
+ * Ayrıcalıklı kabuk. Öncelik:
+ *  1) Uygulama içi yerel ADB ([LocalAdb], 127.0.0.1:5555, UID 2000) bağlıysa (ya da daha önce onaylandıysa sessizce
+ *     yeniden bağlanabiliyorsa) komutlar oradan gider — yalnız [com.bivaydi.premium.core.vehicle.adb.AdbCommandPolicy]
+ *     beyaz listesindekiler; diğerleri null döner.
+ *  2) Aksi halde [RuntimeShellExecutor] `sh`'yi uygulamanın kendi UID'siyle çalıştırır; yalnız UID 2000/0 ise kullanılır.
+ * Hiçbiri yoksa yalnız genel API'ler kullanılır.
  */
 object PrivilegedShell {
     @Volatile private var cached: Boolean? = null
     var executor: ShellExecutor = RuntimeShellExecutor()
 
-    /** Bir kez yoklar (`id -u`); IO iş parçacığında çağrılmalı. */
-    fun isPrivileged(): Boolean = cached ?: ShellParsers.isPrivilegedUid(ShellParsers.uid(executor.run("id -u", 1_500))).also { cached = it }
+    /** Bağlı (gerekirse sessizce yeniden bağlanmış) yerel ADB; IO iş parçacığında çağrılmalı. */
+    private fun adb(): LocalAdb? = LocalAdb.peek()?.takeIf { it.ensureConnectedBlocking() }
 
-    fun peek(): Boolean? = cached
+    /** Uygulamanın kendi kabuğu UID 2000/0 mı (bir kez yoklar). */
+    private fun selfPrivileged(): Boolean =
+        cached ?: ShellParsers.isPrivilegedUid(ShellParsers.uid(executor.run("id -u", 1_500))).also { cached = it }
 
-    fun run(command: String, timeoutMs: Long = 5_000): String? = if (isPrivileged()) executor.run(command, timeoutMs) else null
+    /** IO iş parçacığında çağrılmalı. */
+    fun isPrivileged(): Boolean = adb() != null || selfPrivileged()
+
+    /** Engellemeden son bilinen durum. */
+    fun peek(): Boolean? = if (LocalAdb.peek()?.isConnected == true) true else cached
+
+    /** Yerel ADB üzerinden mi çalışıyor (UI rozeti için). */
+    fun viaLocalAdb(): Boolean = LocalAdb.peek()?.isConnected == true
+
+    fun run(command: String, timeoutMs: Long = 5_000): String? {
+        adb()?.let { return it.shellBlocking(command, timeoutMs).getOrNull() }
+        return if (selfPrivileged()) executor.run(command, timeoutMs) else null
+    }
 }
 
 /** Asla dokunulmayacak, o an kullanımda olan paketler (klavye, başlatıcı, medya oturumu, canlı duvar kâğıdı, erişilebilirlik). */

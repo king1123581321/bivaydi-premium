@@ -373,6 +373,46 @@ object AppLibraryTokens {
     fun scrim(p: ApplePalette): Color = if (p.dark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.22f)
 }
 
+/**
+ * Bölünmüş ekran (iPadOS Split View dili): bölme başlığı, ayırıcı tutamağı, seçici ve odak halkası.
+ * Ekranlara sabit serpiştirilmez; `SplitScreenKit.kt` ve uygulama kökü buradan beslenir.
+ */
+object SplitTokens {
+    /** Ayırıcının dokunma bandı (bölmeler arası boşluk da budur). */
+    val DividerTouch: Dp = 24.dp
+    /** Görünür tutamak: 6×64dp kapsül (üst-alt düzende 64×6). */
+    val HandleThickness: Dp = 6.dp
+    val HandleLength: Dp = 64.dp
+    /** Bölme başlığı: cam çubuk; seçici/kapat düğmeleri ≥56dp. */
+    val HeaderHeight: Dp = SecondaryTouchTarget
+    val HeaderGap: Dp = 8.dp
+    val HeaderCorner: Dp = 28.dp
+    /** Bölme köşesi (sürekli köşe) ve odak halkası (mavi = etkileşim; ince). */
+    val PaneCorner: Dp = 28.dp
+    val FocusRing: Dp = 2.dp
+    const val FocusRingAlpha = 0.70f
+    /** Seçici: kutucuk ızgarası (IconTile + etiket), en çok 3 sütun. */
+    val PickerTile: Dp = 76.dp
+    val PickerTileWidth: Dp = 168.dp
+    val PickerIcon: Dp = 40.dp
+    val PickerPadding: Dp = 16.dp
+    val PickerCorner: Dp = 32.dp
+    const val PickerColumns = 3
+    /** Yazı kademeleri (en fazla 3): başlık, etiket, küçük büyük-harf. */
+    val TitleText: TextUnit = 17.sp
+    val LabelText: TextUnit = 15.sp
+    val EyebrowText: TextUnit = MinLabelSize
+    /** Yer tutucu kart başlığı (kartta: başlık + gövde + küçük büyük-harf = 3 boyut). */
+    val HeadlineText: TextUnit = 22.sp
+    /** Çoklu görev noktaları (tek ekranda üst ortada): nokta çapı ve dokunma alanı. */
+    val DotSize: Dp = 6.dp
+    val DotGap: Dp = 5.dp
+    val QuickControlWidth: Dp = 96.dp
+    val QuickControlHeight: Dp = 48.dp
+    /** Basılıyken tutamak kalınlaşır ve maviye döner. */
+    val HandleThicknessActive: Dp = 8.dp
+}
+
 /** "Geliştiriciye Yaz" sohbeti (iMessage dili): balon, meta, yazma alanı ölçüleri. */
 object ChatTokens {
     /** Balon köşesi; gönderen tarafındaki alt köşe [BubbleTailCorner] ile "kuyruk" hissi verir. */
