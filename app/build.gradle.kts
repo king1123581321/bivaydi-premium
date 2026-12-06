@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -22,9 +24,8 @@ android {
         // depo kökündeki carlink.properties → boş. CARLINK_URL + CARLINK_KEY (varsayılan taşıyıcı: Google Apps Script)
         // ya da yalnız CARLINK_TOKEN (+CARLINK_REPO, ikinci seçenek: GitHub). Hepsi boşsa özellik APK'da gizlenir.
         // Değerler hiçbir adımda yazdırılmaz.
-        val carlinkProps = java.util.Properties().apply {
-            rootProject.file("carlink.properties").takeIf { it.isFile }?.reader(Charsets.UTF_8)?.use { load(it) }
-        }
+        val carlinkProps = Properties()
+        rootProject.file("carlink.properties").takeIf { it.isFile }?.reader(Charsets.UTF_8)?.use { carlinkProps.load(it) }
         fun carlink(name: String, default: String = ""): String {
             val v = System.getenv(name)?.trim()?.ifBlank { null } ?: carlinkProps.getProperty(name)?.trim()?.ifBlank { null } ?: default
             // Java dize sabiti olarak güvenli: denetim karakteri yok, \ ve " kaçışlı.
