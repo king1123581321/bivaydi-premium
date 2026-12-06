@@ -113,7 +113,7 @@ private fun DetailBody(controller: VodController, item: VodItem, book: ResumeBoo
                         list == null -> SoftSpinner(36.dp)
                         list.isEmpty() -> Text("Sezon bilgisi alınamadı.", style = textStyle(16.sp, FontWeight.Medium, VodTheme.Secondary))
                         else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            itemsIndexed(list, key = { _, s -> s.id }) { i, s -> TvChip(s.title, i == seasonIdx, { seasonIdx = i }) }
+                            itemsIndexed(list, key = { _, s -> s.id }) { i, s -> TvChip(s.title, i == seasonIdx) { seasonIdx = i } }
                         }
                     }
                 }
