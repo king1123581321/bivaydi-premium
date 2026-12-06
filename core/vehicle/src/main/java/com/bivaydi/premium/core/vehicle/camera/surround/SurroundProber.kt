@@ -121,7 +121,7 @@ class SurroundProber(context: Context) {
             CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_UNKNOWN -> "UNKNOWN"
             else -> "?"
         }
-        val caps = ch.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.mapNotNull { capName(it) }.orEmpty()
+        val caps = ch.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.toList()?.mapNotNull { c -> capName(c) }.orEmpty()
         val physicalIds = runCatching { ch.physicalCameraIds.toList().sorted() }.getOrDefault(emptyList())
         SurroundCameraDescriptor(
             id = id, physicalOf = physicalOf, physicalIds = physicalIds, lensFacing = facing, hardwareLevel = level,

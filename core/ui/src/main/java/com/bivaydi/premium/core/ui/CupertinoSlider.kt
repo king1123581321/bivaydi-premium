@@ -67,7 +67,7 @@ fun CupertinoSlider(
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(p.fill))
             Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(50)).background(p.blue))
             Box(
-                Modifier.offset(x = (maxWidth - thumb) * frac)
+                Modifier.offset(x = (this@BoxWithConstraints.maxWidth - thumb) * frac)
                     .size(thumb).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White),
             )
         }

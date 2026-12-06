@@ -268,10 +268,12 @@ class CarPropertySource(
         }
     }
 
-    private fun isConnected(): Boolean = try {
+    private fun isConnected(): Boolean {
         val c = car ?: return false
-        c.javaClass.getMethod("isConnected").invoke(c) as? Boolean ?: false
-    } catch (_: Throwable) { false }
+        return try {
+            c.javaClass.getMethod("isConnected").invoke(c) as? Boolean ?: false
+        } catch (_: Throwable) { false }
+    }
 
     /** Yalnız OKUMA: config sorgusu + `getProperty(id, area=0)` (genel alan). */
     private fun read(id: Int): Read {
