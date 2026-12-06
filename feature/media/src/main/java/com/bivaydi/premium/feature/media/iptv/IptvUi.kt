@@ -146,7 +146,7 @@ internal fun VideoLockedCard(compact: Boolean, modifier: Modifier = Modifier) {
                         style = textStyle(if (small) PaneTokens.PlaceholderTitleMin else PaneTokens.PlaceholderTitle, FontWeight.SemiBold, IptvGlass.Label),
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    if (maxHeight >= 200.dp) Text(
+                    if (this@BoxWithConstraints.maxHeight >= 200.dp) Text(
                         "Park edince görüntü kaldığı yerden açılır.",
                         style = textStyle(MinLabelSize, FontWeight.Medium, IptvGlass.Secondary),
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
