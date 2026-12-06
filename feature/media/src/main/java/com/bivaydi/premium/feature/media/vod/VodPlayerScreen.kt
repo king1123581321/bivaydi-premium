@@ -311,14 +311,14 @@ private fun SidePanel(controller: VodController, s: VodSession, panel: Panel, on
                     item { SectionLabel("Boyut") }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SubtitleSize.entries.forEach { sz -> TvChip(sz.label, prefs.subtitleSize == sz, { controller.setSubtitleSize(sz) }) }
+                            SubtitleSize.entries.forEach { sz -> TvChip(sz.label, prefs.subtitleSize == sz) { controller.setSubtitleSize(sz) } }
                         }
                     }
                     item { SectionLabel("Arka plan") }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TvChip("Açık", prefs.subtitleBackground, { controller.setSubtitleBackground(true) })
-                            TvChip("Kapalı", !prefs.subtitleBackground, { controller.setSubtitleBackground(false) })
+                            TvChip("Açık", prefs.subtitleBackground) { controller.setSubtitleBackground(true) }
+                            TvChip("Kapalı", !prefs.subtitleBackground) { controller.setSubtitleBackground(false) }
                         }
                     }
                 }

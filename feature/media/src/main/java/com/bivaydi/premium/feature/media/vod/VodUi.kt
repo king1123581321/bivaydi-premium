@@ -160,7 +160,7 @@ internal fun TvButton(
 
 /** Seçilebilir kapsül çip (süzgeçler, sezonlar). */
 @Composable
-internal fun TvChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TvChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
         modifier.height(52.dp).clip(shape)
