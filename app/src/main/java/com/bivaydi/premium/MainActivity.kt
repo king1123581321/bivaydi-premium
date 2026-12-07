@@ -13,6 +13,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.bivaydi.premium.core.ui.FullScreen
+import kotlinx.coroutines.launch
 import com.bivaydi.premium.core.ui.DiLinkTheme
 import com.bivaydi.premium.core.ui.ThemeConfigLoader
 import com.bivaydi.premium.feature.launcher.ClusterPresentationManager
@@ -24,6 +27,11 @@ import com.bivaydi.premium.feature.navigation.RouteParser
  * oluşturulmaz; Compose yalnızca yeniden düzenlenir, durum kaybolmaz.
  */
 class MainActivity : ComponentActivity() {
+
+    private companion object {
+        /** Tam ekran uygulandıktan sonra denetime kadar beklenen süre (sistem yerleşimi otursun). */
+        const val FULLSCREEN_CHECK_MS = 900L
+    }
 
     private val container get() = (application as BivaydiApp).container
     private lateinit var cluster: ClusterPresentationManager
@@ -51,6 +59,31 @@ class MainActivity : ComponentActivity() {
                 BivaydiRoot(container = container, cluster = cluster, themeConfig = theme)
             }
         }
+        // "Tam ekran" ayarı değişince hemen uygula (ilk değer de uygulanır).
+        lifecycleScope.launch { container.settings.immersive.collect { applyFullScreen() } }
+    }
+
+    // ---- Tam ekran (yalnız kendi penceremiz; araca komut yok) ----
+    private val evaluateFullScreen = Runnable { if (!isFinishing && !isDestroyed) FullScreen.evaluate(this) }
+
+    /** Uygula + ~1 sn sonra gerçekten gizlendi mi denetle (BYD çubukları gizlenemeyebilir → Ayarlar'da gösterilir). */
+    private fun applyFullScreen() {
+        val on = container.settings.immersive.value
+        runCatching { FullScreen.apply(window, on) }
+        val decor = window.decorView
+        decor.removeCallbacks(evaluateFullScreen)
+        if (on) decor.postDelayed(evaluateFullScreen, FULLSCREEN_CHECK_MS)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyFullScreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Diyalog / sistem penceresi / bildirim perdesi sonrası çubuklar geri gelebilir.
+        if (hasFocus) applyFullScreen()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -80,6 +113,12 @@ class MainActivity : ComponentActivity() {
             if (i.hasExtra("hud_mirror")) st.setHudMirror(i.getBooleanExtra("hud_mirror", true))
             if (i.hasExtra("layout_park")) st.setLayout(0, i.getIntExtra("layout_park", 0))
             if (i.hasExtra("home_cockpit")) st.setHomeCockpit(i.getBooleanExtra("home_cockpit", false))
+            // Tam ekran ve araç kontrol çubuğu (ekran görüntüsü testleri): --ez immersive false ; --es car_bar on|off
+            if (i.hasExtra("immersive")) st.setImmersive(i.getBooleanExtra("immersive", true))
+            when (i.getStringExtra("car_bar")?.lowercase()) {
+                "on", "1", "true" -> com.bivaydi.premium.core.ui.CarBarStore.get(this).setEnabled(true)
+                "off", "0", "false" -> com.bivaydi.premium.core.ui.CarBarStore.get(this).setEnabled(false)
+            }
             // Klasik dock konumu (yatay): --es dock bottom | left
             when (i.getStringExtra("dock")?.lowercase()) {
                 "bottom", "alt" -> st.setDockPosition(1)

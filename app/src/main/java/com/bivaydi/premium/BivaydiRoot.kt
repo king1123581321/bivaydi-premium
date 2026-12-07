@@ -711,8 +711,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     }
 
     // Palet + tuş stili (8 stil, Ana ekranı düzenle → Tuş stili). Sürüşte Aurora kenarı durur (dikkat dağıtmaz).
+    // Araç kontrol çubuğu "Geri": önce açık katmanların kendi geri işleyicileri (Uygulama Arşivi, TV, web…), sonra üst sayfa.
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     com.bivaydi.premium.core.ui.ProvideButtonStyle(palette = palette, reduceMotion = homeMode == DriveMode.DRIVE) {
-    Box(Modifier.fillMaxSize()) {
+    // Dikey yığın: üstte tüm uygulama (dock'lar, Kokpit, katmanlar), en altta tam genişlikte araç kontrol çubuğu.
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().weight(1f)) {
     Crossfade(targetState = cockpitOn, animationSpec = appleSpring(), label = "homeCockpit") { cockpit ->
     if (cockpit) {
         Box(Modifier.fillMaxSize()) {
@@ -823,6 +827,25 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     )
     // "Erişim ver" → DiLink ayar sayfasını gizliyorsa "ADB ile tek seferlik izin" sayfası (tek örnek).
     com.bivaydi.premium.feature.media.NotificationAccessSheetHost()
+    }
+    // Araç kontrol çubuğu (BYD çubuğunun görünümü, uygulamanın dilinde). Araca komut göndermez; bkz. CarBarHost.
+    com.bivaydi.premium.carbar.CarBarHost(
+        container = container,
+        inCockpit = cockpitOn,
+        outsideTempC = weather?.tempC,
+        homeSelected = selected == "home" && !appLibrary,
+        splitActive = split.active,
+        onBack = {
+            val d = backDispatcher
+            if (d != null && d.hasEnabledCallbacks()) d.onBackPressed()
+            else if (appLibrary) appLibrary = false
+            else if (selected != "home") selected = SUBPAGE_PARENT[selected] ?: "home"
+        },
+        onHome = { appLibrary = false; selected = "home" },
+        onAppLibrary = { appLibrary = true },
+        onSplit = { appLibrary = false; split.toggle() },
+        onSettings = { appLibrary = false; selected = "extras" },
+    )
     }
     }
 }

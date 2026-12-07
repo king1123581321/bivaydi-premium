@@ -566,3 +566,48 @@ object PhoneSlotTokens {
     const val InstalledPollMs: Long = 15_000
     const val UsbPollMs: Long = 3_000
 }
+
+/**
+ * Araç kontrol çubuğu (BYD alt çubuğunun yerine, uygulamanın dilinde) ve düzenleyicisi. Yerleşim sayıları saf modelde
+ * ([CarBarLayout], [CarBarStyle]); burada yalnız görsel belirteçler. Çubuk dock gibi gece/gündüz hep katmanlı koyudur
+ * (aracın çerçevesiyle bütünleşir); düzenleyici sayfası uygulamanın gece/gündüz paletini izler.
+ */
+object CarBarTokens {
+    /** Çubuk zemini: üstte SurfaceCard, altta BackgroundPrimary (dock'tan bir katman koyu → dock üstünde "yüzer"). */
+    val SurfaceTop: Color = CarTokens.SurfaceCard
+    val SurfaceBottom: Color = CarTokens.BackgroundPrimary
+    /** Üst kenardaki 1dp ince ayraç ve gruplar arası dikey ayraç (Cam Şerit). */
+    val Hairline: Color = CarTokens.BorderSubtle
+    const val SeparatorHeightFraction = 0.46f
+    /** Öğe yüzeyi ve adacık köşeleri (sürekli köşe; adacık 28dp). */
+    val ItemCorner: Dp = 16.dp
+    val IslandCorner: Dp = 28.dp
+    /** Dolu tuş yüzeyinin en büyük yüksekliği (dokunma hedefi yine tüm çubuk yüksekliği). */
+    val FilledMaxHeight: Dp = 56.dp
+    val GhostInset: Dp = 4.dp
+    val FilledInsetH: Dp = 4.dp
+    /** Yazı kademeleri (en çok 3): sıcaklık değeri, yalnız-yazı etiketi, eyebrow. */
+    val TempText: TextUnit = 22.sp
+    val LabelText: TextUnit = 16.sp
+    val EyebrowText: TextUnit = MinLabelSize
+    /** Klima öğesinde değer yoksa gösterilen simge. */
+    val TempGlyph: Dp = 26.dp
+
+    /** Düzenleyici sayfası. */
+    val SheetCorner: Dp = 36.dp
+    val SheetMaxWidth: Dp = 1120.dp
+    val SheetPadding: Dp = 32.dp
+    val SheetGap: Dp = 24.dp
+    val SheetTitle: TextUnit = 28.sp
+    val SheetBody: TextUnit = 16.sp
+    val PreviewCorner: Dp = 28.dp
+    /** Tasarım seçici kartı: grubun minyatür canlı önizlemesi. */
+    val StyleCardWidth: Dp = 248.dp
+    val StyleCardHeight: Dp = 88.dp
+    val StyleCardCorner: Dp = 20.dp
+    val StyleCardGap: Dp = 16.dp
+    const val StylePreviewScale = 0.62f
+    val SelectedRing: Dp = 3.dp
+
+    fun sheetBackground(p: ApplePalette): Color = if (p.dark) CarTokens.SurfaceCard else p.background
+}

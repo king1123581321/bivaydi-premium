@@ -230,6 +230,14 @@ class AppSettings(context: Context) {
     fun setWorkPlace(v: String) { prefs.edit().putString("place_work", v.trim()).apply(); _workPlace.value = v.trim() }
 
     /**
+     * "Tam ekran" (varsayılan AÇIK): sistem çubukları gizlenir, kenardan kaydırınca geçici görünür. Yalnız kendi
+     * penceremiz; araca komut yok. BYD çubukları gizlenemiyorsa Ayarlar'da belirtilir (core:ui FullScreen).
+     */
+    private val _immersive = boolFlow("immersive", true)
+    val immersive: StateFlow<Boolean> = _immersive.asStateFlow()
+    fun setImmersive(v: Boolean) { prefs.edit().putBoolean("immersive", v).apply(); _immersive.value = v }
+
+    /**
      * "Ana ekran tuşu bivaydi'yi açsın" (varsayılan KAPALI). Uygulama HOME başlatıcısı OLMAZ (CLAUDE.md); sistem
      * başlatıcısı öne gelince kullanım olaylarından algılanıp bivaydi öne getirilir. Bkz. app/home/HomeRedirect.
      */

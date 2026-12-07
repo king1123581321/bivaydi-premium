@@ -67,6 +67,9 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
     val hasPin = remember(pinVersion, valet) { c.modes.hasPin() }
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        // Tam ekran + araç kontrol çubuğu (yalnız görünüm; araca komut yok).
+        com.bivaydi.premium.carbar.DisplaySettingsSection(c.settings)
+
         GroupedSection(
             header = "Modlar",
             footer = "Vale, Oto Yıkama ve Mola yalnız bu uygulamada çalışır; aracın ayarlarını değiştirmez ve araca komut göndermez. " +
