@@ -68,6 +68,36 @@ jobs:
           if [ -f package/LICENSE.txt ]; then cp package/LICENSE.txt "$D/LICENSE.txt"; else cp package/LICENSE* "$D/LICENSE.txt"; fi
           ls -la "$D"
 
+      - name: YZ modelini göm (EfficientDet-Lite0 int8 — çevrimdışı yedek, başarısızsa atlanır)
+        # Uygulama önce indirilen/güncellenen modeli kullanır; bu kopya yalnız ağ yokken/indirme bozulunca devreye girer.
+        # İsteğe bağlı sabitleme: depo değişkeni AI_MODEL_SHA256 tanımlıysa özet eşleşmeyen dosya gömülmez.
+        # Model ~4,4 MB (tflite sıkıştırılmadan saklanır); APK 15 MB sınırı aşağıdaki doğrulama adımında yine denetlenir.
+        continue-on-error: true
+        env:
+          AI_MODEL_SHA256: ${{ vars.AI_MODEL_SHA256 }}
+        run: |
+          URL="https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite"
+          D="$GITHUB_WORKSPACE/feature/navigation/src/main/assets/models"
+          T="$RUNNER_TEMP/efficientdet_lite0.tflite"
+          C="$HOME/.cache/bivaydi/efficientdet_lite0.tflite"
+          valid() {
+            [ -f "$1" ] || return 1
+            S=$(stat -c%s "$1"); G=$(dd if="$1" bs=1 skip=4 count=4 2>/dev/null)
+            [ "$G" = "TFL3" ] && [ "$S" -ge 1048576 ] && [ "$S" -le 8388608 ] || return 1
+            if [ -n "$AI_MODEL_SHA256" ]; then [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$AI_MODEL_SHA256" ] || return 1; fi
+          }
+          rm -f "$T"
+          if curl -fsSL --retry 3 --max-time 120 -o "$T" "$URL" && valid "$T"; then
+            mkdir -p "$(dirname "$C")" 2>/dev/null && cp "$T" "$C" 2>/dev/null || true
+          elif valid "$C"; then
+            echo "::warning::Model indirilemedi/doğrulanamadı; önbellekteki kopya gömülüyor"; cp "$C" "$T"
+          else
+            echo "::warning::YZ modeli gömülemedi (indirme/doğrulama başarısız); APK gömülü modelsiz derlenecek, uygulama ilk açılışta indirir"
+            exit 0
+          fi
+          mkdir -p "$D" && cp "$T" "$D/efficientdet_lite0.tflite"
+          echo "Gömülü model: $(stat -c%s "$D/efficientdet_lite0.tflite") bayt, sha256 $(sha256sum "$D/efficientdet_lite0.tflite" | cut -d' ' -f1)"
+
       - name: Uygulama içi güncelleme adresi (Oracle sunucusu)
         if: runner.environment == 'self-hosted'
         run: |

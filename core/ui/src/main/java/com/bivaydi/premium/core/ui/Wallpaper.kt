@@ -44,7 +44,107 @@ data class WallpaperInfo(
     /** Otomatik gece/gündüz eşi (koyu ↔ açık). */
     val pair: String?,
     val accent: Color,
+    /** Bu duvar kâğıdının uygulama teması (`theme`); yoksa [WallpaperTheme.derive] vurgudan türetir. */
+    val theme: WallpaperTheme? = null,
 )
+
+/**
+ * Duvar kâğıdına özel tema (`wallpapers.json` → `theme`). "Tema duvar kâğıdını izlesin" açıkken (varsayılan) uygulama
+ * paleti buradan türetilir: etkileşim rengi ([ApplePalette.blue]) = [accent], ikincil vurgu ([ApplePalette.indigo]) =
+ * [accent2], kart/cam dolguları hafifçe [cardTint]/[glassTint] tonuna çekilir, ikincil yazı [contrast] kadar netleşir.
+ * Anlam renkleri (yeşil/turuncu/kırmızı) ASLA değişmez; anlam rengine çok yakın bir vurgu reddedilir (bkz. [safeAccent]).
+ */
+@Immutable
+data class WallpaperTheme(
+    val accent: Color,
+    val accent2: Color,
+    val cardTint: Color,
+    /** 0…[WallpaperTokens.ThemeTintMax]. */
+    val cardTintAmount: Float,
+    /** Kart dolgusunun saydamlığı (0.85…1). */
+    val cardOpacity: Float,
+    val glassTint: Color,
+    val glassTintAmount: Float,
+    /** İkincil yazı kontrast ayarı ([WallpaperTokens.ThemeContrastMin]…[WallpaperTokens.ThemeContrastMax]). */
+    val contrast: Float,
+    /** Önerilen tuş stili kimliği ([ButtonStyle.id]); yalnız öneri, kendiliğinden uygulanmaz. */
+    val buttonStyle: String?,
+) {
+    companion object {
+        /** `theme` alanı olmayan (eski) girdiler: vurgudan sade bir tema. */
+        fun derive(accent: Color, dark: Boolean): WallpaperTheme = WallpaperTheme(
+            accent = accent, accent2 = accent, cardTint = accent, cardTintAmount = 0.06f,
+            cardOpacity = 1f, glassTint = accent, glassTintAmount = 0.06f, contrast = 0f, buttonStyle = null,
+        )
+
+        fun parse(o: org.json.JSONObject?, fallbackAccent: Color, dark: Boolean): WallpaperTheme? {
+            o ?: return null
+            val tok = WallpaperTokens
+            fun color(key: String, def: Color) = WallpaperCatalog.parseHex(o.optString(key, "")) ?: def
+            fun amount(key: String, def: Double) = o.optDouble(key, def).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, tok.ThemeTintMax) ?: def.toFloat()
+            val accent = color("accent", fallbackAccent)
+            return WallpaperTheme(
+                accent = accent,
+                accent2 = color("accent2", accent),
+                cardTint = color("cardTint", accent),
+                cardTintAmount = amount("cardTintAmount", 0.10),
+                cardOpacity = o.optDouble("cardOpacity", 1.0).toFloat().takeIf { it.isFinite() }?.coerceIn(0.85f, 1f) ?: 1f,
+                glassTint = color("glassTint", accent),
+                glassTintAmount = amount("glassTintAmount", 0.10),
+                contrast = o.optDouble("contrast", 0.0).toFloat().takeIf { it.isFinite() }
+                    ?.coerceIn(tok.ThemeContrastMin, tok.ThemeContrastMax) ?: 0f,
+                buttonStyle = o.optString("buttonStyle", "").ifBlank { null },
+            )
+        }
+
+        /** HSV tonu (0…360); gri için -1. */
+        fun hue(c: Color): Float {
+            val max = maxOf(c.red, c.green, c.blue)
+            val min = minOf(c.red, c.green, c.blue)
+            val d = max - min
+            if (d < 0.08f) return -1f
+            val h = when (max) {
+                c.red -> 60f * (((c.green - c.blue) / d) % 6f)
+                c.green -> 60f * (((c.blue - c.red) / d) + 2f)
+                else -> 60f * (((c.red - c.green) / d) + 4f)
+            }
+            return (h + 360f) % 360f
+        }
+
+        /** Vurgunun tonu kırmızı / turuncu / yeşil anlam renklerine düşüyor mu (etkileşim rengi onlarla karışmasın). */
+        fun isSemanticHue(c: Color): Boolean {
+            val h = hue(c)
+            if (h < 0f) return false
+            return h >= 340f || h <= 50f || h in 80f..160f
+        }
+
+        /** Okunur ve anlam renklerinden ayrık vurgu; olmazsa [fallback]. */
+        fun safeAccent(c: Color, dark: Boolean, fallback: Color): Color =
+            if (isSemanticHue(c)) fallback else ClusterTheme.readableAccent(c, dark)
+
+        private fun mix(a: Color, b: Color, t: Float): Color =
+            androidx.compose.ui.graphics.lerp(a, b.copy(alpha = a.alpha), t.coerceIn(0f, 1f))
+
+        /**
+         * Uygulama paleti. [follow] kapalı ya da duvar kâğıdı yoksa ("Düz") [base] aynen döner. Ton (gece/gündüz) [base]'den;
+         * yalnız etkileşim/ikincil vurgu, kart ve cam tonu, ikincil yazı kontrastı değişir.
+         */
+        fun themedPalette(base: ApplePalette, info: WallpaperInfo?, follow: Boolean): ApplePalette {
+            if (!follow || info == null) return base
+            val t = info.theme ?: derive(info.accent, info.dark)
+            val c = t.contrast
+            val secondary = if (c >= 0f) mix(base.secondaryLabel, base.label, c) else mix(base.secondaryLabel, base.background, -c)
+            return base.copy(
+                blue = safeAccent(t.accent, base.dark, base.blue),
+                indigo = safeAccent(t.accent2, base.dark, base.indigo),
+                secondaryLabel = secondary,
+                surface = mix(base.surface, t.cardTint, t.cardTintAmount).let { it.copy(alpha = minOf(it.alpha, t.cardOpacity)) },
+                surfaceElevated = mix(base.surfaceElevated, t.cardTint, t.cardTintAmount * 0.8f),
+                material = mix(base.material, t.glassTint, t.glassTintAmount),
+            )
+        }
+    }
+}
 
 /** Katalog: ayrıştırma ve gece/gündüz seçimi (Android'den bağımsız; birim testli). */
 data class WallpaperCatalog(val items: List<WallpaperInfo>, val defaultDark: String, val defaultLight: String) {
@@ -79,7 +179,7 @@ data class WallpaperCatalog(val items: List<WallpaperInfo>, val defaultDark: Str
                     dark = o.optBoolean("dark", true),
                     pair = o.optString("pair", "").ifBlank { null },
                     accent = parseHex(o.optString("accent", "")) ?: Color(0xFF0A84FF),
-                )
+                ).let { w -> w.copy(theme = WallpaperTheme.parse(o.optJSONObject("theme"), w.accent, w.dark)) }
             }
             val firstDark = list.firstOrNull { it.dark }?.id ?: list.firstOrNull()?.id ?: ""
             val firstLight = list.firstOrNull { !it.dark }?.id ?: firstDark
@@ -130,6 +230,15 @@ class WallpaperStore private constructor(private val app: Context) {
     fun setAutoDayNight(v: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO, v).apply()
         _auto.value = v
+    }
+
+    private val _followTheme = MutableStateFlow(prefs.getBoolean(KEY_THEME, true))
+    /** "Tema duvar kâğıdını izlesin" (varsayılan açık): uygulama paleti [WallpaperTheme.themedPalette] ile türetilir. */
+    val followTheme: StateFlow<Boolean> = _followTheme.asStateFlow()
+
+    fun setFollowTheme(v: Boolean) {
+        prefs.edit().putBoolean(KEY_THEME, v).apply()
+        _followTheme.value = v
     }
 
     // ---- görüntüler ----
@@ -192,6 +301,7 @@ class WallpaperStore private constructor(private val app: Context) {
         private const val DIR = "wallpapers"
         private const val KEY_ID = "wallpaper_id"
         private const val KEY_AUTO = "wallpaper_auto_day_night"
+        private const val KEY_THEME = "wallpaper_follow_theme"
         private const val THUMB_CACHE = 24
 
         @Volatile private var instance: WallpaperStore? = null
@@ -267,6 +377,18 @@ fun rememberWallpaper(palette: ApplePalette = LocalApplePalette.current): Wallpa
     val id by store.selected.collectAsState()
     val auto by store.autoDayNight.collectAsState()
     return remember(id, auto, palette.dark) { store.catalog.effective(id, auto, palette.dark) }
+}
+
+/**
+ * Uygulama genelindeki palet: "Tema duvar kâğıdını izlesin" açıksa seçili duvar kâğıdının temasıyla ([WallpaperTheme.themedPalette]),
+ * değilse [base]. Kökte bir kez çağrılır; anlam renkleri değişmez.
+ */
+@Composable
+fun rememberThemedPalette(base: ApplePalette): ApplePalette {
+    val store = rememberWallpaperStore()
+    val follow by store.followTheme.collectAsState()
+    val info = rememberWallpaper(base)
+    return remember(base, info, follow) { WallpaperTheme.themedPalette(base, info, follow) }
 }
 
 /**

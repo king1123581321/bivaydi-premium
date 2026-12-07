@@ -224,6 +224,7 @@ fun ClusterHudControlScreen(
                     },
                 )
             }
+            OverDriveCastSection()
             GroupedSection(header = "Yerleşim ve boyut") {
                 GroupedRow("Yerleşim", trailing = {
                     CupertinoSegmented(ClusterLayout.entries.map { it.label }, layout.ordinal, { settings.setClusterLayout(it) })
@@ -299,6 +300,7 @@ fun ClusterHudControlScreen(
                 GroupedRow("Öndeki araç kalktı", subtitle = "Dururken öndeki araç ≈ 3 m uzaklaşınca kısa ton + sesli bildirim", divider = false,
                     trailing = { CupertinoSwitch(assistLeadDeparted, settings::setAssistLeadDeparted) })
             }
+            ArCameraResolutionSection()
             BlindSpotCameraSettings(settings, blindSpotCameras)
         }
     }
@@ -315,6 +317,44 @@ fun ClusterHudControlScreen(
                 settingsPane(Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+/**
+ * OverDrive "Gösterge paneline aktar": ana uygulama yerine ayrı görevli "bivaydi Gösterge" seçilmeli; yoksa Android
+ * tek görevi (ana ekranı) göstergeye taşır ve uygulama orta ekrandan kaybolur. OverDrive yalnız AÇILIR (komut yok).
+ */
+@Composable
+private fun OverDriveCastSection() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val pal = LocalApplePalette.current
+    val overDrive = remember { OverDriveLauncher.find(ctx) }
+    val castDisplay by ClusterCastState.displayId.collectAsState()
+    var openStatus by remember { mutableStateOf<String?>(null) }
+    GroupedSection(
+        header = "OverDrive ile yansıtma",
+        footer = "OverDrive ile göstergeye yansıtırken uygulama listesinden 'bivaydi Gösterge'yi seçin; ana uygulama orta ekranda kalır.",
+    ) {
+        val occupied = ClusterCastPolicy.occupied(castDisplay)
+        GroupedRow(
+            "bivaydi Gösterge",
+            subtitle = when {
+                occupied != null -> "Göstergede görünüyor · Ekran #$occupied (ana uygulamanın yansıtması bu ekrana açılmaz)"
+                castDisplay != null -> "Orta ekranda açık"
+                else -> "Kapalı · OverDrive listesinde 'bivaydi Gösterge' olarak görünür"
+            },
+            icon = Icons.Rounded.Cast, iconTint = if (occupied != null) pal.green else pal.gray,
+        )
+        GroupedRow(
+            "OverDrive'ı aç",
+            subtitle = openStatus ?: overDrive?.let { "${it.label.ifBlank { it.packageName }} · ${it.packageName}" } ?: "OverDrive kurulu değil",
+            icon = Icons.Rounded.Speed, iconTint = pal.blue, divider = false,
+            trailing = {
+                PillButton("Aç", {
+                    openStatus = if (OverDriveLauncher.open(ctx)) null else "OverDrive açılamadı"
+                }, primary = true, enabled = overDrive != null)
+            },
+        )
     }
 }
 
@@ -430,4 +470,29 @@ fun startClusterTestPattern(
     }
     ClusterTestPattern.start(SystemClock.elapsedRealtime())
     return "Gönderildi → ekran #$connected"
+}
+
+/** AR kamera önizleme çözünürlüğü (PreviewSizePolicy). Değişiklik AR ekranında kamerayı hemen yeniden açar. */
+@Composable
+private fun ArCameraResolutionSection() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { com.bivaydi.premium.core.vehicle.camera.PreviewSizeStore.get(ctx.applicationContext) }
+    val mode by store.mode.collectAsState()
+    val modes = com.bivaydi.premium.core.vehicle.camera.PreviewResolutionMode.entries
+    GroupedSection(
+        header = "AR kamera",
+        footer = "Otomatik: 1280×720 (en uyumlu). 1080p yalnız kamera listeliyorsa ve bu araçta temiz çalıştığı doğrulandıysa " +
+            "seçilir. Görüntü gökkuşağı şeritli/kaymış gelirse 2 sn içinde bir alt çözünürlüğe kendiliğinden geçilir.",
+    ) {
+        GroupedRow(
+            "Kamera çözünürlüğü", divider = false,
+            trailing = {
+                CupertinoSegmented(
+                    options = modes.map { it.label },
+                    selected = mode.ordinal,
+                    onSelect = { store.setMode(modes[it]) },
+                )
+            },
+        )
+    }
 }

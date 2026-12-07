@@ -88,18 +88,34 @@ data class AiStatus(
     val thermalLimited: Boolean = false,
     val lastInferenceMs: Long = 0L,
     val consecutiveFailures: Int = 0,
+    /** DISABLED iken planlı otomatik yeniden deneme zamanı (elapsedRealtime); 0 = yok. */
+    val retryAtMs: Long = 0L,
+    /** Son hata nedeni (tanılama sayfası; çipte gösterilmez). */
+    val lastError: String? = null,
+    /** Kurtarma modu: yalnız CPU ile çalışıyor. */
+    val cpuOnly: Boolean = false,
 )
 
 /** Durum çipi metni (saf; birim test edilir). */
 object AiStatusText {
-    fun chip(model: ModelState, result: VisionResult, cameraLive: Boolean, status: AiStatus?): String = when (model) {
+    /** [nowMs]: elapsedRealtime; > 0 verilirse devre dışıyken kalan yeniden deneme süresi eklenir. */
+    fun chip(model: ModelState, result: VisionResult, cameraLive: Boolean, status: AiStatus?, nowMs: Long = 0L): String = when (model) {
         is ModelState.Downloading -> if (model.progress >= 0) "AI: model indiriliyor %${model.progress}" else "AI: model indiriliyor…"
         ModelState.Missing, is ModelState.Failed -> "AI: kapalı (model yok)"
-        is ModelState.Ready -> readyText(result, cameraLive, status)
+        is ModelState.Ready -> readyText(result, cameraLive, status, nowMs)
     }
 
-    private fun readyText(result: VisionResult, cameraLive: Boolean, s: AiStatus?): String {
-        if (s?.phase == AiPhase.DISABLED) return "AI: devre dışı (hata)"
+    /** Devre dışıyken kalan süre: "2 dk sonra yeniden" (yukarı yuvarlanır); plan yoksa null. */
+    fun retryText(s: AiStatus?, nowMs: Long): String? {
+        if (s == null || s.phase != AiPhase.DISABLED || s.retryAtMs <= 0L || nowMs <= 0L) return null
+        val left = s.retryAtMs - nowMs
+        if (left <= 0L) return "yeniden deneniyor…"
+        val mins = (left + 59_999) / 60_000
+        return "$mins dk sonra yeniden"
+    }
+
+    private fun readyText(result: VisionResult, cameraLive: Boolean, s: AiStatus?, nowMs: Long): String {
+        if (s?.phase == AiPhase.DISABLED) return "AI: devre dışı (hata)" + (retryText(s, nowMs)?.let { " · $it" } ?: "")
         if (!cameraLive) return "AI: beklemede (kamera yok)"
         return when (s?.phase) {
             AiPhase.PAUSED_THERMAL -> "AI: ısı koruması · duraklatıldı"

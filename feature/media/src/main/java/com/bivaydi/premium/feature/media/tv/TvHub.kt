@@ -124,7 +124,9 @@ fun TvHubScreen(hub: TvHub, vehicle: VehicleState, onMini: () -> Unit, modifier:
             TvTab.LIVE -> if (iptvMode == IptvViewMode.SPLIT) {
                 IptvSplitScreen(hub.iptv, vehicle, onMini = onMini, modifier = content)
             } else Box(content)
-            TvTab.VOD -> Box(content.background(com.bivaydi.premium.feature.media.vod.VodTheme.Background)) {
+            // Film & Dizi her zaman koyu (sinema): gündüz paletinde arama alanı koyu zeminde görünmez oluyordu.
+            TvTab.VOD -> CompositionLocalProvider(LocalApplePalette provides ApplePalette.Dark) {
+              Box(content.background(com.bivaydi.premium.feature.media.vod.VodTheme.Background)) {
                 when (val r = route) {
                     VodRoute.Catalog -> VodCatalogScreen(
                         hub.vod, onOpenDetail = { hub.openDetail(it.id) }, onOpenSources = hub::openSources, modifier = Modifier.fillMaxSize(),
@@ -132,6 +134,7 @@ fun TvHubScreen(hub: TvHub, vehicle: VehicleState, onMini: () -> Unit, modifier:
                     is VodRoute.Detail -> VodDetailScreen(hub.vod, r.itemId, onBack = hub::backToCatalog, modifier = Modifier.fillMaxSize())
                     VodRoute.Sources -> VodSourcesScreen(hub.vod.repository, onBack = hub::backToCatalog, modifier = Modifier.fillMaxSize())
                 }
+              }
             }
         }
     }

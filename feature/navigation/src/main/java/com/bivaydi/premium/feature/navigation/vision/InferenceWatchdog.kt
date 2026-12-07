@@ -3,7 +3,10 @@ package com.bivaydi.premium.feature.navigation.vision
 /**
  * Çıkarım bekçisi (saf durum makinesi; iş parçacığı güvenli).
  *
- * - Her çıkarımın süresi bildirilir. [slowMs] üstü art arda [slowStreakLimit] kare → yeniden oluştur.
+ * - Her çıkarımın süresi bildirilir. [slowMs] üstü art arda [slowStreakLimit] kare → yeniden oluştur (bir alt
+ *   hızlandırıcıya inilir). CPU'da yeniden oluşturmak hızlandırmaz: CPU için eşik [cpuSlowMs] (yalnız gerçekten
+ *   patolojik süreler hata sayılır); normal yavaşlık [RateGovernor.onInferenceCost] ile kare hızını düşürür.
+ *   (2026-12-07: araçta 1080p kayıt + önizleme yükünde CPU çıkarımı 250 ms'yi aşıp 5 "hata" ile YZ'yi kapatıyordu.)
  * - İstisna / açılamama / takılma → yeniden oluştur (üstel geri çekilmeyle).
  * - Yeniden oluşturma bir "hata" sayılır; art arda [maxConsecutiveFailures] hata → oturum boyunca devre dışı.
  * - Hata sayacı yalnız [stableAfter] ardışık sağlıklı kareden sonra sıfırlanır (bir iyi / bir kötü salınım
@@ -11,6 +14,7 @@ package com.bivaydi.premium.feature.navigation.vision
  */
 class InferenceWatchdog(
     val slowMs: Long = 250L,
+    val cpuSlowMs: Long = 1_500L,
     private val slowStreakLimit: Int = 3,
     private val maxConsecutiveFailures: Int = 5,
     private val stableAfter: Int = 20,
@@ -35,9 +39,10 @@ class InferenceWatchdog(
     private var slowStreak = 0
     private var goodStreak = 0
 
-    @Synchronized fun onInference(ms: Long): Verdict {
+    @Synchronized fun onInference(ms: Long, accelerator: Accelerator? = null): Verdict {
         if (disabled) return Verdict.Disable
-        if (ms > slowMs) {
+        val limit = if (accelerator == Accelerator.CPU) cpuSlowMs else slowMs
+        if (ms > limit) {
             goodStreak = 0
             slowStreak++
             if (slowStreak >= slowStreakLimit) return fail("yavaş çıkarım (${ms} ms × $slowStreak)")

@@ -76,9 +76,12 @@ data class SourcedResult(val sourceId: String, val timestampNs: Long, val result
  *   yerel çökmeye karşı "deneniyor" işareti diske yazılır ([AcceleratorLedger]).
  * - **Isı/bellek**: [RateGovernor] (MODERATE 8, SEVERE 4, CRITICAL+ duraklat; ≤ 5 kare/sn tavan),
  *   bellek azlığında yorumlayıcı kapatılır, sonra yeniden açılır.
- * - **Bekçi**: çıkarım > 250 ms art arda ya da istisna → yeniden oluştur (geri çekilmeli, gerekirse bir alt
- *   hızlandırıcı); 4 sn'den uzun takılmada iş parçacığı terk edilip yenisi açılır; 5 ardışık hata → oturum
- *   boyunca devre dışı ("AI: devre dışı (hata)"), arayüz çalışmaya devam eder.
+ * - **Bekçi**: hızlandırıcıda çıkarım > 250 ms art arda (CPU'da > 1,5 sn) ya da istisna → yeniden oluştur (geri
+ *   çekilmeli, gerekirse bir alt hızlandırıcı); normal CPU yavaşlığı hata sayılmaz, kare hızı düşer
+ *   ([RateGovernor.onInferenceCost]). 4 sn'den uzun takılmada iş parçacığı terk edilip yenisi açılır;
+ *   5 ardışık hata → devre dışı ("AI: devre dışı (hata)") AMA kalıcı değil: [DisableRecovery] 2 dk, sonra her 10 dk
+ *   yalnız CPU ile yeniden dener; AR yeniden açılınca / "Yeniden dene" ile sıfırlanır.
+ * - **Tanılama**: her hata nedeniyle [AiEventLog]'a yazılır (son 10 olay, kalıcı); AI çipine dokununca görünür.
  * - **Yaşam döngüsü**: son kaynak [attach] tutamacını kapatınca yorumlayıcı, tamponlar, iş parçacığı ve
  *   dinleyiciler bırakılır; kaynak bağlıyken 10 sn kare gelmezse yorumlayıcı kapatılır (sonraki karede açılır).
  *
@@ -101,6 +104,18 @@ class LocalAiEngine private constructor(context: Context) {
         }
     }
     @Volatile private var ledger: AcceleratorLedger? = null
+    @Volatile private var ledgerKey: String? = null
+    private val events = AiEventLog.get(app)
+    /** Son 10 tanılama olayı (en yeni en sonda). */
+    val eventLog: StateFlow<List<AiEvent>> get() = events.events
+    private val recovery = DisableRecovery()
+    /** Devre dışı sonrası otomatik yeniden denemede yalnız CPU. */
+    @Volatile private var cpuOnly = false
+    @Volatile private var lastFailureReason: String? = null
+    private val appVersion: String = runCatching {
+        @Suppress("DEPRECATION")
+        app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode.toString()
+    }.getOrDefault("?")
 
     private val pool = PixelPool(FRAME_W * FRAME_H, maxPooled = 4)
     private val slots = LatestFrameSlots<PendingFrame> { pool.recycle(it) }
@@ -165,6 +180,11 @@ class LocalAiEngine private constructor(context: Context) {
      * ayrılınca yorumlayıcı ve iş parçacığı serbest bırakılır.
      */
     fun attach(sourceId: String): AutoCloseable {
+        if (clients.isEmpty() && (watchdog.disabled || recovery.cpuOnly)) {
+            // AR yeniden açıldı: önceki oturumun devre dışı hâli taşınmaz (zincir yeniden denenir).
+            synchronized(lock) { resetFailureStateLocked() }
+            events.add(AiEventKind.RETRY, "AR yeniden açıldı: YZ hata durumu sıfırlandı")
+        }
         clients.getOrPut(sourceId) { AtomicInteger(0) }.incrementAndGet()
         store.ensure()
         synchronized(lock) { if (worker == null) startWorkerLocked() }
@@ -181,6 +201,7 @@ class LocalAiEngine private constructor(context: Context) {
 
     /** Bu kaynak şimdi kare göndermeli mi (pahalı kare alımını atlamak için). */
     fun wantsFrame(sourceId: String, nowMs: Long = SystemClock.elapsedRealtime()): Boolean {
+        if (watchdog.disabled) maybeAutoRetry(nowMs)
         if (watchdog.disabled || worker == null) return false
         if (nowMs < backoffUntilMs) return false
         if (store.state.value !is ModelState.Ready) {
@@ -193,6 +214,60 @@ class LocalAiEngine private constructor(context: Context) {
         val last = lastAccepted[sourceId] ?: 0L
         return nowMs - last >= d.periodMs * 8 / 10
     }
+
+    /**
+     * "Yeniden dene" (AI çipi tanılama sayfası): hata sayaçları, devre dışı hâli, yeniden deneme takvimi ve CPU çökme
+     * sayacı sıfırlanır; kötü işaretli hızlandırıcılar atlanmaya devam eder. Model yoksa indirme hemen denenir.
+     */
+    fun retryNow() {
+        synchronized(lock) {
+            resetFailureStateLocked()
+            // Defter yalnız model hazırken oluşturulur (yoksa "none" anahtarı gerçek kayıtları silerdi).
+            runCatching { (ledger ?: if (store.state.value is ModelState.Ready) ledger() else null)?.clearCpuCrashes() }
+            if (worker == null && clients.isNotEmpty()) startWorkerLocked()
+        }
+        events.add(AiEventKind.RETRY, "Elle yeniden deneme")
+        store.retryNow()
+        setStatus(AiPhase.STARTING, null)
+        signal.trySend(Unit)
+    }
+
+    /** lock altında. */
+    private fun resetFailureStateLocked() {
+        watchdog.reset()
+        recovery.reset()
+        cpuOnly = false
+        backoffUntilMs = 0L
+        governor.resetCost()
+    }
+
+    /** Devre dışıyken planlanan zaman geldiyse yalnız CPU ile bir kez daha dener. */
+    private fun maybeAutoRetry(nowMs: Long) {
+        if (!recovery.takeDue(nowMs)) return
+        synchronized(lock) {
+            watchdog.reset()
+            cpuOnly = true
+            backoffUntilMs = 0L
+            governor.resetCost()
+            if (worker == null && clients.isNotEmpty()) startWorkerLocked()
+        }
+        events.add(AiEventKind.RETRY, "Otomatik yeniden deneme (${recovery.disableCount}. kez, yalnız CPU)")
+        setStatus(AiPhase.STARTING, null)
+    }
+
+    /** Devre dışı kalındı: nedeni günlüğe yaz, yeniden denemeyi planla. */
+    private fun noteDisabled() {
+        val now = SystemClock.elapsedRealtime()
+        val at = recovery.onDisabled(now)
+        val mins = ((at - now + 59_999) / 60_000).coerceAtLeast(1)
+        events.add(
+            AiEventKind.DISABLED,
+            "Art arda hata: YZ devre dışı · son neden: ${lastFailureReason ?: "bilinmiyor"} · ~$mins dk sonra yalnız CPU ile yeniden denenecek",
+        )
+    }
+
+    /** Kamera tarafı tanılama olayı (ör. önizleme bozuk → boyut düşürüldü). */
+    fun noteCamera(message: String) = events.add(AiEventKind.CAMERA, message)
 
     /** Kaynaklar için önerilen bekleme (ms): çalışırken kare aralığı, duraklatılmışken 500 ms. */
     fun suggestedDelayMs(nowMs: Long = SystemClock.elapsedRealtime()): Long {
@@ -299,7 +374,15 @@ class LocalAiEngine private constructor(context: Context) {
         _status.value = AiStatus(
             phase = phase, accelerator = accel, fpsCap = d.fps, thermal = d.thermal,
             thermalLimited = d.thermalLimited, lastInferenceMs = ms, consecutiveFailures = watchdog.consecutiveFailures,
+            retryAtMs = if (phase == AiPhase.DISABLED) recovery.retryAtMs else 0L,
+            lastError = lastFailureReason, cpuOnly = cpuOnly,
         )
+    }
+
+    /** Hata nedenini kaydeder (çip/tanılama) ve günlüğe yazar. */
+    private fun fail(kind: AiEventKind, reason: String) {
+        lastFailureReason = reason
+        events.add(kind, reason)
     }
 
     private fun startWorkerLocked() {
@@ -308,11 +391,22 @@ class LocalAiEngine private constructor(context: Context) {
         w.start()
     }
 
-    private fun ledger(): AcceleratorLedger = ledger ?: AcceleratorLedger(
-        kv, "${store.modelVersion()}|${Build.FINGERPRINT}|tflite-$TFLITE_VERSION",
-    ).also { l ->
-        l.recoverFromCrash()?.let { Log.w(TAG, "Önceki denemede yerel çökme: $it kötü işaretlendi") }
-        ledger = l
+    /**
+     * Defter anahtarı: model sürümü (kaynak/ETag/boyut) + uygulama sürümü + cihaz yazılımı + TFLite. Herhangi biri
+     * değişince kötü işaretler ve CPU çökme sayacı sıfırlanır (yeni APK/model zinciri baştan dener).
+     */
+    private fun ledger(): AcceleratorLedger {
+        val key = "${store.modelVersion()}|app-$appVersion|${Build.FINGERPRINT}|tflite-$TFLITE_VERSION"
+        ledger?.let { if (ledgerKey == key) return it }
+        return AcceleratorLedger(kv, key).also { l ->
+            l.recoverFromCrash()?.let {
+                Log.w(TAG, "Önceki denemede yerel çökme: $it kötü işaretlendi")
+                fail(AiEventKind.DELEGATE, "Önceki açılışta ${it.label} denenirken uygulama çöktü → " +
+                    if (it == Accelerator.CPU) "CPU çökme sayısı ${l.cpuCrashes}" else "${it.label} kalıcı olarak atlanıyor")
+            }
+            ledger = l
+            ledgerKey = key
+        }
     }
 
     /** Takılma: iş parçacığını terk et (yerel çağrı kesilemez), hızlandırıcıyı düşür, yeni işçi aç. */
@@ -323,8 +417,11 @@ class LocalAiEngine private constructor(context: Context) {
             w.abandon()
             worker = null
             ledger?.let { l -> if (accel != null) { if (probing) l.endProbe(accel, ok = false) else l.markBad(accel) } }
+            val limitS = (if (probing) PROBE_HANG_MS else HANG_MS) / 1000
+            fail(AiEventKind.TIMEOUT, "${accel?.label ?: "?"} ${if (probing) "açılış/ısınma" else "çıkarımı"} $limitS sn'den uzun sürdü (takıldı); iş parçacığı yenilendi")
             when (val v = watchdog.onError("takılma")) {
                 is InferenceWatchdog.Verdict.Recreate -> backoffUntilMs = SystemClock.elapsedRealtime() + v.backoffMs
+                InferenceWatchdog.Verdict.Disable -> noteDisabled()
                 else -> Unit
             }
             if (clients.isNotEmpty() && !watchdog.disabled) startWorkerLocked()
@@ -457,11 +554,19 @@ class LocalAiEngine private constructor(context: Context) {
             busyAccel = det.accelerator
             busyProbing = false
             busySinceMs = lastStartMs
+            var oom = false
             val raw: List<Detection>? = try {
                 bmp.setPixels(frame.pixels, 0, FRAME_W, 0, 0, FRAME_W, FRAME_H)
                 det.detect(bmp, opts.horizonFraction)
+            } catch (e: OutOfMemoryError) {
+                oom = true
+                if (!abandoned) fail(AiEventKind.MEMORY, "Çıkarımda bellek yetersiz (${det.accelerator.label}); yorumlayıcı kapatılıp duraklatıldı")
+                null
             } catch (t: Throwable) {
-                if (!abandoned) Log.w(TAG, "Çıkarım hatası (${det.accelerator.label})", t)
+                if (!abandoned) {
+                    Log.w(TAG, "Çıkarım hatası (${det.accelerator.label})", t)
+                    fail(AiEventKind.INFERENCE, "${det.accelerator.label} çıkarım istisnası: ${AiEventLog.describe(t)}")
+                }
                 null
             } finally {
                 busySinceMs = 0L
@@ -469,9 +574,11 @@ class LocalAiEngine private constructor(context: Context) {
             val inferMs = SystemClock.elapsedRealtime() - lastStartMs
             if (abandoned) return
             if (raw == null) {
-                handle(watchdog.onError("istisna"))
+                if (oom) { governor.onLowMemory(SystemClock.elapsedRealtime()); releaseResources() }
+                handle(watchdog.onError(if (oom) "bellek" else "istisna"))
                 return
             }
+            governor.onInferenceCost(inferMs)
             val dets = if (opts.estimateDistance) raw else raw.map { it.copy(distanceM = null, aheadInLane = false) }
 
             var lane = LaneDetection.NONE
@@ -499,7 +606,10 @@ class LocalAiEngine private constructor(context: Context) {
                 flowFor(src).value = res
                 _latest.value = SourcedResult(src, frame.timestampNs, res)
             }
-            val v = watchdog.onInference(inferMs)
+            val v = watchdog.onInference(inferMs, det.accelerator)
+            if (v is InferenceWatchdog.Verdict.Recreate) {
+                fail(AiEventKind.TIMEOUT, "${det.accelerator.label} art arda yavaş çıkarım (son $inferMs ms)")
+            }
             if (v is InferenceWatchdog.Verdict.Ok || v is InferenceWatchdog.Verdict.Slow) {
                 setStatus(AiPhase.RUNNING, det.accelerator, inferMs)
             } else {
@@ -522,10 +632,11 @@ class LocalAiEngine private constructor(context: Context) {
                     setStatus(AiPhase.RECOVERING, null)
                 }
                 InferenceWatchdog.Verdict.Disable -> {
-                    Log.e(TAG, "Art arda hata: YZ katmanı bu oturumda devre dışı")
+                    Log.e(TAG, "Art arda hata: YZ katmanı devre dışı (otomatik yeniden deneme planlandı)")
                     releaseResources()
                     slots.clear()
                     clearResults()
+                    noteDisabled()
                     setStatus(AiPhase.DISABLED, null)
                 }
             }
@@ -536,11 +647,17 @@ class LocalAiEngine private constructor(context: Context) {
             val l = ledger()
             if (l.disabledForConfig) {
                 Log.e(TAG, "CPU yolu daha önce çöktü: YZ bu yapılandırmada kapalı")
+                fail(AiEventKind.DELEGATE, "CPU yolu ${l.cpuCrashes} kez yerel çökmeye yol açtı; çökme döngüsü olmasın diye kapalı. " +
+                    "\"Yeniden dene\" ya da yeni uygulama/model sürümü sıfırlar")
+                // Doğrudan devre dışı: bekçi sayacı beklenmez (her deneme yeni çökme riski).
+                while (!watchdog.disabled) watchdog.onError("cpu-çökme")
                 handle(InferenceWatchdog.Verdict.Disable)
                 return null
             }
             setStatus(AiPhase.STARTING, null)
-            for (accel in l.candidates()) {
+            val chain = if (cpuOnly) l.cpuOnlyCandidates() else l.candidates()
+            var cpuOpenError: Throwable? = null
+            for (accel in chain) {
                 if (abandoned) return null
                 l.beginProbe(accel)
                 busyAccel = accel
@@ -557,9 +674,27 @@ class LocalAiEngine private constructor(context: Context) {
                     val sane2 = if (accel == Accelerator.CPU) true else det.warmUp()
                     val second = SystemClock.elapsedRealtime() - t1
                     Log.i(TAG, "Isınma ${accel.label}: ilk $first ms, sıcak $second ms, tutarlı=${sane1 && sane2}")
-                    sane1 && sane2 && first <= WARMUP_TIMEOUT_MS && second <= WARMUP_HOT_MAX_MS
+                    // CPU son çaredir: tutarlıysa yavaş olsa da kabul (kare hızı RateGovernor ile düşer; gerçek takılmayı
+                    // PROBE_HANG_MS bekçisi yakalar). Hızlandırıcılar süre sınırına da uymalı.
+                    val pass = if (accel == Accelerator.CPU) sane1
+                        else sane1 && sane2 && first <= WARMUP_TIMEOUT_MS && second <= WARMUP_HOT_MAX_MS
+                    if (!pass) fail(
+                        AiEventKind.DELEGATE,
+                        "${accel.label} ısınma başarısız: " + when {
+                            !(sane1 && sane2) -> "tutarsız çıktı"
+                            first > WARMUP_TIMEOUT_MS -> "ilk çıkarım $first ms (> $WARMUP_TIMEOUT_MS)"
+                            else -> "sıcak çıkarım $second ms (> $WARMUP_HOT_MAX_MS)"
+                        },
+                    )
+                    pass
+                } catch (e: OutOfMemoryError) {
+                    if (accel == Accelerator.CPU) cpuOpenError = e
+                    fail(AiEventKind.MEMORY, "${accel.label} açılırken bellek yetersiz")
+                    false
                 } catch (t: Throwable) {
                     Log.w(TAG, "${accel.label} açılamadı", t)
+                    if (accel == Accelerator.CPU) cpuOpenError = t
+                    fail(AiEventKind.DELEGATE, "${accel.label} yorumlayıcı oluşturulamadı: ${AiEventLog.describe(t)}")
                     false
                 } finally {
                     busySinceMs = 0L
@@ -569,10 +704,19 @@ class LocalAiEngine private constructor(context: Context) {
                 l.endProbe(accel, ok)
                 if (ok && det != null) {
                     detector = det
+                    events.add(AiEventKind.INFO, "Yorumlayıcı açıldı: ${accel.label}" +
+                        (if (accel == Accelerator.CPU) " (XNNPACK, ${VehicleDetector.CPU_THREADS} iş parçacığı)" else "") +
+                        (if (cpuOnly) " · kurtarma modu" else "") + " · model: ${(store.state.value as? ModelState.Ready)?.source?.label ?: "?"}")
                     return det
                 }
                 runCatching { det?.close() }
             }
+            // CPU bile açamadıysa ve sorun dosyadaysa (tensör/biçim): indirilen model bozuk sayılır, gömülü yedeğe geçilir.
+            val err = cpuOpenError
+            if (err != null && (err is java.io.IOException || err is IllegalArgumentException)) {
+                store.invalidateDownloaded(AiEventLog.describe(err))
+            }
+            lastFailureReason = "hiçbir hızlandırıcı açılamadı" + (err?.let { " (${AiEventLog.describe(it)})" } ?: "")
             handle(watchdog.onError("hiçbir hızlandırıcı açılamadı"))
             return null
         }

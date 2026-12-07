@@ -2,6 +2,8 @@ package com.bivaydi.premium.feature.navigation
 
 import com.bivaydi.premium.core.vehicle.camera.CameraTransform
 import com.bivaydi.premium.core.vehicle.camera.CameraRotationStore
+import com.bivaydi.premium.core.vehicle.camera.PreviewHealthTracker
+import com.bivaydi.premium.core.vehicle.camera.PreviewSizeStore
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -296,10 +298,21 @@ fun ArNavigationScreen(
         tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), b?.width ?: 1920, b?.height ?: 1080, rotationNow))
     }
     LaunchedEffect(textureView, rotation, bufferSize) { applyTransform() }
+    // YZ'ye ekrandaki kamera dönüşü/boyutu (dik model girdisi) + önizleme sağlığı (bozuksa boyut düşür, temizse doğrula).
+    LaunchedEffect(camId, bufferSize, rotation) { vision.setCamera(camId, bufferSize?.width ?: 0, bufferSize?.height ?: 0, rotation) }
+    LaunchedEffect(vision) {
+        vision.previewEvents.collect { e ->
+            when (e.event) {
+                PreviewHealthTracker.Event.CORRUPT -> dashcam.reportPreviewCorrupt(e.cameraId, e.width, e.height)
+                PreviewHealthTracker.Event.VERIFIED -> dashcam.reportPreviewVerified(e.cameraId, e.width, e.height)
+            }
+        }
+    }
+    val camResMode by remember { PreviewSizeStore.get(context.applicationContext) }.mode.collectAsState()
     // Kamera sahipliği (DashcamLoopController): bu ekran kamerayı kendi jetonuyla açar ve yalnız kendi oturumunu kapatır.
     // Bölünmüş ekranda kamera öbür bölmeye geçerken (ya da başka sahip devraldığında) geç gelen kapanış onu düşürmez.
     val camOwner = remember { Any() }
-    LaunchedEffect(texture, camId, recording) {
+    LaunchedEffect(texture, camId, recording, camResMode) {
         val t = texture
         dashcam.orientationOverride = rotation
         if (t != null && camId != null) dashcam.start(camId, t, recording, preferHevc = false, by = camOwner)
@@ -404,6 +417,8 @@ fun ArNavigationScreen(
         if (!simulated && arMode != 1 && !autoMode) VisionOverlay(visionResult, Modifier.fillMaxSize(), leadAlert = headwayAlert)
         if (arMode != 1) VisionStatusChip(
             visionModel, visionResult, cameraLive = !simulated, status = visionStatus,
+            diagnostics = vision,
+            cameraSummary = camId?.let { id -> "$id · " + (bufferSize?.let { "${it.width}×${it.height}" } ?: "kapalı") + " · ${camResMode.label} · ${rotation}°" },
             // Sol alt, alt çubuğun hemen üstü; tek satır, bölmenin yarısını geçmez (sağ alttaki mini haritaya değmez).
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = barReserve)
                 .widthIn(max = maxWidth * 0.5f),

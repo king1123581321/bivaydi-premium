@@ -182,12 +182,26 @@ class ClusterPresentationManager(private val activity: ComponentActivity) {
                 ClusterDiagnostics.detached()
             }
         }
+        // "bivaydi Gösterge" (OverDrive vb. yansıtma) bu ekrana geldiyse aynı ekrandaki penceremizi hemen kapat.
+        ClusterCastState.onOccupiedChanged = { occupied ->
+            if (occupied != null && currentDisplayId() == occupied) {
+                Log.i(TAG, "Ekran #$occupied 'bivaydi Gösterge' etkinliğinde; Presentation bırakıldı")
+                dismiss()
+            }
+        }
+    }
+
+    private fun currentDisplayId(): Int? = when (val a = _active.value) {
+        is ShowResult.ViaPresentation -> a.displayId
+        is ShowResult.ViaActivity -> a.displayId
+        else -> null
     }
 
     fun listDisplays(layout: ClusterLayout): List<ClusterDisplayInfo> {
         val m = dm ?: return emptyList()
         val presentationIds = m.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).map { it.displayId }.toSet()
-        return m.displays.filter { it.displayId != Display.DEFAULT_DISPLAY }.map { d ->
+        // Yansıtma etkinliğinin ("bivaydi Gösterge") görünür olduğu ekran listelenmez: aynı ekrana ikinci kez çizilmez.
+        return m.displays.filter { it.displayId != Display.DEFAULT_DISPLAY && !ClusterCastState.blocks(it.displayId) }.map { d ->
             val mode = d.mode
             val isP = d.displayId in presentationIds
             val on = d.state == Display.STATE_ON
@@ -211,6 +225,11 @@ class ClusterPresentationManager(private val activity: ComponentActivity) {
             }
             else -> null
         }
+        if (live != null && ClusterCastState.blocks(live)) {
+            Log.i(TAG, "Ekran #$live 'bivaydi Gösterge' etkinliğinde; Presentation bırakıldı")
+            dismiss()
+            return null
+        }
         if (live == null && (act is ShowResult.ViaPresentation || act is ShowResult.ViaActivity)) {
             Log.i(TAG, "Gösterge penceresi kapanmış (${act}); durum temizlendi")
             presentation = null
@@ -228,6 +247,11 @@ class ClusterPresentationManager(private val activity: ComponentActivity) {
         fps: Int,
         content: @Composable () -> Unit,
     ): ShowResult {
+        if (ClusterCastState.blocks(displayId)) {
+            dismiss()
+            return ShowResult.Failed("Ekran #$displayId şu an 'bivaydi Gösterge' (OverDrive yansıtma) ile kullanılıyor")
+                .also { _active.value = it }
+        }
         val display = dm?.getDisplay(displayId) ?: return ShowResult.Failed("Ekran #$displayId bulunamadı").also { _active.value = it }
         dismiss()
         val name = display.name ?: "?"

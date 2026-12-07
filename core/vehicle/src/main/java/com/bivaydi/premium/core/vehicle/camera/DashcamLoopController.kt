@@ -92,15 +92,54 @@ class DashcamLoopController(
 
     fun isOwnedBy(by: Any): Boolean = owner === by
 
+    private val sizeStore = PreviewSizeStore.get(context)
+
+    /** Son [start] parametreleri: bozuk önizlemede aynı oturumu daha küçük boyutla yeniden açmak için. */
+    private class StartArgs(val cameraId: String, val texture: SurfaceTexture, val record: Boolean, val preferHevc: Boolean, val by: Any?)
+    @Volatile private var lastStart: StartArgs? = null
+    /** Şu an açık oturumun kamerası/boyutu (yalnız dashcam iş parçacığında yazılır). */
+    @Volatile private var activeCameraId: String? = null
+    @Volatile private var activeSize: PxSize? = null
+
+    /**
+     * Önizleme bozuk görünüyor (gökkuşağı şerit / sürtünme, [PreviewHealthTracker]): bu boyut bu kamera için kalıcı
+     * "bozuk" işaretlenir ve oturum bir alt listelenmiş boyutla yeniden açılır. Oturum bu arada değiştiyse yok sayılır.
+     * Dönen: yeniden açma planlandıysa true (en küçük boyuttaysa false).
+     */
+    fun reportPreviewCorrupt(cameraId: String, width: Int, height: Int): Boolean {
+        val s = PxSize(width, height)
+        if (activeCameraId != cameraId || activeSize != s) return false
+        val m = manager ?: return false
+        val lower = runCatching {
+            val (tex, rec) = listSizes(m, cameraId)
+            PreviewSizePolicy.nextLower(s, tex, if (lastStart?.record == true) rec else null, sizeStore.bad(cameraId))
+        }.getOrNull()
+        sizeStore.markBad(cameraId, s)
+        if (lower == null) return false
+        handler.post {
+            val a = lastStart ?: return@post
+            if (a.cameraId != cameraId || activeSize != s) return@post
+            start(a.cameraId, a.texture, a.record, a.preferHevc, a.by)
+        }
+        return true
+    }
+
+    /** Önizleme bu boyutta kesintisiz temiz çalıştı: Otomatik modda 1080p ancak bu işaretle seçilir. */
+    fun reportPreviewVerified(cameraId: String, width: Int, height: Int) {
+        val s = PxSize(width, height)
+        if (activeCameraId == cameraId && activeSize == s) sizeStore.markVerified(cameraId, s)
+    }
+
     fun start(cameraId: String, texture: SurfaceTexture, record: Boolean, preferHevc: Boolean, by: Any? = null) {
         handler.post {
             closeInternal()
             owner = by
+            lastStart = StartArgs(cameraId, texture, record, preferHevc, by)
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 _state.value = DashcamState.Error("Kamera izni yok"); return@post
             }
             val m = manager ?: run { _state.value = DashcamState.Error("CameraManager yok"); return@post }
-            val size = runCatching { chooseSize(m, cameraId) }.getOrNull()
+            val size = runCatching { chooseSize(m, cameraId, record) }.getOrNull()
                 ?: run { _state.value = DashcamState.Error("Kamera $cameraId boyut listesi okunamadı"); return@post }
             try {
                 m.openCamera(cameraId, object : CameraDevice.StateCallback() {
@@ -126,6 +165,7 @@ class DashcamLoopController(
     fun stop() {
         handler.post {
             closeInternal()
+            lastStart = null
             owner = null
             _state.value = DashcamState.Idle
         }
@@ -136,6 +176,7 @@ class DashcamLoopController(
         handler.post {
             if (owner !== by) return@post
             closeInternal()
+            lastStart = null
             owner = null
             _state.value = DashcamState.Idle
         }
@@ -259,16 +300,29 @@ class DashcamLoopController(
         cb(bytes, error)
     }
 
-    private fun chooseSize(m: CameraManager, id: String): Size {
+    /** (SurfaceTexture boyutları, MediaRecorder boyutları) — HAL'in gerçekten listelediği çıkışlar. */
+    private fun listSizes(m: CameraManager, id: String): Pair<List<PxSize>, List<PxSize>> {
         val map = m.getCameraCharacteristics(id).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             ?: error("map yok")
-        val rec = map.getOutputSizes(MediaRecorder::class.java)?.toList().orEmpty()
-        val tex = map.getOutputSizes(SurfaceTexture::class.java)?.toSet().orEmpty()
-        val candidates = rec.filter { it in tex && it.width <= 1920 && it.height <= 1080 }
-            .ifEmpty { rec }.ifEmpty { tex.toList() }
-        // Önizleme kalitesi: 1920x1080'e kadar en yüksek çözünürlük (eskiden 1280 ile sınırlıydı → bulanık görüntü).
-        return candidates.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height }
-            ?: candidates.minBy { it.width * it.height }
+        val tex = map.getOutputSizes(SurfaceTexture::class.java)?.map { PxSize(it.width, it.height) }.orEmpty()
+        val rec = map.getOutputSizes(MediaRecorder::class.java)?.map { PxSize(it.width, it.height) }.orEmpty()
+        return tex to rec
+    }
+
+    /**
+     * YALNIZ SurfaceTexture çıkış listesinden ([PreviewSizePolicy]): varsayılan 1280×720; 1920×1080 ayarla ya da bu
+     * kamerada doğrulanmışsa. (2026-12-07: 1920×1080 bu DiLink kamerasında gökkuşağı şeritli/kaymış görüntü verdi.)
+     */
+    private fun chooseSize(m: CameraManager, id: String, record: Boolean): Size {
+        val (tex, rec) = listSizes(m, id)
+        val s = PreviewSizePolicy.choose(
+            textureSizes = tex,
+            recorderSizes = if (record) rec else null,
+            mode = sizeStore.mode.value,
+            verified = sizeStore.verified(id),
+            bad = sizeStore.bad(id),
+        ) ?: error("SurfaceTexture boyutu yok")
+        return Size(s.width, s.height)
     }
 
     @Suppress("DEPRECATION")
@@ -295,6 +349,8 @@ class DashcamLoopController(
                             if (record) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW,
                         ).apply { surfaces.forEach { addTarget(it) } }
                         s.setRepeatingRequest(req.build(), null, handler)
+                        activeCameraId = cameraId
+                        activeSize = PxSize(size.width, size.height)
                         if (record) {
                             recorder?.start()
                             segmentCount = 1
@@ -368,6 +424,8 @@ class DashcamLoopController(
     }
 
     private fun closeInternal() {
+        activeCameraId = null
+        activeSize = null
         // Tek kare çekimi sürerken başka ekran kamerayı istedi: çekim iptal, kamera onundur.
         val stillCb = stillCallback
         val stillR = stillReader

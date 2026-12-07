@@ -1,11 +1,17 @@
 package com.bivaydi.premium.feature.media
 
-import android.annotation.SuppressLint
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import com.bivaydi.premium.core.ui.ContentFullScreen
+import com.bivaydi.premium.core.ui.WebPageTokens
+import com.bivaydi.premium.feature.media.web.FullScreenExitButton
+import com.bivaydi.premium.feature.media.web.MediaWeb
+import com.bivaydi.premium.feature.media.web.WebPage
+import com.bivaydi.premium.feature.media.web.WebPageState
+import com.bivaydi.premium.feature.media.web.WebScripts
+import com.bivaydi.premium.feature.media.web.WebTopBar
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -15,6 +21,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.bivaydi.premium.core.ui.PaneTokens
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,7 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.bivaydi.premium.core.ui.CupertinoSegmented
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.StatusBadge
@@ -65,28 +72,54 @@ import com.bivaydi.premium.core.ui.textStyle
 import com.bivaydi.premium.core.vehicle.DrivingSafetyPolicy
 import com.bivaydi.premium.core.vehicle.model.VehicleState
 
-private enum class MediaTab(val label: String, val url: String, val isVideo: Boolean) {
-    YOUTUBE("YouTube", "https://m.youtube.com/", true),
-    MUSIC("YT Music", "https://music.youtube.com/", false),
+private enum class MediaTab(val id: String, val label: String, val url: String?, val isVideo: Boolean) {
+    NOW(MediaWeb.NOW, "Şimdi Çalınıyor", null, false),
+    YOUTUBE(MediaWeb.YOUTUBE, "YouTube", "https://m.youtube.com/", true),
+    MUSIC(MediaWeb.MUSIC, "YT Music", "https://music.youtube.com/", false),
 }
 
-private const val PAUSE_VIDEOS_JS =
-    "(function(){document.querySelectorAll('video').forEach(function(v){try{v.pause()}catch(e){}})})()"
+/** Yalnız YouTube / Google alan adlarında kalınır (oturum açma dahil); diğer bağlantılar açılmaz. */
+private fun youtubeHost(host: String): Boolean =
+    host.endsWith("youtube.com") || host.endsWith("youtu.be") || host.endsWith("google.com") ||
+        host.endsWith("google.com.tr") || host.endsWith("gstatic.com") || host.endsWith("googleusercontent.com") ||
+        host.endsWith("ytimg.com") || host.endsWith("ggpht.com")
 
 /**
- * Medya: "Şimdi Çalınıyor" kahramanı + kaynak seçici + GMS'siz YouTube / YT Music (sistem WebView'i).
+ * Medya: "Şimdi Çalınıyor · YouTube · YT Music". Web sekmeleri içerik alanının TAMAMINI kaplar: ince üst çubuk (geri,
+ * yenile, sekme, durum, "Tam ekran") + kenardan kenara WebView. "Tam ekran" dock'u ve araç çubuğunu da gizler
+ * ([ContentFullScreen]); çıkış geri tuşu ya da köşedeki yüzen düğme.
  *
- * Video yalnızca [DrivingSafetyPolicy] izin verdiğinde görünür (koşul değişmedi). Araç hareketliyse
- * YouTube sekmesindeki videolar durdurulur ve görüntü opak bir kilit paneliyle kapatılır; WebView
- * kompozisyonda kalır, böylece YT Music sesi sürer. Sürüşte ekran tek odaklıdır: kilit bilgisi + büyük ses kontrolleri.
+ * Video kuralı değişmedi ([DrivingSafetyPolicy]; "Kilitler kapalı" açıksa izinli):
+ *  - YouTube: izin yokken videolar durdurulur ve WebView opak "Video yalnızca P'de" paneliyle kapatılır.
+ *  - YT Music (önce ses): izin yokken sayfa kullanılabilir kalır, ses sürer; sayfadaki video öğeleri görünmez yapılır.
+ *  - Sayfanın kendi tam ekran videosu da aynı kurala tabidir.
+ * WebView "Şimdi Çalınıyor" sekmesinde de kompozisyonda kalır (YT Music sesi kesilmez).
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     val p = LocalApplePalette.current
-    var tab by rememberSaveable { mutableStateOf(MediaTab.MUSIC) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var canGoBack by remember { mutableStateOf(false) }
+    // Arşiv kutucuğundan gelen istek ilk açılışta doğrudan kullanılır (önce başka sayfa yüklenmesin).
+    val requested = remember { MediaTab.entries.firstOrNull { it.id == MediaWeb.pending.value } }
+    var tab by rememberSaveable { mutableStateOf(requested ?: MediaTab.MUSIC) }
+    // Son açılan web sekmesi (WebView bunu yükler; "Şimdi Çalınıyor"a geçince sayfa korunur).
+    var webTab by rememberSaveable { mutableStateOf(requested?.takeIf { it.url != null } ?: MediaTab.MUSIC) }
+    val page = remember { WebPageState() }
+    val full by ContentFullScreen.active.collectAsState()
+    val pending by MediaWeb.pending.collectAsState()
+
+    LaunchedEffect(pending) {
+        val req = pending ?: return@LaunchedEffect
+        MediaTab.entries.firstOrNull { it.id == req }?.let { tab = it }
+        MediaWeb.consume()
+    }
+    LaunchedEffect(tab) {
+        if (tab.url != null && tab != webTab) {
+            webTab = tab
+            page.webView?.loadUrl(tab.url!!)
+        }
+        if (tab == MediaTab.NOW) ContentFullScreen.set(false)
+    }
+    DisposableEffect(Unit) { onDispose { ContentFullScreen.set(false) } }
 
     val allowed = DrivingSafetyPolicy.isVideoAllowed(
         source = state.snapshot.source,
@@ -95,58 +128,87 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
         gpsSpeedKmh = state.gps?.speedKmh,
         gpsFixAgeMs = state.gpsFixAgeMs,
     )
-
-    LaunchedEffect(allowed, tab, webView) {
-        if (!allowed && tab.isVideo) webView?.evaluateJavascript(PAUSE_VIDEOS_JS, null)
+    // Kural her sayfa yüklemesinde ve sürüşte 2 sn'de bir yeniden uygulanır (tek sayfa uygulamada yeni video öğeleri).
+    LaunchedEffect(allowed, webTab, page.webView, page.pageStamp) {
+        val w = page.webView ?: return@LaunchedEffect
+        if (allowed) { w.evaluateJavascript(WebScripts.SHOW_VIDEO, null); return@LaunchedEffect }
+        if (page.customView != null) page.exitCustomView()
+        while (true) {
+            if (webTab.isVideo) w.evaluateJavascript(WebScripts.PAUSE_VIDEOS, null)
+            w.evaluateJavascript(WebScripts.HIDE_VIDEO, null)
+            delay(2_000)
+        }
     }
-    LaunchedEffect(tab, webView) { webView?.loadUrl(tab.url) }
-    BackHandler(enabled = canGoBack) { webView?.goBack() }
-    DisposableEffect(Unit) { onDispose { webView?.destroy(); webView = null } }
+    // Sayfanın kendi tam ekran videosu açılınca dock ve araç çubuğu da çekilir.
+    LaunchedEffect(page.customView) { if (page.customView != null) ContentFullScreen.set(true) }
+    // Geri: önce tam ekran, sonra sayfa geçmişi (son kaydedilen işleyici önceliklidir).
+    BackHandler(enabled = tab != MediaTab.NOW && page.canGoBack && page.customView == null) { page.webView?.goBack() }
+    BackHandler(enabled = page.customView != null) { page.exitCustomView() }
+    BackHandler(enabled = full) { ContentFullScreen.set(false) }
 
     val metrics = LocalCarMetrics.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(metrics.gutter)) {
-        // Park: kahraman kart üstte, altında video. Sürüş: kart kilit panelinin içine geçer (tek kontrol seti).
+    val corner by animateDpAsState(if (full) 0.dp else WebPageTokens.PageCorner, appleSpring(), label = "pageCorner")
+    BoxWithConstraints(modifier) {
+    // Dar bölmede (bölünmüş ekran) durum rozeti gizlenir, "Tam ekran" yalnız simge olur: çubuk taşmaz.
+    val compact = maxWidth < PaneTokens.CompactWidth
+    Column(Modifier.fillMaxSize()) {
         AnimatedVisibility(
-            visible = allowed,
+            visible = !full,
             enter = expandVertically(appleSpring()) + fadeIn(appleSpring()),
             exit = shrinkVertically(appleSpring()) + fadeOut(appleSpring()),
         ) {
-            NowPlayingCard(Modifier.fillMaxWidth().height(176.dp))
-        }
-
-        // Kaynak seçici + durum: tek satır, 64dp, iki uca hizalı.
-        Row(Modifier.fillMaxWidth().height(TouchTarget), verticalAlignment = Alignment.CenterVertically) {
-            CupertinoSegmented(MediaTab.entries.map { it.label }, tab.ordinal, { tab = MediaTab.entries[it] }, large = true)
-            Box(Modifier.weight(1f))
-            if (allowed) StatusBadge("Park · video açık", p.green) else StatusBadge("Sürüş · yalnız ses", p.orange)
-        }
-
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(metrics.cardCorner)).background(Color.Black)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = true
-                        setBackgroundColor(0xFF05070B.toInt())
-                        webChromeClient = WebChromeClient()
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                val host = request.url.host.orEmpty()
-                                // Yalnızca YouTube alan adlarında kal; intent:// ve Play Store yönlendirmelerini engelle.
-                                return !(host.endsWith("youtube.com") || host.endsWith("google.com") || host.endsWith("youtu.be") || host.endsWith("gstatic.com"))
-                            }
-                            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                                canGoBack = view.canGoBack()
-                            }
-                        }
-                        loadUrl(tab.url)
-                        webView = this
+            WebTopBar(
+                state = page,
+                onBack = { page.webView?.goBack() },
+                onFullScreen = { ContentFullScreen.set(true) },
+                modifier = Modifier.padding(bottom = metrics.gutter),
+                compact = compact,
+                webControls = tab != MediaTab.NOW,
+                center = {
+                    CupertinoSegmented(MediaTab.entries.map { it.label }, tab.ordinal, { tab = MediaTab.entries[it] }, large = true)
+                    Box(Modifier.weight(1f))
+                },
+                trailing = {
+                    if (!compact) when {
+                        allowed -> StatusBadge("Park · video açık", p.green)
+                        webTab.isVideo -> StatusBadge("Sürüş · video kapalı", p.orange)
+                        else -> StatusBadge("Sürüş · yalnız ses", p.orange)
                     }
                 },
             )
-            if (!allowed) DrivingLockPanel(state, tab.isVideo, Modifier.fillMaxSize())
+        }
+
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(corner)).background(Color.Black)) {
+            WebPage(page, webTab.url!!, Modifier.fillMaxSize(), allowHost = ::youtubeHost)
+            if (!allowed && webTab.isVideo) DrivingLockPanel(state, videoTab = true, Modifier.fillMaxSize())
+            // "Şimdi Çalınıyor": WebView'in üstünde opak katman (sayfa ve ses arkada sürer).
+            androidx.compose.animation.AnimatedVisibility(
+                visible = tab == MediaTab.NOW,
+                enter = fadeIn(appleSpring()), exit = fadeOut(appleSpring()),
+            ) {
+                NowPlayingPage(Modifier.fillMaxSize())
+            }
+            if (full) FullScreenExitButton { ContentFullScreen.set(false) }
+        }
+    }
+    }
+}
+
+/** "Şimdi Çalınıyor" sekmesi: büyük kahraman kart ortada; altında tek satır açıklama. */
+@Composable
+private fun NowPlayingPage(modifier: Modifier) {
+    val p = LocalApplePalette.current
+    Box(modifier.background(p.background), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 1040.dp).fillMaxWidth().padding(horizontal = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            NowPlayingCard(Modifier.fillMaxWidth().height(232.dp))
+            Text(
+                "Spotify, radyo ve diğer uygulamalarda çalan burada. YouTube ve YT Music üstteki sekmelerde tam sayfa açılır.",
+                style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), textAlign = TextAlign.Center, maxLines = 2,
+            )
         }
     }
 }
@@ -156,7 +218,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
  * Dipnot, kilidin ne zaman açılacağını söyler.
  */
 @Composable
-private fun DrivingLockPanel(state: VehicleState, videoTab: Boolean, modifier: Modifier) {
+internal fun DrivingLockPanel(state: VehicleState, videoTab: Boolean, modifier: Modifier) {
     val p = LocalApplePalette.current
     // Yalnızca açıklama metni için; izin koşulu DrivingSafetyPolicy'de, burada değiştirilmez.
     val moving = state.displaySpeedKmh > DrivingSafetyPolicy.PARKED_MAX_SPEED_KMH

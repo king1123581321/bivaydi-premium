@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "default": "wp01",
  "defaultLight": "wp17",
  "wallpapers": [
@@ -8,140 +8,360 @@
    "name": "Gece Mavisi",
    "dark": true,
    "pair": "wp20",
-   "accent": "#2357EB"
+   "accent": "#2357EB",
+   "theme": {
+    "accent": "#3D7BFF",
+    "accent2": "#7D7AFF",
+    "cardTint": "#16244A",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.94,
+    "glassTint": "#2357EB",
+    "glassTintAmount": 0.1,
+    "contrast": 0.04,
+    "buttonStyle": "liquid"
+   }
   },
   {
    "id": "wp02",
    "name": "Kuzey Işığı",
    "dark": true,
    "pair": "wp17",
-   "accent": "#25EB9C"
+   "accent": "#25EB9C",
+   "theme": {
+    "accent": "#3CC8E8",
+    "accent2": "#7B6CF0",
+    "cardTint": "#0F2E2C",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.92,
+    "glassTint": "#25EB9C",
+    "glassTintAmount": 0.08,
+    "contrast": 0.06,
+    "buttonStyle": "frosted"
+   }
   },
   {
    "id": "wp03",
    "name": "Lav",
    "dark": true,
    "pair": "wp16",
-   "accent": "#EB712F"
+   "accent": "#EB712F",
+   "theme": {
+    "accent": "#E763B5",
+    "accent2": "#B26CF0",
+    "cardTint": "#2E1812",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.95,
+    "glassTint": "#EB712F",
+    "glassTintAmount": 0.08,
+    "contrast": 0.08,
+    "buttonStyle": "graphite"
+   }
   },
   {
    "id": "wp04",
    "name": "İpek Gece",
    "dark": true,
    "pair": "wp18",
-   "accent": "#81A3EB"
+   "accent": "#81A3EB",
+   "theme": {
+    "accent": "#7FA2FF",
+    "accent2": "#A78BFA",
+    "cardTint": "#1B2238",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.93,
+    "glassTint": "#81A3EB",
+    "glassTintAmount": 0.1,
+    "contrast": 0.04,
+    "buttonStyle": "liquid"
+   }
   },
   {
    "id": "wp05",
    "name": "Boğaz Sisi",
    "dark": true,
    "pair": "wp17",
-   "accent": "#54C8EB"
+   "accent": "#54C8EB",
+   "theme": {
+    "accent": "#4CC3F0",
+    "accent2": "#6E8BFF",
+    "cardTint": "#13283A",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.93,
+    "glassTint": "#54C8EB",
+    "glassTintAmount": 0.1,
+    "contrast": 0.05,
+    "buttonStyle": "frosted"
+   }
   },
   {
    "id": "wp06",
    "name": "Mor Saat",
    "dark": true,
    "pair": "wp19",
-   "accent": "#7128EB"
+   "accent": "#7128EB",
+   "theme": {
+    "accent": "#8F6BFF",
+    "accent2": "#E36BD8",
+    "cardTint": "#221640",
+    "cardTintAmount": 0.16,
+    "cardOpacity": 0.94,
+    "glassTint": "#7128EB",
+    "glassTintAmount": 0.12,
+    "contrast": 0.05,
+    "buttonStyle": "aurora"
+   }
   },
   {
    "id": "wp07",
    "name": "Okyanus Derinliği",
    "dark": true,
    "pair": "wp20",
-   "accent": "#23B6EB"
+   "accent": "#23B6EB",
+   "theme": {
+    "accent": "#2FB8F0",
+    "accent2": "#4F7BFF",
+    "cardTint": "#0E2635",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.94,
+    "glassTint": "#23B6EB",
+    "glassTintAmount": 0.1,
+    "contrast": 0.05,
+    "buttonStyle": "liquid"
+   }
   },
   {
    "id": "wp08",
    "name": "Bakır Dalga",
    "dark": true,
    "pair": "wp16",
-   "accent": "#EB8E50"
+   "accent": "#EB8E50",
+   "theme": {
+    "accent": "#7C8CFF",
+    "accent2": "#D77BB8",
+    "cardTint": "#2A1C14",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.95,
+    "glassTint": "#EB8E50",
+    "glassTintAmount": 0.08,
+    "contrast": 0.08,
+    "buttonStyle": "soft"
+   }
   },
   {
    "id": "wp09",
    "name": "Grafit",
    "dark": true,
    "pair": "wp20",
-   "accent": "#81ADEB"
+   "accent": "#81ADEB",
+   "theme": {
+    "accent": "#7FAAF0",
+    "accent2": "#9AA5B8",
+    "cardTint": "#1C2026",
+    "cardTintAmount": 0.08,
+    "cardOpacity": 0.96,
+    "glassTint": "#81ADEB",
+    "glassTintAmount": 0.06,
+    "contrast": 0.06,
+    "buttonStyle": "mono"
+   }
   },
   {
    "id": "wp10",
    "name": "Gün Batımı",
    "dark": true,
    "pair": "wp19",
-   "accent": "#EB7A5C"
+   "accent": "#EB7A5C",
+   "theme": {
+    "accent": "#F062A8",
+    "accent2": "#8C6CF0",
+    "cardTint": "#2C1820",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.95,
+    "glassTint": "#EB7A5C",
+    "glassTintAmount": 0.08,
+    "contrast": 0.08,
+    "buttonStyle": "halo"
+   }
   },
   {
    "id": "wp11",
    "name": "Zümrüt",
    "dark": true,
    "pair": "wp17",
-   "accent": "#2AEBA3"
+   "accent": "#2AEBA3",
+   "theme": {
+    "accent": "#33C6D8",
+    "accent2": "#5E8CFF",
+    "cardTint": "#0F2A24",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.93,
+    "glassTint": "#2AEBA3",
+    "glassTintAmount": 0.08,
+    "contrast": 0.06,
+    "buttonStyle": "frosted"
+   }
   },
   {
    "id": "wp12",
    "name": "Nebula",
    "dark": true,
    "pair": "wp19",
-   "accent": "#8E47EB"
+   "accent": "#8E47EB",
+   "theme": {
+    "accent": "#9D6BFF",
+    "accent2": "#5EC8FF",
+    "cardTint": "#23163F",
+    "cardTintAmount": 0.16,
+    "cardOpacity": 0.93,
+    "glassTint": "#8E47EB",
+    "glassTintAmount": 0.12,
+    "contrast": 0.05,
+    "buttonStyle": "aurora"
+   }
   },
   {
    "id": "wp13",
    "name": "İnci Gece",
    "dark": true,
    "pair": "wp18",
-   "accent": "#81A6EB"
+   "accent": "#81A6EB",
+   "theme": {
+    "accent": "#86A8F2",
+    "accent2": "#B39CF2",
+    "cardTint": "#1D2234",
+    "cardTintAmount": 0.1,
+    "cardOpacity": 0.94,
+    "glassTint": "#81A6EB",
+    "glassTintAmount": 0.08,
+    "contrast": 0.04,
+    "buttonStyle": "liquid"
+   }
   },
   {
    "id": "wp14",
    "name": "Lacivert Prizma",
    "dark": true,
    "pair": "wp20",
-   "accent": "#2373EB"
+   "accent": "#2373EB",
+   "theme": {
+    "accent": "#3D84FF",
+    "accent2": "#6E6BFF",
+    "cardTint": "#13213F",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.94,
+    "glassTint": "#2373EB",
+    "glassTintAmount": 0.1,
+    "contrast": 0.05,
+    "buttonStyle": "vibrant"
+   }
   },
   {
    "id": "wp15",
    "name": "Ay Işığı",
    "dark": true,
    "pair": "wp16",
-   "accent": "#799CEB"
+   "accent": "#799CEB",
+   "theme": {
+    "accent": "#8AA6F5",
+    "accent2": "#A6B4D6",
+    "cardTint": "#1C2133",
+    "cardTintAmount": 0.1,
+    "cardOpacity": 0.94,
+    "glassTint": "#799CEB",
+    "glassTintAmount": 0.08,
+    "contrast": 0.04,
+    "buttonStyle": "frosted"
+   }
   },
   {
    "id": "wp16",
    "name": "Kum Tepesi",
    "dark": false,
    "pair": "wp15",
-   "accent": "#9E694C"
+   "accent": "#9E694C",
+   "theme": {
+    "accent": "#5A63C8",
+    "accent2": "#A0607E",
+    "cardTint": "#F3E7DA",
+    "cardTintAmount": 0.18,
+    "cardOpacity": 0.97,
+    "glassTint": "#E9D8C4",
+    "glassTintAmount": 0.14,
+    "contrast": 0.1,
+    "buttonStyle": "soft"
+   }
   },
   {
    "id": "wp17",
    "name": "Boğaz Sabahı",
    "dark": false,
    "pair": "wp05",
-   "accent": "#577C9E"
+   "accent": "#577C9E",
+   "theme": {
+    "accent": "#2F6FB8",
+    "accent2": "#4B8FA8",
+    "cardTint": "#E3EEF6",
+    "cardTintAmount": 0.16,
+    "cardOpacity": 0.97,
+    "glassTint": "#CFE2F0",
+    "glassTintAmount": 0.14,
+    "contrast": 0.08,
+    "buttonStyle": "frosted"
+   }
   },
   {
    "id": "wp18",
    "name": "İnci",
    "dark": false,
    "pair": "wp13",
-   "accent": "#57689E"
+   "accent": "#57689E",
+   "theme": {
+    "accent": "#4A5FC0",
+    "accent2": "#7A6AB8",
+    "cardTint": "#ECEEF6",
+    "cardTintAmount": 0.14,
+    "cardOpacity": 0.98,
+    "glassTint": "#DDE2F2",
+    "glassTintAmount": 0.12,
+    "contrast": 0.06,
+    "buttonStyle": "liquid"
+   }
   },
   {
    "id": "wp19",
    "name": "Şafak",
    "dark": false,
    "pair": "wp06",
-   "accent": "#9E5795"
+   "accent": "#9E5795",
+   "theme": {
+    "accent": "#A0479A",
+    "accent2": "#5C6FD0",
+    "cardTint": "#F6E6EE",
+    "cardTintAmount": 0.16,
+    "cardOpacity": 0.97,
+    "glassTint": "#F0D4E4",
+    "glassTintAmount": 0.14,
+    "contrast": 0.08,
+    "buttonStyle": "halo"
+   }
   },
   {
    "id": "wp20",
    "name": "Buzul",
    "dark": false,
    "pair": "wp14",
-   "accent": "#577D9E"
+   "accent": "#577D9E",
+   "theme": {
+    "accent": "#2F72B0",
+    "accent2": "#4A9AB8",
+    "cardTint": "#E4EEF5",
+    "cardTintAmount": 0.16,
+    "cardOpacity": 0.98,
+    "glassTint": "#D2E4F0",
+    "glassTintAmount": 0.12,
+    "contrast": 0.06,
+    "buttonStyle": "frosted"
+   }
   }
  ]
 }

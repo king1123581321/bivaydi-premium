@@ -136,7 +136,10 @@ class VehicleDetector private constructor(
         const val MIN_SCORE = 0.45f
 
         /** Modeli açar ve tensörleri tanır; uyumsuzsa IOException. Arka plan iş parçacığında çağırın. */
-        fun open(model: File, accelerator: Accelerator = Accelerator.CPU, threads: Int = 2): VehicleDetector {
+        /** CPU/XNNPACK iş parçacığı sayısı (araç SoC'sinde kamera/kayıt/arayüzle paylaşılır). */
+        const val CPU_THREADS = 2
+
+        fun open(model: File, accelerator: Accelerator = Accelerator.CPU, threads: Int = CPU_THREADS): VehicleDetector {
             val delegate = createDelegate(accelerator)
             val interp = try {
                 val opts = Interpreter.Options().apply {

@@ -8,3 +8,6 @@ build/
 .externalNativeBuild
 .cxx
 carlink.properties
+
+# CI gömer (build-apk.yml "YZ modelini göm"); depoya girmez
+feature/navigation/src/main/assets/models/

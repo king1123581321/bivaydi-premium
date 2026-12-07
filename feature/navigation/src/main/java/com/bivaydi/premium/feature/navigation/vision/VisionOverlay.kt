@@ -1,6 +1,16 @@
 package com.bivaydi.premium.feature.navigation.vision
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -99,8 +109,10 @@ fun VisionOverlay(result: VisionResult, modifier: Modifier = Modifier, leadAlert
 
 /**
  * Küçük durum çipi: "AI: model indiriliyor %…" / "AI: 4 araç · 31 ms · GPU" / "AI: ısı koruması 4 fps · 2 araç" /
- * "AI: devre dışı (hata)" / "AI: kapalı (model yok)". Metin [AiStatusText.chip]'te (birim test edilir).
+ * "AI: devre dışı (hata) · 2 dk sonra yeniden" / "AI: kapalı (model yok)". Metin [AiStatusText.chip]'te (birim test edilir).
  * Isı/bellek koruması ve hata durumları turuncu, diğerleri gri.
+ * [diagnostics] verilirse çipe dokununca tanılama sayfası ([AiDiagnosticsSheet]) açılır: gerçek hata nedeni,
+ * son 10 olay ve "Yeniden dene". Dokunma alanı görünmez biçimde ≥56dp yüksekliğe genişletilir (çip yerinde kalır).
  */
 @Composable
 fun VisionStatusChip(
@@ -109,20 +121,40 @@ fun VisionStatusChip(
     cameraLive: Boolean,
     modifier: Modifier = Modifier,
     status: AiStatus? = null,
+    diagnostics: VisionEngine? = null,
+    cameraSummary: String? = null,
 ) {
-    val text = AiStatusText.chip(model, result, cameraLive, status)
-    val warn = status != null && model is ModelState.Ready && (
+    // Devre dışıyken kalan yeniden deneme süresi dakikada bir yenilenir.
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    val disabled = status?.phase == AiPhase.DISABLED
+    LaunchedEffect(disabled, status?.retryAtMs) {
+        now = android.os.SystemClock.elapsedRealtime()
+        while (disabled) { kotlinx.coroutines.delay(15_000); now = android.os.SystemClock.elapsedRealtime() }
+    }
+    val text = AiStatusText.chip(model, result, cameraLive, status, now)
+    val warn = (model is ModelState.Failed) || status != null && model is ModelState.Ready && (
         status.thermalLimited || status.phase == AiPhase.DISABLED ||
             status.phase == AiPhase.PAUSED_THERMAL || status.phase == AiPhase.PAUSED_MEMORY
         )
-    Text(
-        text,
-        fontSize = com.bivaydi.premium.core.ui.MinLabelSize,
-        fontWeight = FontWeight.Medium,
-        color = if (warn) DiLinkColors.Orange else DiLinkColors.TextSecondary,
-        // Tek satır: sol altta alt çubuğun üstünde durur, uzun durum metni üç noktayla biter (taşma / üst üste binme yok).
-        maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
-    )
+    var open by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .heightIn(min = com.bivaydi.premium.core.ui.SecondaryTouchTarget)
+            .then(if (diagnostics != null) Modifier.clickable(onClickLabel = "YZ tanılama") { open = true } else Modifier),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Text(
+            text,
+            fontSize = com.bivaydi.premium.core.ui.MinLabelSize,
+            fontWeight = FontWeight.Medium,
+            color = if (warn) DiLinkColors.Orange else DiLinkColors.TextSecondary,
+            // Tek satır: sol altta alt çubuğun üstünde durur, uzun durum metni üç noktayla biter (taşma / üst üste binme yok).
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
+        )
+    }
+    if (open && diagnostics != null) {
+        AiDiagnosticsSheet(diagnostics, model, status, chipText = text, cameraSummary = cameraSummary, onDismiss = { open = false })
+    }
 }

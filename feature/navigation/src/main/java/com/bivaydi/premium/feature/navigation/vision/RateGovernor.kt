@@ -29,6 +29,25 @@ class RateGovernor(
     private var thermal = ThermalLevel.NONE
     private var memoryPausedUntilMs = 0L
     private var memoryPauseActive = false
+    /** Çıkarım süresinin üstel ortalaması (ms); 0 = bilgi yok. */
+    private var costEmaMs = 0.0
+
+    /**
+     * Ölçülen çıkarım süresi: kare hızı, YZ iş parçacığı zamanın en çok [DUTY] kadarını kullanacak şekilde
+     * sınırlanır (ör. 100 ms → 5 kare/sn). Yavaş CPU'da kapanmak yerine yavaşlar. En az [MIN_LOAD_FPS].
+     */
+    @Synchronized fun onInferenceCost(ms: Long) {
+        if (ms <= 0) return
+        costEmaMs = if (costEmaMs <= 0.0) ms.toDouble() else costEmaMs * 0.8 + ms * 0.2
+    }
+
+    /** Yük tavanı (kare/sn); bilgi yoksa [ceilingFps]. */
+    @Synchronized fun loadCapFps(): Int {
+        if (costEmaMs <= 0.0) return ceilingFps
+        return (1000.0 * DUTY / costEmaMs).toInt().coerceIn(MIN_LOAD_FPS, ceilingFps)
+    }
+
+    @Synchronized fun resetCost() { costEmaMs = 0.0 }
 
     @Synchronized fun onThermal(level: ThermalLevel) { thermal = level }
 
@@ -47,12 +66,14 @@ class RateGovernor(
         if (table <= 0) {
             return RateDecision(0, paused = true, releaseInterpreter = false, thermalLimited = true, memoryPaused = false, thermal = thermal)
         }
-        val fps = minOf(table, ceilingFps).coerceAtLeast(1)
+        val fps = minOf(table, ceilingFps, loadCapFps()).coerceAtLeast(1)
         return RateDecision(fps, paused = false, releaseInterpreter = false, thermalLimited = thermalLimited, memoryPaused = false, thermal = thermal)
     }
 
     companion object {
         const val NORMAL_FPS = 15
+        const val DUTY = 0.5
+        const val MIN_LOAD_FPS = 2
         /** Görüntü YZ ilkesi: sürüşte bile ≤ 5 kare/sn (ısınma/pil). */
         const val DEFAULT_CEILING_FPS = 15
 

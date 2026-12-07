@@ -2,20 +2,39 @@ package com.bivaydi.premium.feature.navigation.vision
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.os.SystemClock
 import android.util.Log
 import android.view.TextureView
 import android.view.View
+import com.bivaydi.premium.core.vehicle.camera.CameraFit
+import com.bivaydi.premium.core.vehicle.camera.FrameStats
+import com.bivaydi.premium.core.vehicle.camera.PreviewCorruptionMetric
+import com.bivaydi.premium.core.vehicle.camera.PreviewHealthTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
+/** Önizleme sağlığı olayı: bu kameranın bu boyutu bozuk göründü / temiz çalıştığı doğrulandı. */
+data class PreviewHealthEvent(val cameraId: String, val width: Int, val height: Int, val event: PreviewHealthTracker.Event)
+
 /**
  * AR ön kamerası için [LocalAiEngine] kaynağı (geriye uyumlu API). Yalnız [runWhileVisible] etkinken
- * (AR ekranı görünür, gerçek kamera karesi var) TextureView'dan küçük kare (480×270) ana iş parçacığında alınır
- * ve motora verilir; motor istemiyorsa (hız tavanı, ısı/bellek duraklatması, hata) kare hiç alınmaz.
+ * (AR ekranı görünür, gerçek kamera karesi var) TextureView'dan küçük kare ana iş parçacığında alınır.
+ *
+ * - **Dik görüntü**: `TextureView.getBitmap` görünümün dönüşüm matrisini UYGULAMAZ (ham tampon, gerilmiş). Model
+ *   ters/yan görüntüde işe yaramaz; bu yüzden kare, ekrandakiyle AYNI dönüşümle ([CameraFit.centerCrop]: dönüş +
+ *   center-crop) 480×270'e çizilir. Böylece kutular/şeritler doğrudan görünüm koordinatlarına oturur.
+ * - **Önizleme sağlığı**: YZ durumundan bağımsız ~2/sn ham kare örneklenir ([PreviewCorruptionMetric]); bozukluk
+ *   2 sn sürerse [previewEvents] üzerinden bildirilir (AR ekranı boyutu düşürür), 20 sn temizse "doğrulandı".
  * Çıkarım motorun özel düşük öncelikli iş parçacığında yapılır. Araca hiçbir komut göndermez.
  */
 class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE_AR_FRONT) {
@@ -31,6 +50,30 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
     /** AR ekranındaki ufuk kalibrasyonu (0.2..0.7). */
     @Volatile var horizonFraction: Float = 0.42f
 
+    @Volatile private var cameraId: String? = null
+    @Volatile private var bufferW = 0
+    @Volatile private var bufferH = 0
+    @Volatile private var rotationDeg = 0
+    private val health = PreviewHealthTracker()
+    private val _previewEvents = MutableSharedFlow<PreviewHealthEvent>(extraBufferCapacity = 4)
+    val previewEvents: SharedFlow<PreviewHealthEvent> = _previewEvents.asSharedFlow()
+
+    /** Son önizleme ölçümü (tanılama sayfası). */
+    @Volatile var lastFrameStats: FrameStats? = null
+        private set
+
+    /**
+     * Ekrandaki kamera: kimlik, tampon boyutu (setDefaultBufferSize) ve kullanıcı dönüşü (saat yönü, 90'ın katı).
+     * Kamera ya da boyut değişince önizleme sağlık izleyicisi sıfırlanır.
+     */
+    fun setCamera(cameraId: String?, bufferWidth: Int, bufferHeight: Int, rotationDegrees: Int) {
+        if (cameraId != this.cameraId || bufferWidth != bufferW || bufferHeight != bufferH) health.reset()
+        this.cameraId = cameraId
+        bufferW = bufferWidth
+        bufferH = bufferHeight
+        rotationDeg = rotationDegrees
+    }
+
     /** Model yoksa arka planda indirmeyi başlatır / haftalık güncellemeyi denetler (engellemez). */
     fun prepare() = engine.prepare()
 
@@ -41,34 +84,109 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
      */
     suspend fun runWhileVisible(view: () -> TextureView?) = withContext(Dispatchers.Main.immediate) {
         val handle = engine.attach(sourceId)
-        val grab = Bitmap.createBitmap(LocalAiEngine.FRAME_W, LocalAiEngine.FRAME_H, Bitmap.Config.ARGB_8888)
+        val fw = LocalAiEngine.FRAME_W
+        val fh = LocalAiEngine.FRAME_H
+        // Ham kare: 0/180°'de 480×270, 90/270°'de 270×480 (dönünce ekran genişliği tamponun 480 örneğini kullanır).
+        val rawLand = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+        var rawPort: Bitmap? = null
+        val upright = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(upright)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val matrix = Matrix()
+        val sample = IntArray(fw * fh)
+        var nextHealthAt = 0L
         try {
             while (coroutineContext.isActive) {
-                if (!engine.wantsFrame(sourceId)) {
-                    delay(engine.suggestedDelayMs().coerceAtMost(250L))
+                val now = SystemClock.elapsedRealtime()
+                val wantAi = engine.wantsFrame(sourceId, now)
+                val wantHealth = now >= nextHealthAt
+                if (!wantAi && !wantHealth) {
+                    delay(minOf(engine.suggestedDelayMs(), nextHealthAt - now, 250L).coerceAtLeast(16L))
                     continue
                 }
-                val ok = grab(view(), grab) &&
-                    engine.offer(grab, SystemClock.elapsedRealtimeNanos(), sourceId, FrameOptions(horizonFraction = horizonFraction))
-                delay(if (ok) engine.suggestedDelayMs() else IDLE_MS)
+                val tv = view()
+                if (!ready(tv)) { delay(IDLE_MS); continue }
+                tv!!
+                val rot = rotationDeg
+                val raw = if (rot % 180 == 0) rawLand else rawPort ?: Bitmap.createBitmap(fh, fw, Bitmap.Config.ARGB_8888).also { rawPort = it }
+                if (!grab(tv, raw)) { delay(IDLE_MS); continue }
+                if (wantHealth) {
+                    nextHealthAt = now + HEALTH_PERIOD_MS
+                    checkHealth(raw, sample, now)
+                }
+                var ok = false
+                if (wantAi) {
+                    uprightInto(raw, tv.width.toFloat(), tv.height.toFloat(), rot, canvas, matrix, paint)
+                    ok = engine.offer(upright, SystemClock.elapsedRealtimeNanos(), sourceId, FrameOptions(horizonFraction = horizonFraction))
+                }
+                delay(if (ok) engine.suggestedDelayMs().coerceAtMost(HEALTH_PERIOD_MS) else 250L)
             }
         } finally {
             handle.close()
-            grab.recycle()
+            rawLand.recycle()
+            rawPort?.recycle()
+            upright.recycle()
         }
     }
 
-    /** Ana iş parçacığında: görünür ve hazır TextureView'dan kareyi [into] içine kopyalar. */
-    private fun grab(tv: TextureView?, into: Bitmap): Boolean {
-        if (tv == null || !tv.isAttachedToWindow || !tv.isAvailable || !tv.isShown) return false
-        if (tv.windowVisibility != View.VISIBLE || tv.width == 0 || tv.height == 0) return false
-        return try {
-            tv.getBitmap(into)
-            true
+    /**
+     * Ham (gerilmiş, dönmemiş) kareyi ekrandaki görüntüyle aynı biçimde çizer: ham → görünüm-gerilmiş koordinat →
+     * [CameraFit] (germeyi geri al, döndür, center-crop) → 480×270. Sonuç: görünümün gösterdiği bölge, dik.
+     */
+    private fun uprightInto(raw: Bitmap, viewW: Float, viewH: Float, rot: Int, canvas: Canvas, m: Matrix, paint: Paint) {
+        val bw = if (bufferW > 0) bufferW else 1920
+        val bh = if (bufferH > 0) bufferH else 1080
+        val v = CameraFit.centerCrop(viewW, viewH, bw, bh, rot)
+        val fit = Matrix().apply { setValues(floatArrayOf(v[0], v[1], v[2], v[3], v[4], v[5], 0f, 0f, 1f)) }
+        m.reset()
+        m.setScale(viewW / raw.width, viewH / raw.height)
+        m.postConcat(fit)
+        m.postScale(LocalAiEngine.FRAME_W / viewW, LocalAiEngine.FRAME_H / viewH)
+        canvas.drawColor(Color.BLACK)
+        canvas.drawBitmap(raw, m, paint)
+    }
+
+    /** Ham kareden her 3. pikseli alıp bozulma ölçütünü arka planda hesaplar; olay varsa yayınlar. */
+    private suspend fun checkHealth(raw: Bitmap, buf: IntArray, nowMs: Long) {
+        val cam = cameraId ?: return
+        val w = raw.width
+        val h = raw.height
+        try {
+            raw.getPixels(buf, 0, w, 0, 0, w, h)
         } catch (t: Throwable) {
-            Log.w(TAG, "Kare alınamadı", t)
-            false
+            return
         }
+        val sw = w / 3
+        val sh = h / 3
+        val stats = withContext(Dispatchers.Default) {
+            val small = IntArray(sw * sh)
+            for (y in 0 until sh) for (x in 0 until sw) small[y * sw + x] = buf[(y * 3) * w + x * 3]
+            runCatching { PreviewCorruptionMetric.analyze(small, sw, sh) }.getOrNull()
+        } ?: return
+        lastFrameStats = stats
+        val ev = health.onSample(nowMs, stats.verdict) ?: return
+        val bw = bufferW
+        val bh = bufferH
+        if (bw <= 0 || bh <= 0) return
+        if (ev == PreviewHealthTracker.Event.CORRUPT) {
+            Log.w(TAG, "Önizleme bozuk görünüyor ($cam ${bw}x$bh): $stats")
+            engine.noteCamera("Kamera $cam ${bw}×$bh önizlemesi bozuk (şerit/sürtünme, anizotropi %.1f); daha küçük boyuta geçiliyor".format(stats.anisotropy))
+        }
+        _previewEvents.tryEmit(PreviewHealthEvent(cam, bw, bh, ev))
+    }
+
+    private fun ready(tv: TextureView?): Boolean {
+        if (tv == null || !tv.isAttachedToWindow || !tv.isAvailable || !tv.isShown) return false
+        return tv.windowVisibility == View.VISIBLE && tv.width > 0 && tv.height > 0
+    }
+
+    /** Ana iş parçacığında: görünür ve hazır TextureView'dan ham kareyi [into] içine kopyalar. */
+    private fun grab(tv: TextureView, into: Bitmap): Boolean = try {
+        tv.getBitmap(into)
+        true
+    } catch (t: Throwable) {
+        Log.w(TAG, "Kare alınamadı", t)
+        false
     }
 
     companion object {
@@ -76,5 +194,6 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
         const val FRAME_W = LocalAiEngine.FRAME_W
         const val FRAME_H = LocalAiEngine.FRAME_H
         private const val IDLE_MS = 500L
+        private const val HEALTH_PERIOD_MS = 500L
     }
 }

@@ -157,6 +157,20 @@ class MemoryCleaner private constructor(private val app: Context) {
         scope.launch { mutex.withLock { doClean(null) } }
     }
 
+    /**
+     * Dock'taki hızlı temizlik: "Temizle" ile aynı güvenli adımlar (yalnız önbellekler + arka plandaki önbellekli süreçler),
+     * bitince ölçülen boş bellek artışı (bayt) döner. Zaten bir temizlik sürüyorsa null (ikinci kez başlatılmaz).
+     */
+    suspend fun quickClean(): Long? {
+        if (_state.value.running || mutex.isLocked) return null
+        return mutex.withLock {
+            val previous = _state.value.result?.atMs
+            doClean(null)
+            // Başarısız temizlikte eski sonuç kalır: onu yeni sonuç gibi göstermeyiz (dürüst 0).
+            _state.value.result?.takeIf { it.atMs != previous }?.freedBytes ?: 0L
+        }
+    }
+
     // ------------------------------------------------------------------ iç
 
     private suspend fun autoTick() {

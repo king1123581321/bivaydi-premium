@@ -25,12 +25,20 @@ data class AppEntry(
     val firstInstallTime: Long = 0L,
     /** Sistem uygulaması (ön yüklü). */
     val system: Boolean = false,
-)
+    /**
+     * Web kutucuğu (uygulama kurulu değil): uygulama içi hedef ([WebApps] kimliği, ör. "web:youtube"). null = gerçek uygulama.
+     * Kurulu gerçek uygulama varsa kutucuk onun girdisidir (kendi simgesiyle açılır).
+     */
+    val webTarget: String? = null,
+) {
+    val isWeb: Boolean get() = webTarget != null
+}
 
 /** Arşiv kategorileri (sıra = ekrandaki sıra). */
 enum class LibraryCategory(val title: String) {
     SUGGESTIONS("Öneriler"),
     RECENT("Son Eklenenler"),
+    INTERNET("İnternet"),
     VEHICLE("Araç"),
     NAVIGATION("Navigasyon & Seyahat"),
     AUDIO("Müzik & Ses"),
@@ -310,6 +318,89 @@ object AppLibraryBuilder {
         apps.filter { !it.system && it.firstInstallTime > 0L }
             .sortedByDescending { it.firstInstallTime }
             .take(limit)
+}
+
+// ------------------------------------------------------------------ web kutucukları
+
+/**
+ * Her zaman görünen web kutucukları (Öneriler + "İnternet"): YouTube, YouTube Music, Google Chrome. Gerçek uygulama
+ * kuruluysa kutucuk o uygulamadır (kendi simgesi, kendisi açılır); değilse uygulama içi tam sayfa web görünümü açılır.
+ */
+object WebApps {
+    data class WebApp(val target: String, val label: String, val packages: List<String>)
+
+    const val YOUTUBE = "web:youtube"
+    const val YOUTUBE_MUSIC = "web:music"
+    const val BROWSER = "web:browser"
+
+    val ALL = listOf(
+        WebApp(YOUTUBE, "YouTube", listOf("com.google.android.youtube", "com.google.android.apps.youtube.unplugged")),
+        WebApp(YOUTUBE_MUSIC, "YouTube Music", listOf("com.google.android.apps.youtube.music")),
+        WebApp(BROWSER, "Google Chrome", listOf("com.android.chrome", "com.chrome.beta", "com.chrome.dev")),
+    )
+
+    /** Sanal kutucuk paket adı (rozet/öneri gizleme anahtarı): "web:youtube". */
+    fun virtual(w: WebApp): AppEntry = AppEntry(packageName = w.target, activityName = "", label = w.label, webTarget = w.target)
+
+    /** Kutucuklar: kuruluysa gerçek girdi, değilse sanal web girdisi (sıra sabit). */
+    fun tiles(installed: List<AppEntry>): List<AppEntry> {
+        val byPkg = installed.associateBy { it.packageName }
+        return ALL.map { w -> w.packages.firstNotNullOfOrNull { byPkg[it] } ?: virtual(w) }
+    }
+
+    /**
+     * Kurulumdan sonraki gruplara web kutucuklarını ekler: Öneriler'in başına (gizlenmemişse; grup yoksa oluşturulur) ve
+     * Son Eklenenler'den sonra "İnternet" grubu. Aynı paket Öneriler'de iki kez görünmez.
+     */
+    fun decorate(groups: List<CategoryGroup>, tiles: List<AppEntry>, hidden: Set<String>): List<CategoryGroup> {
+        if (tiles.isEmpty()) return groups
+        val out = groups.toMutableList()
+        val sIdx = out.indexOfFirst { it.category == LibraryCategory.SUGGESTIONS }
+        val suggestTiles = tiles.filter { it.packageName !in hidden }
+        if (suggestTiles.isNotEmpty()) {
+            if (sIdx >= 0) {
+                val rest = out[sIdx].apps.filter { a -> suggestTiles.none { it.packageName == a.packageName } }
+                out[sIdx] = CategoryGroup(LibraryCategory.SUGGESTIONS, (suggestTiles + rest).take(AppLibraryBuilder.SUGGESTION_LIMIT))
+            } else out.add(0, CategoryGroup(LibraryCategory.SUGGESTIONS, suggestTiles))
+        }
+        val after = out.indexOfLast { it.category == LibraryCategory.SUGGESTIONS || it.category == LibraryCategory.RECENT }
+        out.add(after + 1, CategoryGroup(LibraryCategory.INTERNET, tiles))
+        return out
+    }
+}
+
+// ------------------------------------------------------------------ arşiv tasarımları
+
+/** Uygulama Arşivi'nin 5 tasarımı (başlıktaki "⋯" ve Görünüm'den). Hepsi aynı arama, rozet ve uzun basma menüsünü paylaşır. */
+enum class LibraryDesign(val id: String, val title: String, val subtitle: String) {
+    ARCHIVE("archive", "iOS Arşiv", "Kategori kartları, 3 büyük simge + mini küme"),
+    GRID("grid", "Izgara", "Büyük simgeler, A–Z bölümleri"),
+    LIST("list", "Liste", "Simge, ad, kategori ve boyut"),
+    LAUNCHPAD("launchpad", "Dock Rafı", "Sayfalar hâlinde 6×4, sayfa noktaları"),
+    SHELVES("shelves", "Kategori Sütunları", "Her kategori yatay bir raf"),
+    ;
+
+    companion object {
+        val Default = ARCHIVE
+        fun fromId(id: String?): LibraryDesign = entries.firstOrNull { it.id == id } ?: Default
+    }
+}
+
+/** Dock Rafı sayfalaması (saf; birim testli). */
+object ShelfPaging {
+    fun pages(apps: List<AppEntry>, perPage: Int): List<List<AppEntry>> =
+        if (perPage <= 0 || apps.isEmpty()) emptyList() else apps.chunked(perPage)
+}
+
+/** Liste tasarımındaki boyut metni ("84 MB", "1,2 GB"; bilinmiyorsa null). */
+object SizeText {
+    private const val MB = 1024.0 * 1024.0
+    fun format(bytes: Long?): String? = when {
+        bytes == null || bytes <= 0L -> null
+        bytes >= 1024 * MB -> String.format(Locale("tr", "TR"), "%.1f GB", bytes / (1024 * MB))
+        bytes >= MB -> "${(bytes / MB).toLong().coerceAtLeast(1)} MB"
+        else -> "< 1 MB"
+    }
 }
 
 // ------------------------------------------------------------------ kart yerleşimi ve rozet

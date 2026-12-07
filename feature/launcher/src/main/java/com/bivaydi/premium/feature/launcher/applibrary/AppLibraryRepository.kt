@@ -85,6 +85,25 @@ object AppLibraryRepository {
         return ok
     }
 
+    private val sizes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Liste tasarımı için kurulum boyutu (APK + bölünmüş APK'lar; veri/önbellek dahil değil — izinsiz okunamaz).
+     * Bilinmiyorsa null. Sonuç bellekte tutulur.
+     */
+    suspend fun installSize(context: Context, packageName: String): Long? {
+        sizes[packageName]?.let { return it.takeIf { v -> v > 0 } }
+        return withContext(Dispatchers.IO) {
+            val ai = runCatching { context.packageManager.getApplicationInfo(packageName, 0) }.getOrNull() ?: return@withContext null
+            val files = listOfNotNull(ai.sourceDir) + (ai.splitSourceDirs?.toList() ?: emptyList())
+            val total = files.sumOf { runCatching { java.io.File(it).length() }.getOrDefault(0L) }
+            sizes[packageName] = total
+            total.takeIf { it > 0 }
+        }
+    }
+
+    fun peekSize(packageName: String): Long? = sizes[packageName]?.takeIf { it > 0 }
+
     /** Android "Uygulama bilgisi" ekranı. */
     fun openAppInfo(context: Context, packageName: String) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))

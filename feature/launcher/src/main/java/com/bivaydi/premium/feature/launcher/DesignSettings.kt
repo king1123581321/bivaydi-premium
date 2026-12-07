@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -246,6 +247,7 @@ fun LayoutEditorDialog(
                 // Tuş stili: 8 özgün stil; seçim tüm kontrol tuşlarına anında yansır (bu diyalog dahil).
                 com.bivaydi.premium.core.ui.ButtonStylePicker(p, Modifier.fillMaxWidth())
                 MediaSlotRow(p)
+                LibraryDesignRow(p)
                 if (onDockPosition != null) DockPositionRow(p, dockPosition, onDockPosition)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Araç rengi", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
@@ -283,6 +285,22 @@ private fun MediaSlotRow(p: ApplePalette) {
             "Ana ekrandaki medya kartının yeri. Telefon: üç kısayol birden. Ana ekranda alana basılı tutarak da değiştirebilirsiniz.",
             style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel),
         )
+    }
+}
+
+/** "Uygulama Arşivi" tasarımı (5 seçenek; arşiv başlığındaki "⋯" ile aynı ayar). */
+@Composable
+private fun LibraryDesignRow(p: ApplePalette) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val store = androidx.compose.runtime.remember { com.bivaydi.premium.feature.launcher.applibrary.LaunchStatsStore.get(ctx) }
+    val design by store.design.collectAsState()
+    val all = com.bivaydi.premium.feature.launcher.applibrary.LibraryDesign.entries
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Uygulama Arşivi", style = textStyle(17.sp, FontWeight.SemiBold, p.label))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Segmented(p, all.map { it.title }, all.indexOf(design), { store.setDesign(all[it]) })
+        }
+        Text(design.subtitle + ". Arşivin başlığındaki ⋯ düğmesinden de değiştirilebilir.", style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel))
     }
 }
 

@@ -52,6 +52,8 @@ fun CarBarHost(
     onAppLibrary: () -> Unit,
     onSplit: () -> Unit,
     onSettings: () -> Unit,
+    /** İçerik tam ekranken (Medya web / tarayıcı "Tam ekran") çubuk yayla çekilir. */
+    hidden: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val store = rememberCarBarStore()
@@ -91,7 +93,7 @@ fun CarBarHost(
     }
 
     AnimatedVisibility(
-        visible = config.barHeightDp(inCockpit) > 0,
+        visible = !hidden && config.barHeightDp(inCockpit) > 0,
         enter = expandVertically(appleSpring(), expandFrom = Alignment.Top) + fadeIn(appleSpring()),
         exit = shrinkVertically(appleSpring(), shrinkTowards = Alignment.Top) + fadeOut(appleSpring()),
         label = "carBar",

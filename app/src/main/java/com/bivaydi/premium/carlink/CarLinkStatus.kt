@@ -171,6 +171,12 @@ class CarLinkStatusCollector(private val app: Context, private val c: AppContain
             .put("lastInferenceMs", st.lastInferenceMs)
             .put("consecutiveFailures", st.consecutiveFailures)
             .put("model", engine.modelState.value.javaClass.simpleName)
+            .put("modelSource", (engine.modelState.value as? com.bivaydi.premium.feature.navigation.vision.ModelState.Ready)?.source?.name ?: JSONObject.NULL)
+            .put("lastError", st.lastError ?: JSONObject.NULL)
+            .put("cpuOnly", st.cpuOnly)
+            .put("events", JSONArray().also { a ->
+                engine.eventLog.value.forEach { e -> a.put(JSONObject().put("t", e.wallMs).put("kind", e.kind.name).put("msg", e.message)) }
+            })
     }
 
     private fun surround(p: SurroundProbe?): JSONObject {

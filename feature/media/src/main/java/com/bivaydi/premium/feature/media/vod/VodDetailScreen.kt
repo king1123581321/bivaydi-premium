@@ -102,8 +102,11 @@ private fun DetailBody(controller: VodController, item: VodItem, book: ResumeBoo
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp)) {
-        item(key = "header") { Header(controller, item, book, seasons, episodesBySeason) }
+    // Görünür alan (alt dock + araç çubuğu açıkken kısalır): başlık afişi buna sığdırılır, kırpılmaz.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val headerH = VodMetrics.detailHeader(maxHeight)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = VodMetrics.ListBottomReserve)) {
+        item(key = "header") { Header(controller, item, book, seasons, episodesBySeason, headerH) }
 
         if (item.kind == VodKind.SERIES) {
             item(key = "seasons") {
@@ -146,6 +149,7 @@ private fun DetailBody(controller: VodController, item: VodItem, book: ResumeBoo
         }
         item(key = "license") { LicenseCard(item, repo.sourceName(item.sourceId)) }
     }
+    }
 }
 
 @Composable
@@ -155,8 +159,12 @@ private fun Header(
     book: ResumeBook,
     seasons: List<VodSeason>?,
     episodesBySeason: Map<String, List<VodEpisode>>,
+    height: androidx.compose.ui.unit.Dp = VodMetrics.DetailHeader,
 ) {
-    Box(Modifier.fillMaxWidth().height(520.dp)) {
+    // Kısa alanda poster ve özet küçülür; başlık + düğmeler her zaman görünür.
+    val short = height < VodMetrics.DetailHeader * 0.8f
+    val posterW = minOf(VodMetrics.DetailPoster, (height - 48.dp) * (2f / 3f) * 0.82f)
+    Box(Modifier.fillMaxWidth().height(height)) {
         VodImage(item.backdropUrl ?: item.posterUrl, BACKDROP_PX, "", Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x5507080B), Color(0xB307080B), VodTheme.Background))))
         Row(
@@ -165,15 +173,15 @@ private fun Header(
             verticalAlignment = Alignment.Bottom,
         ) {
             val shape = RoundedCornerShape(18.dp)
-            Box(Modifier.width(220.dp).aspectRatio(2f / 3f).clip(shape).border(1.dp, VodTheme.Edge, shape)) {
+            Box(Modifier.width(posterW).aspectRatio(2f / 3f).clip(shape).border(1.dp, VodTheme.Edge, shape)) {
                 VodImage(item.posterUrl ?: item.backdropUrl, POSTER_PX, item.title, Modifier.fillMaxSize())
             }
             Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(item.title, style = textStyle(40.sp, FontWeight.Bold, VodTheme.Label), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(item.title, style = textStyle(if (short) 32.sp else 40.sp, FontWeight.Bold, VodTheme.Label), maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis)
                 item.originalTitle?.let { Text(it, style = textStyle(16.sp, FontWeight.Medium, VodTheme.Tertiary), maxLines = 1) }
                 Text(metaLine(item), style = textStyle(17.sp, FontWeight.Medium, VodTheme.Secondary), maxLines = 1)
                 item.overview?.let {
-                    Text(it, style = textStyle(17.sp, FontWeight.Normal, VodTheme.Secondary), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = textStyle(17.sp, FontWeight.Normal, VodTheme.Secondary), maxLines = if (short) 2 else 5, overflow = TextOverflow.Ellipsis)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 6.dp)) {
                     if (item.kind == VodKind.MOVIE) {

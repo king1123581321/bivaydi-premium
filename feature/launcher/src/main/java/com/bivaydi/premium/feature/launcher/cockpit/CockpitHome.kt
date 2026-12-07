@@ -179,6 +179,10 @@ fun CockpitHome(
     onSuggestion: () -> Unit = {},
     /** Önümüzdeki bozuk yol / çukur çipi metni ("ÇUKUR · 120 m"); null = yok. */
     hazardChip: String? = null,
+    /** "Uygulamalar"ın hemen sağında hızlı bellek temizliği düğmesi (56dp); null = gizli. */
+    cleanSlot: (@Composable () -> Unit)? = null,
+    /** Uygulama Arşivi web kutucukları (YouTube / YT Music / tarayıcı) için uygulama içi hedef. */
+    onOpenInternal: ((String) -> Unit)? = null,
 ) {
     val p = palette
     val assist by AssistLive.reading.collectAsState()
@@ -219,12 +223,14 @@ fun CockpitHome(
                     state, panelP, cm, climatePackage, showCar,
                     onToggleCar = { showCar = !showCar }, onOpen = onOpen, onClassic = onClassic, onDrawer = { drawer = true },
                     voiceSlot = voiceSlot,
+                    cleanSlot = cleanSlot,
                 )
             }
             // Uygulama Arşivi (iOS App Library dili): dock'taki "Uygulamalar" düğmesinden (sağ alt) yayla büyür.
             com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay(
                 visible = drawer, onDismiss = { drawer = false }, palette = p,
                 origin = androidx.compose.ui.graphics.TransformOrigin(0.72f, 1f),
+                onOpenInternal = onOpenInternal,
             )
         }
     }
@@ -734,6 +740,7 @@ private fun CockpitDock(
     s: CockpitHomeState, p: ApplePalette, cm: CockpitMetrics, climatePackage: String, showCar: Boolean,
     onToggleCar: () -> Unit, onOpen: (String) -> Unit, onClassic: () -> Unit, onDrawer: () -> Unit,
     voiceSlot: (@Composable () -> Unit)? = null,
+    cleanSlot: (@Composable () -> Unit)? = null,
 ) {
     val m = cm.base
     val ctx = LocalContext.current
@@ -774,6 +781,7 @@ private fun CockpitDock(
         // Sağ: (sesli komut) · uygulamalar · müzik · telefon · ses (ünitenin medya akışı)
         voiceSlot?.invoke()
         DockButton(Icons.Rounded.Apps, "Uygulamalar", p, m, onClick = onDrawer)
+        cleanSlot?.invoke()
         DockButton(Icons.Rounded.MusicNote, "Müzik", p, m) { onOpen("media") }
         DockButton(Icons.Rounded.LiveTv, "TV", p, m) { onOpen("iptv") }
         DockButton(Icons.Rounded.Call, "Telefon", p, m) { CockpitLaunchers.openPhone(ctx) }

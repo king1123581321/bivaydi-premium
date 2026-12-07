@@ -105,7 +105,42 @@ fun WallpaperPicker(p: ApplePalette, modifier: Modifier = Modifier) {
                 }
                 CupertinoSwitch(auto, store::setAutoDayNight)
             }
+            ThemeFollowRow(p, store, shown)
         }
+    }
+}
+
+/**
+ * "Tema duvar kâğıdını izlesin": vurgu, kart/cam tonu ve kontrast duvar kâğıdından (anlam renkleri değişmez). Açıkken
+ * temanın önerdiği tuş stili gösterilir; "Uygula" ile seçilir (kendiliğinden değiştirilmez).
+ */
+@Composable
+private fun ThemeFollowRow(p: ApplePalette, store: WallpaperStore, shown: WallpaperInfo?) {
+    val follow by store.followTheme.collectAsState()
+    val styles = rememberButtonStyleStore()
+    val current by styles.style.collectAsState()
+    val suggested = shown?.theme?.buttonStyle?.let { id -> ButtonStyle.entries.firstOrNull { it.id == id } }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = TouchTarget).appleMaterial(p, 22.dp)
+            .clickable { store.setFollowTheme(!follow) }
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(p.blue).border(2.dp, p.indigo, CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text("Tema duvar kâğıdını izlesin", style = textStyle(17.sp, FontWeight.Medium, p.label), maxLines = 1)
+            Text(
+                if (follow && suggested != null && suggested != current) "Önerilen tuş stili: ${suggested.title}"
+                else "Vurgu, kart ve cam tonu duvar kâğıdından gelir. Yeşil, turuncu ve kırmızının anlamı değişmez.",
+                style = textStyle(WallpaperTokens.LabelText, FontWeight.Medium, p.secondaryLabel), maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (follow && suggested != null && suggested != current) {
+            PillButton("Uygula", onClick = { styles.select(suggested) }, modifier = Modifier.heightIn(min = SecondaryTouchTarget))
+        }
+        CupertinoSwitch(follow, store::setFollowTheme)
     }
 }
 

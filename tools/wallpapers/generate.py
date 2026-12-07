@@ -800,11 +800,15 @@ def main():
         with open(path, "wb") as fh:
             fh.write(data)
         total += len(data)
-        existing[wid] = {"id": wid, "name": name, "dark": dark, "pair": pair, "accent": accent(img, dark)}
+        entry = {"id": wid, "name": name, "dark": dark, "pair": pair, "accent": accent(img, dark)}
+        # El ile ayarlanmış tema (vurgu, kart/cam tonu, kontrast, tuş stili önerisi) yeniden üretimde korunur.
+        if "theme" in existing.get(wid, {}):
+            entry["theme"] = existing[wid]["theme"]
+        existing[wid] = entry
         print(f"{wid} {name:<20} q={q} {len(data) / 1024:6.1f} KB  accent={existing[wid]['accent']}", flush=True)
     entries = [existing[w[0]] for w in WALLPAPERS if w[0] in existing]
     with open(meta_path, "w", encoding="utf-8") as fh:
-        json.dump({"version": 1, "default": "wp01", "defaultLight": "wp17", "wallpapers": entries},
+        json.dump({"version": 2, "default": "wp01", "defaultLight": "wp17", "wallpapers": entries},
                   fh, ensure_ascii=False, indent=1)
         fh.write("\n")
     print(f"toplam {total / 1024:.0f} KB ({len(entries)} giriş)")

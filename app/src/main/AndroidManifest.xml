@@ -147,6 +147,29 @@
             </intent-filter>
         </activity>
 
+        <!-- "bivaydi Gösterge": OverDrive'ın "Gösterge paneline aktar" listesinden seçilecek ayrı görevli gösterge.
+             Ayrı taskAffinity → yansıtıcı yalnız bu görevi göstergeye taşır, ana uygulama orta ekranda kalır.
+             MAIN/LAUNCHER yalnız uygulama listesinde görünsün diye; HOME kategorisi YOK. excludeFromRecents bilerek
+             verilmedi: yansıtıcılar görevi son görevler listesinden bulabilir. -->
+        <activity
+            android:name=".cluster.ClusterCastActivity"
+            android:exported="true"
+            android:label="@string/cluster_cast_name"
+            android:icon="@mipmap/ic_cluster_cast"
+            android:roundIcon="@mipmap/ic_cluster_cast"
+            android:taskAffinity="com.bivaydi.premium.cluster"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="false"
+            android:screenOrientation="unspecified"
+            android:theme="@style/Theme.Bivaydi.Cluster"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- 360° Görüş (yalnız kamera görüntüsü okur; araca komut yok) -->
         <activity
             android:name=".surround.SurroundViewActivity"

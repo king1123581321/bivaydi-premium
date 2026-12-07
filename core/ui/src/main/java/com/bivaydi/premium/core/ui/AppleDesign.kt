@@ -371,6 +371,71 @@ object AppLibraryTokens {
     }
     /** Klasör / menü arkasındaki karartma. */
     fun scrim(p: ApplePalette): Color = if (p.dark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.22f)
+
+    // ---- 5 tasarım (başlıktaki "⋯" ve Görünüm'den seçilir) ----
+    /** Üst çubuk: arama kapsülü ortada, en çok bu genişlikte (boş cam şerit gibi uzamasın). */
+    val HeaderSearchMaxWidth: Dp = 640.dp
+    /** Izgara (A–Z): hücre en küçük genişliği ve simge. */
+    val GridCell: Dp = 136.dp
+    val GridIcon: Dp = 88.dp
+    /** Liste: satır (≥64dp) ve en büyük genişlik; kategori/boyut sütunları. */
+    val ListMetaWidth: Dp = 200.dp
+    /** Dock Rafı (Launchpad): sayfa başına sütun × satır, simge, sayfa noktası. */
+    const val ShelfColumns = 6
+    const val ShelfRows = 4
+    const val ShelfRowsPortrait = 6
+    const val ShelfColumnsPortrait = 4
+    val ShelfIcon: Dp = 96.dp
+    val PageDot: Dp = 8.dp
+    val PageDotTouch: Dp = 32.dp
+    /** Kategori Sütunları (tvOS rafları): simge, raf boşluğu. */
+    val RowIcon: Dp = 104.dp
+    val RowGap: Dp = 28.dp
+    /** Tasarım seçici satırı (≥64dp) ve seçici genişliği. */
+    val PickerRowHeight: Dp = TouchTarget
+    val PickerWidth: Dp = 460.dp
+}
+
+/**
+ * Medya web ekranları (YouTube / YT Music) ve uygulama içi tarayıcı: ince üst çubuk + tam alan WebView.
+ * Yazı kademeleri: [TitleText] (segment/adres), [LabelText] (durum), [MinLabelSize].
+ */
+object WebPageTokens {
+    /** Üst çubuk yüksekliği = dokunma hedefi (eldivenli parmak); düğme yüzeyleri [ButtonSize]. */
+    val BarHeight: Dp = TouchTarget
+    val ButtonSize: Dp = TouchTarget
+    val BarGap: Dp = 12.dp
+    /** WebView kartının köşesi (tam ekranda 0). */
+    val PageCorner: Dp = 28.dp
+    /** Tam ekrandan çıkış düğmesi: köşede yüzen cam daire; dokunulmadan [ExitIdleAlpha]'ya söner. */
+    val ExitButton: Dp = TouchTarget
+    val ExitMargin: Dp = 24.dp
+    const val ExitIdleAlpha = 0.55f
+    const val ExitIdleMs = 3_000L
+    /** Adres çubuğu en büyük genişliği (tarayıcı). */
+    val AddressMaxWidth: Dp = 880.dp
+    val TitleText: TextUnit = 17.sp
+    val LabelText: TextUnit = 15.sp
+}
+
+/** Dock'taki "Hızlı bellek temizliği" düğmesi ve sonucunu gösteren kapsül. */
+object QuickCleanTokens {
+    /** Sonuç kapsülünün ekranda kalma süresi. */
+    const val PillMs = 2_600L
+    val PillHeight: Dp = 48.dp
+    val PillGap: Dp = 12.dp
+    val PillText: TextUnit = 16.sp
+    val Glyph: Dp = 28.dp
+}
+
+/**
+ * "Kilitler kapalı" rozeti: içerik alanının sağ üst köşesinde, kart köşesinin kavsine oturan küçük turuncu kapsül
+ * (üst ortadaki segment / bölünmüş ekran noktalarını örtmez).
+ */
+object TopBadgeTokens {
+    val Height: Dp = 28.dp
+    val Inset: Dp = 8.dp
+    val Text: TextUnit = MinLabelSize
 }
 
 /**
@@ -509,6 +574,12 @@ object WallpaperTokens {
     /** Uygulama Arşivi bulanık zemini: küçük bitmap genişliği (px) ve kutu bulanıklığı yarıçapı (px, 3 geçiş ≈ Gauss). */
     const val BlurWidthPx = 256
     const val BlurRadiusPx = 9
+
+    /** Duvar kâğıdı teması: kart/cam renk tonu en çok bu oranda karışır (anlam renkleri ve okunurluk korunur). */
+    const val ThemeTintMax = 0.22f
+    /** Tema kontrast ayarı aralığı (ikincil yazı saydamlığına eklenir). */
+    const val ThemeContrastMin = -0.10f
+    const val ThemeContrastMax = 0.20f
 
     /** Duvar kâğıdının üstündeki okunurluk perdesi. */
     fun scrim(p: ApplePalette, wallpaperDark: Boolean, surface: WallpaperSurface, drive: Boolean): Color {

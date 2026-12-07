@@ -91,9 +91,23 @@ fun AdaptiveDiLinkScaffold(
     backdrop: (@Composable () -> Unit)? = null,
     /** Dock öğesine uzun basma (ör. "Yan yana aç": bölünmüş ekranda o içerikle açar). null → yalnız dokunma. */
     onLongSelect: ((String) -> Unit)? = null,
+    /**
+     * Dock öğelerinin hemen ardından ("Uygulamalar"ın sağı / altı) gelen ek düğme (ör. hızlı bellek temizliği).
+     * Parametre: etiket gösterilsin mi; ikinci: sonuç kapsülünün yönü.
+     */
+    dockTrailing: (@Composable (showLabel: Boolean, pill: QuickCleanPill) -> Unit)? = null,
+    /** Tam ekran içerik (ör. web "Tam ekran"): dock yayla çekilir, içerik kenardan kenara yayılır. Kompozisyon yuvası korunur. */
+    dockHidden: Boolean = false,
+    /**
+     * Dock'un durum bölgesindeki rozet (ör. "Kilitler kapalı"): yan dock'ta saatin altında (dikey = true, iki satır),
+     * alt dock'larda saatin yanında. İçeriğin üstüne binmez.
+     */
+    dockBadge: (@Composable (vertical: Boolean) -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val tokens = LocalDiLinkTokens.current
+    val hide by animateFloatAsState(if (dockHidden) 1f else 0f, appleSpring(), label = "dockHidden")
+    val h = hide.coerceIn(0f, 1f)
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     BoxWithConstraints(Modifier.fillMaxSize().background(tokens.background)) {
         val m = remember(maxHeight) { CarLayoutMetrics.fromHeight(maxHeight) }
@@ -112,40 +126,54 @@ fun AdaptiveDiLinkScaffold(
                 // İçerik kendi kutusunda: üst katmanlar (çip, rozet, kör nokta) bu kutuya göre konumlanır, dock'la çakışmaz.
                 Box(
                     Modifier.fillMaxSize().padding(
-                        start = lerp(sideInset, m.gutter, f), top = m.gutter, end = m.gutter,
-                        bottom = lerp(m.gutter, m.floatingDockReserve, f),
+                        start = lerp(lerp(sideInset, m.gutter, f), 0.dp, h), top = lerp(m.gutter, 0.dp, h),
+                        end = lerp(m.gutter, 0.dp, h),
+                        bottom = lerp(lerp(m.gutter, m.floatingDockReserve, f), 0.dp, h),
                     ),
                 ) { content(Modifier.fillMaxSize()) }
-                if (f < 1f) {
+                if (f < 1f && h < 1f) {
                     SideDock(
                         items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
                         Modifier.padding(m.gutter).width(m.dockWidth).fillMaxHeight().graphicsLayer {
-                            translationX = -sideInset.toPx() * f
-                            alpha = 1f - f
+                            translationX = -sideInset.toPx() * maxOf(f, h)
+                            alpha = (1f - f) * (1f - h)
                         },
                         dockAccessory,
                         onLongSelect,
+                        dockTrailing,
+                        dockBadge,
                     )
                 }
-                if (f > 0f) {
+                if (f > 0f && h < 1f) {
                     FloatingBottomDock(
                         items, selectedId, onSelect, onHome, selectedId == HOME_ID, networkLabel, socPercent, m,
                         Modifier.align(Alignment.BottomCenter)
                             .padding(start = margin, end = margin, bottom = margin)
                             .fillMaxWidth().height(m.floatingDockHeight)
                             .graphicsLayer {
-                                translationY = (m.floatingDockHeight + margin).toPx() * (1f - f)
-                                alpha = f
+                                translationY = (m.floatingDockHeight + margin).toPx() * (1f - f + h).coerceAtMost(1f)
+                                alpha = f * (1f - h)
                             },
                         dockAccessory,
                         onLongSelect,
+                        dockTrailing,
+                        dockBadge,
                     )
                 }
             } else {
-                Column(Modifier.fillMaxSize().padding(m.gutter), verticalArrangement = Arrangement.spacedBy(m.gutter)) {
+                Column(Modifier.fillMaxSize().padding(lerp(m.gutter, 0.dp, h))) {
                     // İçerik ve üst katmanları tek kutuda: tam ekran katmanlar (ör. rozet) dock'u itip yerleşimi bozmaz.
                     Box(Modifier.weight(1f).fillMaxWidth()) { content(Modifier.fillMaxSize()) }
-                    BottomDock(items, selectedId, onSelect, onHome, selectedId == HOME_ID, m, Modifier.fillMaxWidth(), dockAccessory, onLongSelect)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !dockHidden,
+                        enter = androidx.compose.animation.expandVertically(appleSpring()) + androidx.compose.animation.fadeIn(appleSpring()),
+                        exit = androidx.compose.animation.shrinkVertically(appleSpring()) + androidx.compose.animation.fadeOut(appleSpring()),
+                    ) {
+                        BottomDock(
+                            items, selectedId, onSelect, onHome, selectedId == HOME_ID, m,
+                            Modifier.padding(top = m.gutter).fillMaxWidth(), dockAccessory, onLongSelect, dockTrailing, dockBadge,
+                        )
+                    }
                 }
             }
         }
@@ -175,6 +203,8 @@ private fun SideDock(
     modifier: Modifier,
     accessory: (@Composable () -> Unit)? = null,
     onLongSelect: ((String) -> Unit)? = null,
+    trailing: (@Composable (Boolean, QuickCleanPill) -> Unit)? = null,
+    badge: (@Composable (Boolean) -> Unit)? = null,
 ) {
     val clock = rememberClockText()
     Column(
@@ -186,6 +216,7 @@ private fun SideDock(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
             ConnectionDots(networkLabel, socPercent)
+            badge?.invoke(true)
         }
         // Orta: gezinme (≥56dp hedef); kompakt yükseklikte etiketsiz, gerekirse kaydırılır
         Column(
@@ -199,6 +230,8 @@ private fun SideDock(
         }
         // Alt: (varsa) dock eki + birincil eylem (64dp, AccentPrimary)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Listenin hemen ardı ("Uygulamalar"ın altı), kaydırma dışında: her zaman görünür. Etiketsiz (yer dar).
+            CompositionLocalProvider(LocalApplePalette provides ApplePalette.Dark) { trailing?.invoke(false, QuickCleanPill.End) }
             accessory?.invoke()
             HomeAction(homeSelected, onHome)
         }
@@ -216,6 +249,8 @@ private fun BottomDock(
     modifier: Modifier,
     accessory: (@Composable () -> Unit)? = null,
     onLongSelect: ((String) -> Unit)? = null,
+    trailing: (@Composable (Boolean, QuickCleanPill) -> Unit)? = null,
+    badge: (@Composable (Boolean) -> Unit)? = null,
 ) {
     val clock = rememberClockText()
     Row(
@@ -235,7 +270,9 @@ private fun BottomDock(
                 }
             }
         }
+        CompositionLocalProvider(LocalApplePalette provides ApplePalette.Dark) { trailing?.invoke(!m.compact, QuickCleanPill.Above) }
         accessory?.invoke()
+        badge?.invoke(false)
         // Dikey ekranda kompakt durum: yalnız saat (dock'u kalabalıklaştırmaz)
         Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
     }
@@ -259,6 +296,8 @@ private fun FloatingBottomDock(
     modifier: Modifier,
     accessory: (@Composable () -> Unit)? = null,
     onLongSelect: ((String) -> Unit)? = null,
+    trailing: (@Composable (Boolean, QuickCleanPill) -> Unit)? = null,
+    badge: (@Composable (Boolean) -> Unit)? = null,
 ) {
     val clock = rememberClockText()
     val shape = RoundedCornerShape(DockTokens.FloatingCorner)
@@ -278,6 +317,7 @@ private fun FloatingBottomDock(
             ) {
                 Text(clock, style = textStyle(20.sp, FontWeight.SemiBold, CarTokens.TextPrimary), maxLines = 1)
                 ConnectionDots(networkLabel, socPercent)
+                badge?.invoke(false)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -289,6 +329,12 @@ private fun FloatingBottomDock(
                         modifier = Modifier.width(if (labels) DockTokens.LabeledItemWidth else m.secondaryTarget),
                         onLongClick = onLongSelect?.let { l -> { l(item.id) } },
                     ) { onSelect(item.id) }
+                }
+                // "Uygulamalar"ın sağındaki boşluk: hızlı bellek temizliği (sonuç kapsülü düğmenin üstünde).
+                if (trailing != null) {
+                    Box(Modifier.width(if (labels) DockTokens.LabeledItemWidth else m.secondaryTarget), contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalApplePalette provides ApplePalette.Dark) { trailing(labels, QuickCleanPill.Above) }
+                    }
                 }
             }
             Row(

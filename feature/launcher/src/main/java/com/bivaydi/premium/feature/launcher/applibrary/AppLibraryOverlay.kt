@@ -36,6 +36,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.runtime.rememberCoroutineScope
+import com.bivaydi.premium.core.ui.MinLabelSize
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -51,6 +62,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -129,6 +141,11 @@ fun AppLibraryOverlay(
     modifier: Modifier = Modifier,
     palette: ApplePalette = LocalApplePalette.current,
     origin: TransformOrigin = TransformOrigin(0.5f, 1f),
+    /**
+     * Web kutucukları (YouTube / YouTube Music / Google Chrome kurulu değilse): uygulama içi hedef ([WebApps] kimliği).
+     * null → kutucuk "açılamadı" der.
+     */
+    onOpenInternal: ((String) -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -137,19 +154,20 @@ fun AppLibraryOverlay(
         exit = fadeOut(appleSpring()) + scaleOut(appleSpring(), targetScale = Tk.OpenFromScale, transformOrigin = origin),
     ) {
         CompositionLocalProvider(LocalApplePalette provides palette) {
-            AppLibraryScreen(palette, onDismiss)
+            AppLibraryScreen(palette, onDismiss, onOpenInternal)
         }
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
+private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInternal: ((String) -> Unit)?) {
     val ctx = LocalContext.current
     val store = remember { LaunchStatsStore.get(ctx) }
     val apps by AppLibraryRepository.apps.collectAsState()
     val stats by store.stats.collectAsState()
     val hidden by store.hidden.collectAsState()
+    val design by store.design.collectAsState()
     val rawBadges by AppBadgeCounts.counts.collectAsState()
     // Bildirim erişimi yoksa rozet yok (eski sayılar da gösterilmez).
     val badgeAccess = remember { runCatching { NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName) }.getOrDefault(false) }
@@ -162,20 +180,32 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
     var folderOpen by remember { mutableStateOf(false) }
     var menuApp by remember { mutableStateOf<AppEntry?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
+    var designOpen by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
-    val groups = remember(apps, stats, hidden) {
-        apps?.let { AppLibraryBuilder.build(it, stats, hidden, System.currentTimeMillis()) }
+    // Web kutucukları her zaman: kuruluysa gerçek uygulama, değilse uygulama içi web görünümü.
+    val tiles = remember(apps) { apps?.let { WebApps.tiles(it) }.orEmpty() }
+    val groups = remember(apps, stats, hidden, tiles) {
+        apps?.let { WebApps.decorate(AppLibraryBuilder.build(it, stats, hidden, System.currentTimeMillis()), tiles, hidden) }
     }
+    // Aranabilir / A–Z tasarımlar: kurulu uygulamalar + kurulu olmayan web kutucukları.
+    val libraryApps = remember(apps, tiles) { apps?.let { it + tiles.filter { t -> t.isWeb } } }
     val suggested = remember(groups) {
         groups?.firstOrNull { it.category == LibraryCategory.SUGGESTIONS }?.apps?.mapTo(HashSet()) { it.packageName } ?: emptySet()
     }
 
     val launch: (AppEntry) -> Unit = { app ->
         keyboard?.hide()
-        if (!AppLibraryRepository.launch(ctx, app)) {
+        val web = app.webTarget
+        if (web != null) {
+            if (onOpenInternal != null) {
+                store.recordLaunch(app.packageName)
+                onOpenInternal(web)
+                onDismiss()
+            } else Toast.makeText(ctx, "${app.label} açılamadı", Toast.LENGTH_SHORT).show()
+        } else if (!AppLibraryRepository.launch(ctx, app)) {
             Toast.makeText(ctx, "${app.label} açılamadı", Toast.LENGTH_SHORT).show()
         } else {
             onDismiss()
@@ -191,6 +221,7 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
 
     BackHandler {
         when {
+            designOpen -> designOpen = false
             menuOpen -> menuOpen = false
             folderOpen -> folderOpen = false
             searching -> exitSearch()
@@ -238,16 +269,22 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Sol boşluk = sağdaki düğme genişliği → kapsül ekranın tam ortasında kalır.
-                Spacer(Modifier.width(TouchTarget))
+                // Solda "⋯" (tasarım seçici), sağda kapat: iki eşit düğme → kapsül tam ortada. Kapsül sınırlı genişlikte
+                // (eskiden ekran boyu uzayıp boş bir cam şerit gibi duruyordu); arama açıkken genişler.
+                Box(Modifier.width(TouchTarget), contentAlignment = Alignment.Center) {
+                    RoundIconButton(Icons.Rounded.MoreHoriz, "Arşiv tasarımı", onClick = { designOpen = true }, size = TouchTarget)
+                }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    val pillMax by androidx.compose.animation.core.animateDpAsState(
+                        if (searching) Tk.SearchMaxWidth else Tk.HeaderSearchMaxWidth, appleSpring(), label = "pillWidth",
+                    )
                     SearchPill(
                         p = p, query = query, searching = searching,
                         onQuery = { query = it },
                         onActivate = { searching = true },
-                        onSubmit = { SearchText.filter(apps.orEmpty(), query).firstOrNull()?.let(launch) },
+                        onSubmit = { SearchText.filter(libraryApps.orEmpty(), query).firstOrNull()?.let(launch) },
                         focusRequester = focusRequester,
-                        modifier = Modifier.widthIn(max = Tk.SearchMaxWidth).fillMaxWidth(),
+                        modifier = Modifier.widthIn(max = pillMax).fillMaxWidth(),
                     )
                 }
                 Box(Modifier.width(TouchTarget), contentAlignment = Alignment.Center) {
@@ -258,19 +295,26 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
                     }
                 }
             }
-            Crossfade(targetState = searching, animationSpec = appleSpring(), label = "appLibraryMode", modifier = Modifier.weight(1f)) { s ->
-                val list = apps
+            Crossfade(
+                targetState = if (searching) null else design, animationSpec = appleSpring(), label = "appLibraryMode",
+                modifier = Modifier.weight(1f),
+            ) { mode ->
+                val list = libraryApps
                 when {
                     list == null -> Placeholder(p, null, "Uygulamalar yükleniyor…", null)
                     list.isEmpty() -> Placeholder(
                         p, Icons.Rounded.Apps, "Başlatılabilir uygulama bulunamadı",
                         "Kurulu uygulamalar burada kategorilere ayrılarak görünür.",
                     )
-                    s -> SearchList(p, list, query, badges, onLaunch = launch, onLongPress = showMenu)
-                    else -> CategoryGrid(
+                    mode == null -> SearchList(p, list, query, badges, onLaunch = launch, onLongPress = showMenu)
+                    mode == LibraryDesign.ARCHIVE -> CategoryGrid(
                         p, groups.orEmpty(), badges, onLaunch = launch, onLongPress = showMenu,
                         onOpenFolder = { folderCat = it; folderOpen = true },
                     )
+                    mode == LibraryDesign.GRID -> AlphaGridDesign(p, list, badges, launch, showMenu)
+                    mode == LibraryDesign.LIST -> ListDesign(p, list, badges, launch, showMenu)
+                    mode == LibraryDesign.LAUNCHPAD -> ShelfPagesDesign(p, list, badges, launch, showMenu)
+                    else -> ShelvesDesign(p, groups.orEmpty(), badges, launch, showMenu)
                 }
             }
         }
@@ -306,6 +350,15 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit) {
                     onClose = { menuOpen = false },
                 )
             }
+        }
+
+        // Tasarım seçici ("⋯"): 5 tasarım, seçili olanda onay işareti; seçim yayla çapraz geçer.
+        AnimatedVisibility(
+            visible = designOpen,
+            enter = fadeIn(appleSpring()) + scaleIn(appleSpring(), initialScale = Tk.OpenFromScale),
+            exit = fadeOut(appleSpring()) + scaleOut(appleSpring(), targetScale = Tk.OpenFromScale),
+        ) {
+            DesignPicker(p, design, onSelect = { store.setDesign(it); designOpen = false }, onClose = { designOpen = false })
         }
     }
 }
@@ -498,6 +551,7 @@ private fun AppIcon(p: ApplePalette, app: AppEntry, badge: Int, onClick: () -> U
 /** Simge görüntüsü (yüklenene kadar sakin dolgu kutusu; metin/titreme yok). */
 @Composable
 private fun IconImage(p: ApplePalette, app: AppEntry, modifier: Modifier) {
+    if (app.isWeb) { WebGlyph(p, app, modifier); return }
     val img = rememberAppIcon(app)
     if (img != null) {
         Image(img, contentDescription = app.label, modifier = modifier, filterQuality = FilterQuality.Medium)
@@ -682,8 +736,10 @@ private fun AppMenu(
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
             }
-            MenuDivider(p)
-            MenuRow(p, "Uygulama bilgisi", Icons.Rounded.Info, p.label, onInfo)
+            if (!app.isWeb) {
+                MenuDivider(p)
+                MenuRow(p, "Uygulama bilgisi", Icons.Rounded.Info, p.label, onInfo)
+            }
             when {
                 suggested -> {
                     MenuDivider(p)
@@ -726,5 +782,282 @@ private fun Placeholder(p: ApplePalette, icon: androidx.compose.ui.graphics.vect
         if (icon != null) StatusGlyph(icon, p.blue, 88.dp)
         Text(title, style = textStyle(Tk.LargeText, FontWeight.SemiBold, if (icon == null) p.secondaryLabel else p.label), maxLines = 2, textAlign = TextAlign.Center)
         if (detail != null) Text(detail, style = textStyle(Tk.LabelText, FontWeight.Normal, p.secondaryLabel), textAlign = TextAlign.Center)
+    }
+}
+
+// ---------------------------------------------------------------- web kutucuğu simgesi
+
+/**
+ * Kurulu olmayan web kutucuğu: resmî logo yerine sade, paletten renkli squircle + yuvarlak uçlu simge
+ * (YouTube: oynat, YouTube Music: nota, Google Chrome: küre). Anlam renkleri (kırmızı/turuncu/yeşil) kullanılmaz.
+ */
+@Composable
+private fun WebGlyph(p: ApplePalette, app: AppEntry, modifier: Modifier) {
+    val (icon, tint) = when (app.webTarget) {
+        WebApps.YOUTUBE -> Icons.Rounded.PlayArrow to p.indigo
+        WebApps.YOUTUBE_MUSIC -> Icons.Rounded.MusicNote to p.pink
+        else -> Icons.Rounded.Public to p.blue
+    }
+    BoxWithConstraints(
+        modifier.clip(IconShape).background(Brush.verticalGradient(listOf(tint, tint.copy(red = tint.red * 0.78f, green = tint.green * 0.78f, blue = tint.blue * 0.78f)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = app.label, tint = Color.White, modifier = Modifier.size(minOf(maxWidth, maxHeight) * 0.56f))
+    }
+}
+
+// ---------------------------------------------------------------- ortak: simge hücresi
+
+/** Simge + altında tek satır ad (Izgara, Dock Rafı, Kategori Sütunları). Tüm hücre değil simge dokunulur (≥64dp). */
+@Composable
+private fun IconCell(
+    p: ApplePalette,
+    app: AppEntry,
+    badge: Int,
+    icon: androidx.compose.ui.unit.Dp,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.CardLabelGap)) {
+        Box(Modifier.size(icon)) {
+            AppIcon(p, app, badge, onClick = { onLaunch(app) }, onLongClick = { onLongPress(app) })
+        }
+        Text(
+            app.label, style = textStyle(Tk.LabelText, FontWeight.Medium, p.label),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            modifier = Modifier.width(icon + 32.dp),
+        )
+    }
+}
+
+// ---------------------------------------------------------------- 2: Izgara (A–Z)
+
+@Composable
+private fun AlphaGridDesign(
+    p: ApplePalette,
+    apps: List<AppEntry>,
+    badges: Map<String, Int>,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+) {
+    val sections = remember(apps) { Alphabet.sections(apps) }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(Tk.GridCell),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = Tk.ScreenEdge, end = Tk.ScreenEdge, top = 8.dp, bottom = Tk.ScreenEdge),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        sections.forEach { (letter, list) ->
+            item(key = "h:$letter", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(p, letter) }
+            items(list, key = { "g:" + it.packageName }) { app ->
+                IconCell(p, app, badges[app.packageName] ?: 0, Tk.GridIcon, onLaunch, onLongPress)
+            }
+        }
+    }
+}
+
+/** Bölüm başlığı: küçük büyük-harf etiket + 1px ayırıcı. */
+@Composable
+private fun SectionHeader(p: ApplePalette, title: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title.uppercase(), style = eyebrow(Tk.LabelText, p.secondaryLabel), maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.separator))
+    }
+}
+
+// ---------------------------------------------------------------- 3: Liste
+
+@Composable
+private fun ListDesign(
+    p: ApplePalette,
+    apps: List<AppEntry>,
+    badges: Map<String, Int>,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+) {
+    val sections = remember(apps) { Alphabet.sections(apps) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            Modifier.widthIn(max = Tk.FolderMaxWidth).fillMaxSize(),
+            contentPadding = PaddingValues(start = Tk.ScreenEdge, end = Tk.ScreenEdge, bottom = Tk.ScreenEdge),
+        ) {
+            sections.forEach { (letter, list) ->
+                item(key = "h:$letter") { SectionHeader(p, letter) }
+                items(list, key = { "l:" + it.packageName }) { app ->
+                    ListRow(p, app, badges[app.packageName] ?: 0, onLaunch, onLongPress)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ListRow(p: ApplePalette, app: AppEntry, badge: Int, onLaunch: (AppEntry) -> Unit, onLongPress: (AppEntry) -> Unit) {
+    val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val category = remember(app) { if (app.isWeb) LibraryCategory.INTERNET.title else AppCategorizer.categorize(app).title }
+    val size by produceState(AppLibraryRepository.peekSize(app.packageName), app.packageName) {
+        if (!app.isWeb && value == null) value = AppLibraryRepository.installSize(ctx, app.packageName)
+    }
+    Column {
+    Row(
+        Modifier.fillMaxWidth().height(Tk.ListRowHeight).clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress(app) },
+                onClick = { onLaunch(app) },
+            )
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        IconImage(p, app, Modifier.size(Tk.ListIcon))
+        Text(
+            app.label, style = textStyle(Tk.LargeText, FontWeight.Normal, p.label),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+        BadgeText.format(badge)?.let { Badge(p, it) }
+        Text(
+            category, style = textStyle(Tk.LabelText, FontWeight.Medium, p.secondaryLabel),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(Tk.ListMetaWidth),
+        )
+        Text(
+            if (app.isWeb) "Web" else SizeText.format(size) ?: "",
+            style = textStyle(Tk.LabelText, FontWeight.Medium, p.tertiaryLabel), textAlign = TextAlign.End,
+            maxLines = 1, modifier = Modifier.width(96.dp),
+        )
+    }
+    Box(Modifier.fillMaxWidth().padding(start = 8.dp + Tk.ListIcon + 16.dp).height(1.dp).background(p.separator))
+    }
+}
+
+// ---------------------------------------------------------------- 4: Dock Rafı (Launchpad)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShelfPagesDesign(
+    p: ApplePalette,
+    apps: List<AppEntry>,
+    badges: Map<String, Int>,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight
+        val cols = if (landscape) Tk.ShelfColumns else Tk.ShelfColumnsPortrait
+        val rows = if (landscape) Tk.ShelfRows else Tk.ShelfRowsPortrait
+        val sorted = remember(apps) { Alphabet.sorted(apps) }
+        val pages = remember(sorted, cols, rows) { ShelfPaging.pages(sorted, cols * rows) }
+        val pager = rememberPagerState(pageCount = { pages.size })
+        val scope = rememberCoroutineScope()
+        val dotsH = Tk.PageDotTouch + 8.dp
+        // Hücre: kalan yükseklik / satır; simge hücreye sığar (etiket + boşluk düşülür), en çok ShelfIcon.
+        val cellH = (maxHeight - dotsH - Tk.ScreenEdge) / rows
+        val icon = minOf(Tk.ShelfIcon, cellH - 44.dp).coerceAtLeast(TouchTarget)
+        Column(Modifier.fillMaxSize()) {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
+                val list = pages[page]
+                Column(Modifier.fillMaxSize().padding(horizontal = Tk.ScreenEdge)) {
+                    for (r in 0 until rows) {
+                        Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            for (c in 0 until cols) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    list.getOrNull(r * cols + c)?.let { app ->
+                                        IconCell(p, app, badges[app.packageName] ?: 0, icon, onLaunch, onLongPress)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // Sayfa noktaları (dokunulabilir; seçili = etiket rengi, diğerleri soluk).
+            Row(
+                Modifier.fillMaxWidth().height(dotsH).padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (pages.size > 1) pages.indices.forEach { i ->
+                    val on = i == pager.currentPage
+                    val a by animateFloatAsState(if (on) 1f else 0.3f, appleSpring(), label = "dot")
+                    Box(
+                        Modifier.size(Tk.PageDotTouch).clip(CircleShape)
+                            .clickable(onClickLabel = "Sayfa ${i + 1}") { scope.launch { pager.animateScrollToPage(i) } },
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.size(Tk.PageDot).graphicsLayer { alpha = a }.clip(CircleShape).background(p.label)) }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 5: Kategori Sütunları (tvOS rafları)
+
+@Composable
+private fun ShelvesDesign(
+    p: ApplePalette,
+    groups: List<CategoryGroup>,
+    badges: Map<String, Int>,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = Tk.ScreenEdge),
+        verticalArrangement = Arrangement.spacedBy(Tk.RowGap),
+    ) {
+        items(groups, key = { "s:" + it.category.name }) { g ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.padding(horizontal = Tk.ScreenEdge), verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.category.title, style = textStyle(Tk.LargeText, FontWeight.SemiBold, p.label), maxLines = 1, modifier = Modifier.weight(1f))
+                    Text("${g.apps.size}", style = textStyle(Tk.LabelText, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Tk.ScreenEdge),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(g.apps, key = { g.category.name + ":" + it.packageName }) { app ->
+                        IconCell(p, app, badges[app.packageName] ?: 0, Tk.RowIcon, onLaunch, onLongPress)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- tasarım seçici
+
+@Composable
+private fun DesignPicker(p: ApplePalette, current: LibraryDesign, onSelect: (LibraryDesign) -> Unit, onClose: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Tk.scrim(p))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(Tk.PickerWidth).clip(CardShape).background(p.surface).border(1.dp, Tk.glassEdge(p), CardShape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            Text(
+                "ARŞİV TASARIMI", style = eyebrow(MinLabelSize, p.secondaryLabel), maxLines = 1,
+                modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp),
+            )
+            LibraryDesign.entries.forEachIndexed { i, d ->
+                if (i > 0) MenuDivider(p)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Tk.PickerRowHeight).clickable { onSelect(d) }.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.title, style = textStyle(Tk.LabelText, FontWeight.SemiBold, p.label), maxLines = 1)
+                        Text(d.subtitle, style = textStyle(MinLabelSize, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (d == current) Icon(Icons.Rounded.Check, contentDescription = "Seçili", tint = p.blue, modifier = Modifier.size(26.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }

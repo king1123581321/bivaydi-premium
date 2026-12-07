@@ -15,7 +15,7 @@ class MapKeyValueStore(val map: MutableMap<String, String> = HashMap()) : KeyVal
 }
 
 /**
- * Hızlandırıcı seçim defteri (saf). Kayıtlar [configKey] (model sürümü + Build.FINGERPRINT + TFLite sürümü)
+ * Hızlandırıcı seçim defteri (saf). Kayıtlar [configKey] (model sürümü + uygulama sürümü + Build.FINGERPRINT + TFLite sürümü)
  * ile bağlıdır; anahtar değişince (OTA, yeni model) her şey sıfırlanıp zincir yeniden denenir.
  *
  * Yerel (native) çökmeye karşı: bir hızlandırıcı denenmeden önce "probing" işareti diske YAZILIR;
@@ -64,6 +64,15 @@ class AcceleratorLedger(private val store: KeyValueStore, private val configKey:
         val out = chain.filter { it == Accelerator.CPU || it !in badSet }
         return if (Accelerator.CPU in out) out else out + Accelerator.CPU
     }
+
+    /** Yalnız CPU (devre dışı sonrası otomatik yeniden deneme). */
+    fun cpuOnlyCandidates(): List<Accelerator> = listOf(Accelerator.CPU)
+
+    /** Kullanıcı "Yeniden dene" dedi: CPU çökme sayacı sıfırlanır (kötü hızlandırıcı işaretleri kalır). */
+    fun clearCpuCrashes() = store.putString(K_CPU_CRASHES, null, durable = true)
+
+    /** CPU çökme sayısı (tanılama). */
+    val cpuCrashes: Int get() = store.getString(K_CPU_CRASHES)?.toIntOrNull() ?: 0
 
     fun beginProbe(a: Accelerator) = store.putString(K_PROBING, a.name, durable = true)
 

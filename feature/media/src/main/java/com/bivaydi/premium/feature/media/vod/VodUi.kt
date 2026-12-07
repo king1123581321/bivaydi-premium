@@ -61,6 +61,36 @@ internal object VodTheme {
     val Watched = Color(0xFF30D158)
 }
 
+/**
+ * Film & Dizi yerleşim ölçüleri: alt dock + araç kontrol çubuğu açıkken içerik alanı kısalır (≈ 400–520dp); afiş ve
+ * ayrıntı başlığı kalan yüksekliğe sığdırılır, liste sonunda yüzen mini oynatıcı (180dp + 24dp kenar) kadar pay bırakılır.
+ */
+internal object VodMetrics {
+    val SearchRowPadding: Dp = 8.dp
+    /** Mini oynatıcı yüksekliği + kenar + nefes payı. */
+    val ListBottomReserve: Dp = 220.dp
+    /** Kahraman afiş: tercih edilen yükseklik (geniş / dar) ve liste alanına oranı. */
+    val HeroWide: Dp = 420.dp
+    val HeroNarrow: Dp = 360.dp
+    val HeroMin: Dp = 240.dp
+    const val HeroFraction = 0.82f
+    /** Bu yükseklikten kısa afişte başlık tek satır, özet gizli. */
+    val HeroTwoLineMin: Dp = 320.dp
+    /** Ayrıntı başlığı: tercih / en az yükseklik ve görünür alana oranı; afiş (poster) genişliği. */
+    val DetailHeader: Dp = 520.dp
+    val DetailHeaderMin: Dp = 300.dp
+    const val DetailHeaderFraction = 0.92f
+    val DetailPoster: Dp = 220.dp
+
+    fun heroHeight(listHeight: Dp, wide: Boolean): Dp {
+        val pref = if (wide) HeroWide else HeroNarrow
+        return minOf(pref, listHeight * HeroFraction).coerceAtLeast(minOf(HeroMin, listHeight))
+    }
+
+    fun detailHeader(viewport: Dp): Dp =
+        minOf(DetailHeader, viewport * DetailHeaderFraction).coerceAtLeast(minOf(DetailHeaderMin, viewport))
+}
+
 /** Basınca yay ile hafif küçülen tıklanabilir alan (tvOS odak hissi). */
 @Composable
 internal fun Modifier.springClick(onClick: () -> Unit): Modifier {

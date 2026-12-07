@@ -39,6 +39,15 @@ class LaunchStatsStore private constructor(context: Context) {
         prefs.edit().putStringSet(KEY_HIDDEN, HashSet(next)).apply()
     }
 
+    private val _design = MutableStateFlow(LibraryDesign.fromId(prefs.getString(KEY_DESIGN, null)))
+    /** Seçili arşiv tasarımı (başlıktaki "⋯" ve Görünüm → "Uygulama Arşivi"). */
+    val design: StateFlow<LibraryDesign> = _design.asStateFlow()
+
+    fun setDesign(d: LibraryDesign) {
+        _design.value = d
+        prefs.edit().putString(KEY_DESIGN, d.id).apply()
+    }
+
     /** Puanı neredeyse sıfıra inmiş kayıtları siler (dosya büyümesin). */
     private fun prune(nowMs: Long) {
         val dead = _stats.value.filter { (_, s) -> LaunchRanking.decayed(s, nowMs) < PRUNE_BELOW }.keys
@@ -51,6 +60,8 @@ class LaunchStatsStore private constructor(context: Context) {
         private const val PREFS = "app_library_stats"
         private const val PREFIX = "s:"
         private const val KEY_HIDDEN = "hidden_suggestions"
+        // "s:" önekiyle başlamaz → başlatma puanı olarak okunmaz.
+        private const val KEY_DESIGN = "library_design"
         private const val PRUNE_BELOW = 0.001
 
         @Volatile private var instance: LaunchStatsStore? = null

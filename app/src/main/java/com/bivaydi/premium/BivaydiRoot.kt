@@ -134,6 +134,8 @@ private val SUBPAGE_TITLE = mapOf(
     "devchat" to "Geliştirici",
     "memory" to "Bellek ve Depolama",
 )
+/** Üst ortada kendi seçicisi/çubuğu olan sekmeler: çoklu görev noktaları burada gösterilmez. */
+private val TOP_BAR_TABS = setOf("iptv", "media", "browser")
 private val PARENT_TITLE = mapOf("ar" to "AR Nav", "carplay" to "CarPlay", "vehicle" to "Araç")
 
 @Composable
@@ -193,7 +195,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         .fromHeight(LocalConfiguration.current.screenHeightDp.dp).floatingDockReserve
     val climatePkg by st.climatePackage.collectAsStateWithLifecycle()
     val hour = rememberHour()
-    val palette = paletteFor(appearance, hour)
+    // "Tema duvar kâğıdını izlesin" (varsayılan açık): vurgu, kart/cam tonu, kontrast seçili duvar kâğıdından; anlam renkleri sabit.
+    val palette = com.bivaydi.premium.core.ui.rememberThemedPalette(paletteFor(appearance, hour))
     val clusterDesign = ClusterDesign.entries.getOrElse(clusterDesignIdx) { ClusterDesign.RINGS }
     val clusterShowDesignUi by container.settings.clusterShowDesign.collectAsStateWithLifecycle()
     val clusterFollowWallpaperUi by container.settings.clusterFollowWallpaper.collectAsStateWithLifecycle()
@@ -252,6 +255,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             yieldCamera = s.snapshot.blindSpotLeft == true || s.snapshot.blindSpotRight == true,
             modifier = mod,
         ) { m -> mapSlot(m, day) }
+    }
+
+    // "bivaydi Gösterge" (ayrı görevli ClusterCastActivity, OverDrive yansıtma): güncel rota özeti + harita yuvası.
+    val castToken = remember { Any() }
+    androidx.compose.runtime.SideEffect { com.bivaydi.premium.feature.launcher.ClusterCastBridge.publish(castToken, navSummary, mapSlot) }
+    androidx.compose.runtime.DisposableEffect(castToken) {
+        onDispose { com.bivaydi.premium.feature.launcher.ClusterCastBridge.clear(castToken) }
     }
 
     // Hava durumu (Open-Meteo), 20 dk'da bir.
@@ -488,6 +498,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             val now = System.currentTimeMillis()
             base = when {
                 carPlayHasIt -> true to "Gösterge şu an CarPlay'de (DiPlay)"
+                // Yansıtma etkinliği göstergede; Presentation o ekrana açılmaz (yönetici ekranı listelemez).
+                best == null && com.bivaydi.premium.feature.launcher.ClusterCastState.occupiedDisplayId != null ->
+                    true to "Gösterge 'bivaydi Gösterge' ile yansıtılıyor (OverDrive) · Ekran #" +
+                        com.bivaydi.premium.feature.launcher.ClusterCastState.occupiedDisplayId
                 best == null -> {
                     if (activeId != null && all.none { it.displayId == activeId }) cluster.dismiss()
                     false to ("Gösterge ekranı görünmüyor. Direksiyondaki gösterge menüsünden navigasyonu " +
@@ -537,6 +551,27 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val homeStyle = LauncherStyle.entries.getOrElse(homeStyleIdx) { LauncherStyle.STUDIO }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val cockpitOn = selected == "home" && landscape && (homeCockpit || homeStyle == LauncherStyle.COCKPIT)
+    // Uygulama Arşivi web kutucukları (uygulama kurulu değilse): YouTube / YT Music → Medya web sekmesi, Chrome → tarayıcı.
+    val openInternal: (String) -> Unit = { target ->
+        appLibrary = false
+        when (target) {
+            com.bivaydi.premium.feature.launcher.applibrary.WebApps.YOUTUBE -> {
+                com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.YOUTUBE); selected = "media"
+            }
+            com.bivaydi.premium.feature.launcher.applibrary.WebApps.YOUTUBE_MUSIC -> {
+                com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.MUSIC); selected = "media"
+            }
+            else -> { com.bivaydi.premium.feature.media.web.BrowserRequests.open(); selected = "browser" }
+        }
+    }
+    // İçerik "Tam ekran" (Medya web / tarayıcı): dock, araç çubuğu ve üst noktalar çekilir. Ekran değişince kapanır.
+    val contentFull by com.bivaydi.premium.core.ui.ContentFullScreen.active.collectAsStateWithLifecycle()
+    val webFull = contentFull && !split.active && (selected == "media" || selected == "browser")
+    LaunchedEffect(selected, split.active) { com.bivaydi.premium.core.ui.ContentFullScreen.set(false) }
+    // Dock'taki hızlı bellek temizliği: dokun → temizle (boşalan bayt), uzun bas → Bellek ekranı.
+    val appCtx = context.applicationContext
+    val quickClean: suspend () -> Long? = { com.bivaydi.premium.memory.MemoryCleaner.get(appCtx).quickClean() }
+    val openMemory: () -> Unit = { appLibrary = false; selected = "memory" }
     val homeOpen: (String) -> Unit = { id ->
         if (id == APPS_ID) appLibrary = true
         if (id == COCKPIT_TOGGLE_ID) st.setHomeCockpit(true)
@@ -592,7 +627,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     style = homeStyle,
                     mode = mode, palette = palette, mapSlot = mapSlot,
                     onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
-                    mediaSlot = { mod -> NowPlayingPanel(mod, onOpenMedia = { go("media") }) },
+                    mediaSlot = { mod ->
+                        NowPlayingPanel(mod, onOpenMedia = {
+                            com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.NOW); go("media")
+                        })
+                    },
                     projectionStreaming = diplayStreaming,
                 )
             }
@@ -644,6 +683,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             ) }
             // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
             "media" -> MediaScreen(state, m)
+            // Uygulama içi tarayıcı (Chrome kurulu değilse arşivdeki "Google Chrome" kutucuğu).
+            "browser" -> com.bivaydi.premium.feature.media.web.WebBrowserScreen(state, m)
             // IPTV Orta (bölünmüş) görünüm; Tam ekran aşağıda dock'un da üstünde ayrı katman olarak çizilir.
             // TV merkezi: Canlı TV (Orta görünüm) · Film & Dizi; tam ekran katmanlar aşağıda TvOverlays'te.
             "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
@@ -737,7 +778,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     if (homeStyle == LauncherStyle.COCKPIT) st.setLayout(homeMode.ordinal, LauncherStyle.SPLIT.ordinal)
                 },
                 climatePackage = climatePkg,
-                mediaSlot = { mod -> NowPlayingStrip(mod, onOpenMedia = { selected = "media" }) },
+                mediaSlot = { mod ->
+                    NowPlayingStrip(mod, onOpenMedia = {
+                        com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.NOW); selected = "media"
+                    })
+                },
                 voiceSlot = {
                     com.bivaydi.premium.extras.VoiceDockButton(extras, com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Above)
                 },
@@ -745,11 +790,19 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 suggestion = extras.suggestion?.let { extras.suggestionUi(it).first },
                 onSuggestion = { extras.suggestion?.let { sg -> extras.startSuggestedRoute(sg, extras.suggestionUi(sg).second) } },
                 hazardChip = extras.hazardAhead?.let { extras.hazardChipText(it) },
+                cleanSlot = {
+                    com.bivaydi.premium.core.ui.QuickCleanButton(
+                        onClean = quickClean, onLongPress = openMemory,
+                        role = com.bivaydi.premium.core.ui.ButtonRole.Secondary,
+                        corner = com.bivaydi.premium.core.ui.LocalCarMetrics.current.innerCorner,
+                    )
+                },
+                onOpenInternal = openInternal,
             )
             UpdateBanner(container.updater)
             com.bivaydi.premium.carlink.DevChatBanner(container.devChat) { openDevChat() }
             com.bivaydi.premium.carlink.CarLinkChip(container.carLink, devChatUnread, { openDevChat() }) { selected = "bridge" }
-            LocksOffBadge(container.settings)
+            LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopCenter)
             com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
         }
     } else
@@ -760,6 +813,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         onHome = { selected = "home" },
         // Dock'ta uzun basma → "Yan yana aç": o içerik bölünmüş ekranın yeni bölmesinde açılır.
         onLongSelect = { id -> if (com.bivaydi.premium.split.SplitRouting.canPane(id)) split.open(with = id) },
+        // "Uygulamalar"ın hemen ardındaki boşluk: hızlı bellek temizliği.
+        dockTrailing = { showLabel, pill ->
+            com.bivaydi.premium.core.ui.QuickCleanButton(
+                onClean = quickClean, onLongPress = openMemory, showLabel = showLabel, pill = pill,
+            )
+        },
+        dockHidden = webFull,
+        dockBadge = { vertical -> LocksOffDockBadge(container.settings, vertical) },
         networkLabel = networkLabel,
         socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
         dockPosition = if (dockPosIdx == 1) com.bivaydi.premium.core.ui.DockPosition.Bottom else com.bivaydi.premium.core.ui.DockPosition.Side,
@@ -787,7 +848,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             modifier = modifier.then(Modifier.fillMaxSize()), content = tabContent,
         )
         // Çoklu görev noktaları (iPadOS): tek ekranda üst ortada; dokununca bu içerik + son düzenle bölünmüş ekran açılır.
-        if (!split.active && com.bivaydi.premium.split.SplitRouting.canPane(selected)) {
+        // Üstünde kendi seçici/çubuğu olan ekranlarda gizli (TV: "Canlı TV · Film & Dizi", Medya: sekme çubuğu): noktaların
+        // dokunma alanı seçicinin üst yarısını örtüyordu. Bölünmüş ekran dock'a uzun basarak ya da araç çubuğundan açılır.
+        if (!split.active && !webFull && selected !in TOP_BAR_TABS && com.bivaydi.premium.split.SplitRouting.canPane(selected)) {
             val gutter = com.bivaydi.premium.core.ui.LocalCarMetrics.current.gutter
             Box(Modifier.fillMaxSize()) {
                 com.bivaydi.premium.core.ui.SplitQuickControl(
@@ -800,7 +863,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         UpdateBanner(container.updater)
         com.bivaydi.premium.carlink.DevChatBanner(container.devChat) { openDevChat() }
         com.bivaydi.premium.carlink.CarLinkChip(container.carLink, devChatUnread, { openDevChat() }) { selected = "bridge" }
-        LocksOffBadge(container.settings)
+        // "Kilitler kapalı" dock'ta durur (içeriğe binmez); dock çekilmişken (tam ekran web) sol üst köşede.
+        if (webFull) LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopStart)
         // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
     }
@@ -810,7 +874,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         com.bivaydi.premium.feature.media.tv.TvOverlays(
             // Bir bölme TV'yi gösteriyorsa yüzen mini oynatıcı gizlenir (paylaşılan tek oynatıcı yüzeyi bölmede).
             container.tv, state, tvSelected = "iptv" in split.visible, onMini = iptvToMini, onOpenTv = { selected = "iptv" },
-            lockedBadge = { LocksOffBadge(container.settings) },
+            lockedBadge = { LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopCenter) },
             miniInsets = when {
                 cockpitOn -> androidx.compose.foundation.layout.PaddingValues(bottom = 112.dp)
                 dockBottomLandscape -> androidx.compose.foundation.layout.PaddingValues(bottom = dockReserve)
@@ -822,6 +886,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     // Uygulama Arşivi (klasik dock "Uygulamalar"): tam ekran, dock tarafından yayla büyür. Kokpit kendi dock'undan açar.
     com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay(
         visible = appLibrary, onDismiss = { appLibrary = false }, palette = palette,
+        onOpenInternal = openInternal,
         origin = if (landscape && !dockBottomLandscape) androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
         else androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
     )
@@ -835,6 +900,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         outsideTempC = weather?.tempC,
         homeSelected = selected == "home" && !appLibrary,
         splitActive = split.active,
+        hidden = webFull,
         onBack = {
             val d = backDispatcher
             if (d != null && d.hasEnabledCallbacks()) d.onBackPressed()

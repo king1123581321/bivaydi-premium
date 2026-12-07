@@ -103,11 +103,10 @@ fun VodCatalogScreen(
     // göre sınırlanır, yazı/kart küçülür.
     val compact = maxWidth < PaneTokens.CompactWidth
     val cardW = if (landscape && !compact) 180.dp else 150.dp
-    val heroHeight = minOf(if (landscape && !compact) 420.dp else 360.dp, maxHeight * (if (compact) 0.62f else 0.75f))
     Column(Modifier.fillMaxSize()) {
         // ---- arama çubuğu ----
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = VodMetrics.SearchRowPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -140,6 +139,10 @@ fun VodCatalogScreen(
             }
         }
 
+        // Liste alanı: alt dock + araç çubuğu düşüldükten sonra kalan yükseklik. Afiş buna göre sığdırılır (kırpılmaz);
+        // en altta yüzen mini oynatıcı kadar pay bırakılır (son satır onun altında kalmaz).
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+        val heroHeight = VodMetrics.heroHeight(maxHeight, wide = landscape && !compact)
         when {
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -160,7 +163,7 @@ fun VodCatalogScreen(
                 } else {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(cardW),
-                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 140.dp),
+                        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = VodMetrics.ListBottomReserve),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                         modifier = Modifier.fillMaxSize(),
@@ -173,7 +176,7 @@ fun VodCatalogScreen(
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 140.dp),
+                contentPadding = PaddingValues(bottom = VodMetrics.ListBottomReserve),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 if (hero.isNotEmpty()) {
@@ -222,6 +225,7 @@ fun VodCatalogScreen(
                 }
             }
         }
+        }
     }
     }
 }
@@ -269,7 +273,7 @@ private fun HeroBanner(
                 ) {
                     Text(
                         item.title, style = textStyle(if (compact) 28.sp else 42.sp, FontWeight.Bold, VodTheme.Label),
-                        maxLines = if (compact) 1 else 2,
+                        maxLines = if (compact || height < VodMetrics.HeroTwoLineMin) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -289,7 +293,8 @@ private fun HeroBanner(
         }
         if (items.size > 1) {
             Row(
-                Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 40.dp),
+                // Sağ üstte: sağ alttaki yüzen mini oynatıcı noktaları örtmesin.
+                Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items.indices.forEach { i ->
