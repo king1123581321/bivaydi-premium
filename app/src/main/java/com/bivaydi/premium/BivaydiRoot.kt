@@ -564,6 +564,9 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             else -> { com.bivaydi.premium.feature.media.web.BrowserRequests.open(); selected = "browser" }
         }
     }
+    // Başka ekrandan tarayıcı isteği (ör. Film & Dizi'deki resmî platform kutucukları) → tarayıcı sekmesine geç.
+    val browserPending by com.bivaydi.premium.feature.media.web.BrowserRequests.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(browserPending) { if (browserPending != null && selected != "browser") selected = "browser" }
     // İçerik "Tam ekran" (Medya web / tarayıcı): dock, araç çubuğu ve üst noktalar çekilir. Ekran değişince kapanır.
     val contentFull by com.bivaydi.premium.core.ui.ContentFullScreen.active.collectAsStateWithLifecycle()
     val webFull = contentFull && !split.active && (selected == "media" || selected == "browser")

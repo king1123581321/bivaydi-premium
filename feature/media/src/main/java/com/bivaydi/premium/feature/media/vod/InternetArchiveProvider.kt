@@ -1,6 +1,9 @@
 package com.bivaydi.premium.feature.media.vod
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -14,13 +17,31 @@ import java.util.concurrent.ConcurrentHashMap
 class InternetArchiveProvider(
     override val config: VodSourceConfig,
     private val http: HttpFetcher,
-    private val rows: Int = 150,
+    private val rows: Int = 250,
+    private val shelves: List<ArchiveShelf> = SHELVES,
 ) : VodProvider {
 
     private val resolved = ConcurrentHashMap<String, ArchiveFiles>()
 
+    /**
+     * Ana koleksiyon (feature_films) + tematik raflar (sessiz sinema, klasik çizgi film, kara film, bilim kurgu/korku, belgesel)
+     * paralel çekilir; her raf kendi tür ipuçlarını ekler. Bir raf düşerse diğerleri yine gelir; hepsi düşerse hata fırlar.
+     * Aynı kimlik birden çok rafta çıkarsa türler birleştirilir. Lisans süzgeci her sorguda ve kodda ayrıca uygulanır.
+     */
     override suspend fun catalog(): List<VodItem> = withContext(Dispatchers.IO) {
-        parseSearch(http.get(searchUrl(DEFAULT_QUERY, rows), JSON_HEADERS), config.id)
+        val all = listOf(ArchiveShelf(DEFAULT_QUERY, rows)) + shelves
+        val results = coroutineScope {
+            all.map { shelf ->
+                async {
+                    runCatching {
+                        parseSearch(http.get(searchUrl(shelf.query, shelf.rows), JSON_HEADERS), config.id)
+                            .map { if (shelf.genres.isEmpty()) it else it.copy(genres = (it.genres + shelf.genres).distinct()) }
+                    }
+                }
+            }.awaitAll()
+        }
+        if (results.all { it.isFailure }) throw results.first().exceptionOrNull()!!
+        mergeShelves(results.mapNotNull { it.getOrNull() })
     }
 
     override suspend fun streamUrls(item: VodItem, episode: VodEpisode?): List<VodStream> {
@@ -62,6 +83,16 @@ class InternetArchiveProvider(
         files?.also { resolved[cacheKey] = it }
     }
 
+    /** Lisans süzgeçli aramayla ilk uygun kimlik (küratörlü öğelere afiş/kimlik bulmak için). */
+    suspend fun findIdentifier(query: String): String? = withContext(Dispatchers.IO) {
+        val q = "($query) AND mediatype:movies AND $LICENSE_CLAUSE"
+        runCatching { parseSearch(http.get(searchUrl(q, 3), JSON_HEADERS), config.id) }.getOrNull()
+            ?.firstNotNullOfOrNull { it.archive?.identifier }
+    }
+
+    /** Tematik raf: Archive sorgusu (lisans süzgeci dahil), satır sayısı ve eklenecek tür ipuçları. */
+    data class ArchiveShelf(val query: String, val rows: Int, val genres: List<VodGenre> = emptyList())
+
     /** Çözülmüş Archive kaydı. [licensed] = metadata'daki licenseurl kamu malı/CC (ya da arama zaten süzdü). */
     data class ArchiveFiles(
         val identifier: String,
@@ -76,6 +107,30 @@ class InternetArchiveProvider(
         private val JSON_HEADERS = mapOf("Accept" to "application/json")
         const val LICENSE_CLAUSE = "(licenseurl:*publicdomain* OR licenseurl:*creativecommons*)"
         const val DEFAULT_QUERY = "collection:(feature_films) AND mediatype:(movies) AND $LICENSE_CLAUSE"
+
+        private fun shelf(collection: String, rows: Int, vararg genres: VodGenre) =
+            ArchiveShelf("collection:($collection) AND mediatype:(movies) AND $LICENSE_CLAUSE", rows, genres.toList())
+
+        /** Ek raflar (Internet Archive koleksiyonları). */
+        val SHELVES: List<ArchiveShelf> = listOf(
+            shelf("silent_films", 100, VodGenre.KLASIK),
+            shelf("classic_cartoons", 100, VodGenre.ANIMASYON, VodGenre.AILE),
+            shelf("Film_Noir", 80, VodGenre.SUC, VodGenre.GERILIM, VodGenre.KLASIK),
+            shelf("SciFi_Horror", 80, VodGenre.BILIM_KURGU, VodGenre.KORKU),
+            shelf("documentaries", 80, VodGenre.BELGESEL),
+            shelf("comedy_films", 60, VodGenre.KOMEDI),
+            shelf("Western_Movies", 60, VodGenre.WESTERN),
+        )
+
+        /** Raf sonuçlarını kimliğe göre birleştirir (ilk geliş sırası korunur, türler birleşir). */
+        fun mergeShelves(lists: List<List<VodItem>>): List<VodItem> {
+            val out = LinkedHashMap<String, VodItem>()
+            for (list in lists) for (v in list) {
+                val prev = out[v.id]
+                out[v.id] = if (prev == null) v else prev.copy(genres = (prev.genres + v.genres).distinct())
+            }
+            return out.values.toList()
+        }
         private val FIELDS = listOf(
             "identifier", "title", "year", "date", "description", "subject", "licenseurl", "downloads", "addeddate", "runtime", "creator",
         )

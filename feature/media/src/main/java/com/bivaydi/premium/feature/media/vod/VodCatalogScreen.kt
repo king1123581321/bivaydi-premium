@@ -190,6 +190,7 @@ fun VodCatalogScreen(
                         )
                     }
                 }
+                item(key = "free-platforms") { FreePlatformRow(cardW) }
                 items(rows, key = { it.id }) { row ->
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
@@ -217,7 +218,7 @@ fun VodCatalogScreen(
                 }
                 item(key = "legal") {
                     Text(
-                        "Yalnız kamu malı / açık lisanslı yapımlar ve kendi sunucularınız. Üst veri: Internet Archive" +
+                        "Yalnız kamu malı / açık lisanslı yapımlar, kendi sunucularınız ve resmî ücretsiz platformlar. Üst veri: Internet Archive" +
                             (if (controller.repository.tmdbKey.value.isNotBlank()) " · TMDB (TMDB onayı/sertifikası yoktur)" else "") + ".",
                         style = textStyle(14.sp, FontWeight.Medium, VodTheme.Tertiary),
                         modifier = Modifier.padding(horizontal = 24.dp),
@@ -307,6 +308,39 @@ private fun HeroBanner(
                                 .background(if (i == safe) Color.White else Color.White.copy(alpha = 0.35f)),
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+
+/** Resmî ücretsiz platformlar (Türk dizileri): uygulama içi tarayıcıda platformun kendi sitesini açar. */
+@Composable
+private fun FreePlatformRow(cardW: androidx.compose.ui.unit.Dp) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp)) {
+            Text("Türk Dizileri · Resmî Ücretsiz Platformlar", style = textStyle(22.sp, FontWeight.Bold, VodTheme.Label))
+            Text(
+                "Kanalların kendi sitelerinde ücretsiz yayınladığı bölümler · uygulama içinde tam sayfa açılır",
+                style = textStyle(14.sp, FontWeight.Medium, VodTheme.Tertiary),
+            )
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            items(FreePlatforms.ALL, key = { it.url }) { p ->
+                val c = Color(p.color)
+                Column(
+                    Modifier.width(cardW * 1.4f).height(128.dp).clip(RoundedCornerShape(18.dp))
+                        .background(Brush.linearGradient(listOf(c, c.copy(alpha = 0.55f), Color(0xFF14161B))))
+                        .clickable { com.bivaydi.premium.feature.media.web.BrowserRequests.open(p.url) }
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(p.name, style = textStyle(26.sp, FontWeight.Bold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.note, style = textStyle(14.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f)), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -99,7 +99,7 @@ object VodRows {
         VodGenre.AILE, VodGenre.WESTERN, VodGenre.MUZIK, VodGenre.SAVAS, VodGenre.TARIH,
     )
     private const val MIN_GENRE = 3
-    private const val ROW_MAX = 30
+    private const val ROW_MAX = 40
 
     /**
      * Kaynaklar arası tekilleştirme: aynı ad+yıl tek kart olur; ilk gelen (kaynak önceliği) kalır, eksik alanları diğerlerinden
