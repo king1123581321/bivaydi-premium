@@ -185,12 +185,13 @@ class SurroundSceneBuilder(
         detections.asSequence()
             .filter { it.score >= minScore }
             .mapNotNull { d ->
+                val kind = kindOf(d.cls) ?: return@mapNotNull null
                 val dist = d.distanceM ?: return@mapNotNull null
                 if (!dist.isFinite() || dist < 1f || dist > maxDistanceM) return@mapNotNull null
                 val lateral = ((d.box.centerX - 0.5f) * dist * hfovK).coerceIn(-12f, 12f)
                 Tagged(
                     SceneObject(
-                        kind = kindOf(d.cls),
+                        kind = kind,
                         distanceM = dist,
                         lateralM = lateral,
                         inOurLane = d.aheadInLane || abs(lateral) < SurroundScene.DEFAULT_LANE_WIDTH_M * 0.35f,
@@ -267,12 +268,13 @@ class SurroundSceneBuilder(
     }
 
     companion object {
-        fun kindOf(c: VehicleClass): SceneObjectKind = when (c) {
+        fun kindOf(c: VehicleClass): SceneObjectKind? = when (c) {
             VehicleClass.CAR -> SceneObjectKind.CAR
             VehicleClass.MOTORCYCLE -> SceneObjectKind.MOTORCYCLE
             VehicleClass.BUS, VehicleClass.TRUCK -> SceneObjectKind.HEAVY
             VehicleClass.PERSON -> SceneObjectKind.PEDESTRIAN
             VehicleClass.BICYCLE -> SceneObjectKind.BICYCLE
+            else -> null // hayvan vb.: yalnız nöbetçide kullanılır, sahnede çizilmez
         }
     }
 }
