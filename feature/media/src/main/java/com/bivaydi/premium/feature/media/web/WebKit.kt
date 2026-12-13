@@ -314,7 +314,7 @@ private fun DesktopToggle(compact: Boolean) {
     val t = rememberButtonTokens(if (on) ButtonRole.Primary else ButtonRole.Secondary)
     Row(
         Modifier.height(WebPageTokens.ButtonSize)
-            .styledButton(if (on) ButtonRole.Primary else ButtonRole.Secondary, RoundedCornerShape(50)) { WebDesktop.set(ctx, !on) }
+            .styledButton(if (on) ButtonRole.Primary else ButtonRole.Secondary, RoundedCornerShape(50), onClick = { WebDesktop.set(ctx, !on) })
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
