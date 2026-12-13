@@ -186,7 +186,7 @@ class AutomationActions(private val app: Application, private val c: AppContaine
         val ll = when (p.ref) {
             PlaceSpec.HOME -> SavedPlace.parse(c.settings.homePlace.value)?.let { it.latitude to it.longitude }
             PlaceSpec.WORK -> SavedPlace.parse(c.settings.workPlace.value)?.let { it.latitude to it.longitude }
-            else -> if (p.lat != null && p.lon != null) p.lat to p.lon else null
+            else -> { val la = p.lat; val lo = p.lon; if (la != null && lo != null) la to lo else null }
         } ?: return fail("${p.label} kayıtlı değil")
         RouteInbox.submit(RouteRequest(ll.first, ll.second, p.label))
         bringToFront("navigation")

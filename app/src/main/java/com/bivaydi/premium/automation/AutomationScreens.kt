@@ -576,7 +576,7 @@ private fun ActionEditor(a: Action, set: (Action) -> Unit) {
             Choice("Ses", opts, if (a.file != null) null else a.tone, { it?.label ?: "Yerel dosya" }) { t ->
                 set(if (t == null) Action.Sound(null, a.file ?: "/sdcard/Music/") else Action.Sound(t, null))
             }
-            if (a.file != null) TextFieldRow("Dosya", a.file, "/sdcard/Music/ses.mp3") { set(a.copy(file = it.trim())) }
+            a.file?.let { f -> TextFieldRow("Dosya", f, "/sdcard/Music/ses.mp3") { set(a.copy(file = it.trim())) } }
         }
         is Action.Media -> Choice("Komut", MediaCommand.entries, a.command, { it.label }) { set(a.copy(command = it)) }
         is Action.OpenMusic -> Choice("Uygulama", MusicApp.entries, a.app, { it.label }) { set(a.copy(app = it)) }
