@@ -113,6 +113,58 @@ object FullScreen {
         _status.value = s
     }
 
+    /**
+     * Sınama sürüyor: [probeNavigationBar] çubuğu bilerek göstermeyi isterken MainActivity'nin "yeniden gizle"
+     * bekçisi araya girmesin.
+     */
+    @Volatile var probing: Boolean = false
+        private set
+
+    /** Sınama sonucu: gezinme çubuğu, biz GÖSTER dediğimiz hâlde görünmedi mi (= sistem zorla gizliyor ya da hiç yok). */
+    data class BarProbe(
+        val navigationVisible: Boolean,
+        /** Gezinme çubuğunun kapladığı kenar (px; alt/sol/sağdan en büyüğü). */
+        val navigationInsetPx: Int,
+        val windowHeight: Int,
+        val displayHeight: Int,
+    ) {
+        val hiddenDespiteShow: Boolean get() = !navigationVisible && navigationInsetPx == 0
+        fun describe(): String =
+            "gezinme çubuğu ${if (navigationVisible) "görünür" else "gizli"}, kenar payı $navigationInsetPx px, " +
+                "pencere ${windowHeight}px / ekran ${displayHeight}px"
+    }
+
+    /**
+     * Gerçek etkiyi ölç (yalnız kendi penceremiz; ana iş parçacığı): gezinme çubuğunu GÖSTERmeyi iste, [delayMs] bekle,
+     * görünür mü bak, sonra tam ekran ayarını geri uygula. Sistem ayarı ("Her yerde") çalışıyorsa çubuk yine gizli kalır.
+     * Etkinlik bölünmüş pencerede ya da ölçülemiyorsa null.
+     */
+    fun probeNavigationBar(activity: Activity, delayMs: Long = 1_200L, onResult: (BarProbe?) -> Unit) {
+        val window = activity.window
+        if (window == null || activity.isInMultiWindowMode || probing) { onResult(null); return }
+        val decor = window.decorView
+        probing = true
+        runCatching { WindowCompat.getInsetsController(window, decor).show(WindowInsetsCompat.Type.navigationBars()) }
+        decor.postDelayed({
+            val result = runCatching {
+                val insets = ViewCompat.getRootWindowInsets(decor) ?: return@runCatching null
+                val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+                val dm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                activity.windowManager.defaultDisplay.getRealMetrics(dm)
+                BarProbe(
+                    navigationVisible = insets.isVisible(WindowInsetsCompat.Type.navigationBars()),
+                    navigationInsetPx = maxOf(nav.bottom, nav.left, nav.right),
+                    windowHeight = decor.height,
+                    displayHeight = dm.heightPixels,
+                )
+            }.getOrNull()
+            probing = false
+            if (!activity.isFinishing && !activity.isDestroyed) runCatching { apply(window, _enabled.value) }
+            onResult(result)
+        }, delayMs)
+    }
+
     /** Diyalog pencereleri kendi çubuk durumunu taşır: tam ekran açıksa onlarda da gizle. */
     fun hideBarsIn(window: Window) {
         val c = WindowCompat.getInsetsController(window, window.decorView)

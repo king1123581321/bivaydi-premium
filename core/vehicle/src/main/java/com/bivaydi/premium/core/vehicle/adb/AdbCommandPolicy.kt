@@ -46,7 +46,13 @@ class AdbCommandPolicy(
             "settings" -> when {
                 t.size == 4 && t[1] == "get" && t[2] == "global" && t[3] in AnimationScales.KEYS -> Verdict.Allowed
                 t.size == 5 && t[1] == "put" && t[2] == "global" && t[3] in AnimationScales.KEYS && isScale(t[4]) -> Verdict.Allowed
-                else -> reject("settings: yalnız animasyon ölçekleri")
+                // "Aracın kontrol çubuğunu gizle → Her yerde (deneysel)": yalnız geri alınabilir değerler (SystemBarKeys).
+                command == SystemBarKeys.GET_POLICY || command == SystemBarKeys.PUT_POLICY ||
+                    command == SystemBarKeys.DELETE_POLICY -> Verdict.Allowed
+                t.size == 3 && t[1] == "list" && t[2] in SystemBarKeys.NAMESPACES -> Verdict.Allowed
+                t.size == 4 && t[1] == "get" && t[2] in SystemBarKeys.NAMESPACES && SystemBarKeys.isCandidateKey(t[3]) -> Verdict.Allowed
+                t.size == 5 && t[1] == "put" && t[2] in SystemBarKeys.NAMESPACES && SystemBarKeys.isCandidate(t[3], t[4]) -> Verdict.Allowed
+                else -> reject("settings: yalnız animasyon ölçekleri ve sistem çubuğu ayarları")
             }
             "am" -> when {
                 t.size != 3 || t[1] != "kill" -> reject("am: yalnız 'am kill <paket>'")

@@ -712,8 +712,9 @@ private fun NavCard(
         if (!s.nav.fromCarPlay) {
             val shape = RoundedCornerShape(m.innerCorner)
             Row(
-                Modifier.fillMaxWidth().height(m.secondaryTarget).clip(shape).background(p.surfaceElevated).border(1.dp, p.border, shape)
-                    .clickable(onClick = onCancelRoute),
+                // Tuş stili sisteminden (basma 0.96 + parlaklık); elle çizilmiş yüzey yok.
+                Modifier.fillMaxWidth().height(m.secondaryTarget)
+                    .styledButton(com.bivaydi.premium.core.ui.ButtonRole.Secondary, shape, onCancelRoute),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             ) {
@@ -842,8 +843,9 @@ private fun CockpitDock(
         ) {
             val shape = RoundedCornerShape(m.innerCorner)
             Row(
-                Modifier.height(TouchTarget).clip(shape).background(p.surfaceElevated).border(1.dp, p.border, shape)
-                    .clickable { CockpitLaunchers.openClimate(ctx, climatePackage) }.padding(horizontal = 20.dp),
+                Modifier.height(TouchTarget)
+                    .styledButton(com.bivaydi.premium.core.ui.ButtonRole.Secondary, shape, { CockpitLaunchers.openClimate(ctx, climatePackage) })
+                    .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(Icons.Rounded.AcUnit, null, tint = p.teal, modifier = Modifier.size(26.dp))

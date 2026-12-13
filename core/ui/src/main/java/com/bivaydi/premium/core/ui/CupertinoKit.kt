@@ -92,7 +92,7 @@ fun SubPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalApplePalette.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.S2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
                 Row(
@@ -106,12 +106,19 @@ fun SubPage(
             Box(Modifier.weight(1f))
             if (trailing != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), content = trailing)
         }
-        Text(title, style = displayNumber(40.sp, FontWeight.SemiBold, p.label).copy(fontFeatureSettings = null))
+        Text(title, style = TypeScale.largeTitle(p.label).copy(fontFeatureSettings = null), maxLines = 1)
         content()
     }
 }
 
-/** Inset-grouped bölüm. */
+/** iOS Ayarlar gruplu liste ölçüleri (8dp ızgara; satır ≥ [TouchTarget]). */
+object GroupedTokens {
+    val RowPadH: Dp = Space.S3
+    /** Dikey iç boşluk; yükseklik zaten ≥64dp ([TouchTarget]) tutulur. */
+    val RowPadV: Dp = Space.S1 + Space.Half
+}
+
+/** Inset-grouped bölüm: Liquid Glass "normal" cam, [Radius.Group] sürekli köşe. */
 @Composable
 fun GroupedSection(
     header: String? = null,
@@ -122,11 +129,11 @@ fun GroupedSection(
     val p = LocalApplePalette.current
     Column(modifier) {
         if (header != null) {
-            Text(header.uppercase(), style = eyebrow(MinLabelSize, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
+            Text(header.uppercase(), style = eyebrow(TypeScale.Eyebrow, p.secondaryLabel), modifier = Modifier.padding(start = GroupedTokens.RowPadH, bottom = Space.S1))
         }
-        Column(Modifier.fillMaxWidth().appleMaterial(p, 22.dp), content = content)
+        Column(Modifier.fillMaxWidth().appleMaterial(p, Radius.Group), content = content)
         if (footer != null) {
-            Text(footer, style = textStyle(MinLabelSize, FontWeight.Normal, p.secondaryLabel), modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp))
+            Text(footer, style = TypeScale.footnote(p.secondaryLabel), modifier = Modifier.padding(start = GroupedTokens.RowPadH, end = GroupedTokens.RowPadH, top = Space.S1))
         }
     }
 }
@@ -147,21 +154,27 @@ fun GroupedRow(
     Column {
         Row(
             Modifier.fillMaxWidth()
+                .heightIn(min = TouchTarget)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = GroupedTokens.RowPadH, vertical = GroupedTokens.RowPadV),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.S2),
         ) {
-            if (icon != null) IconTile(icon, iconTint ?: p.blue, 34.dp)
+            if (icon != null) IconTile(icon, iconTint ?: p.blue, IconSize.TileRow)
             Column(Modifier.weight(1f)) {
-                Text(title, style = textStyle(17.sp, FontWeight.Medium, p.label), maxLines = 1)
-                if (subtitle != null) Text(subtitle, style = textStyle(14.sp, FontWeight.Normal, p.secondaryLabel), maxLines = 2)
+                Text(title, style = textStyle(TypeScale.Headline, FontWeight.Medium, p.label), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = TypeScale.footnote(p.secondaryLabel), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            if (value != null) Text(value, style = textStyle(16.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
+            if (value != null) Text(value, style = textStyle(TypeScale.Callout, FontWeight.Medium, p.secondaryLabel), maxLines = 1)
             if (trailing != null) trailing()
-            else if (onClick != null) Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel)
+            else if (onClick != null) Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel, modifier = Modifier.size(IconSize.Row))
         }
-        if (divider) Box(Modifier.fillMaxWidth().padding(start = if (icon != null) 66.dp else 18.dp).height(1.dp).background(p.separator))
+        // iOS: ayraç metnin başladığı yerden başlar (simge varsa simgenin sağından).
+        if (divider) Box(
+            Modifier.fillMaxWidth()
+                .padding(start = if (icon != null) GroupedTokens.RowPadH + IconSize.TileRow + Space.S2 else GroupedTokens.RowPadH)
+                .height(1.dp).background(p.separator),
+        )
     }
 }
 

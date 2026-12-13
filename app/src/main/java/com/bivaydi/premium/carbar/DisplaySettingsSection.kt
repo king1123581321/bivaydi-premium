@@ -2,7 +2,6 @@ package com.bivaydi.premium.carbar
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.runtime.Composable
@@ -40,14 +39,11 @@ fun DisplaySettingsSection(settings: AppSettings) {
     GroupedSection(
         header = "Ekran ve araç çubuğu",
         footer = "$CarBarHonestyText Dış sıcaklık hava durumu servisinden gelir (araç sensörü değil); kabin sıcaklığı " +
-            "okunamadığı için klima öğesi simgeyle görünür. Çubuğa basılı tutarak da düzenleyebilirsiniz.",
+            "okunamadığı için klima öğesi simgeyle görünür. Çubuğa basılı tutarak da düzenleyebilirsiniz. " +
+            systemBarFooter(everywhereVisible = true),
     ) {
-        GroupedRow(
-            "Tam ekran",
-            subtitle = if (immersive) status.text else FullScreenStatus.Off.text,
-            icon = Icons.Rounded.Fullscreen, iconTint = p.blue,
-            trailing = { CupertinoSwitch(immersive, settings::setImmersive) },
-        )
+        // "Aracın kontrol çubuğunu gizle: Kapalı / Yalnız bivaydi'de / Her yerde (deneysel)" (eski "Tam ekran" anahtarı).
+        SystemBarModeRows(settings)
         if (blocked) {
             GroupedRow(
                 "Araç kendi çubuklarını gizlemeye izin vermiyor",

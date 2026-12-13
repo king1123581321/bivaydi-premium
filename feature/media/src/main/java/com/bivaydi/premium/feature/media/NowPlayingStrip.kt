@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.LocalCarMetrics
+import com.bivaydi.premium.core.ui.NowPlayingTokens
 import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.TouchTarget
@@ -65,15 +68,21 @@ fun NowPlayingStrip(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = 
     val artImage = remember(art) { art?.let { runCatching { it.asImageBitmap() }.getOrNull() } }
     val playing = s?.playing == true
 
-    Row(
+    BoxWithConstraints(
         modifier.appleMaterial(p, m.cardCorner)
             .then(if (onOpenMedia != null) Modifier.clickable(onClick = onOpenMedia) else Modifier)
             .padding(horizontal = m.gutter, vertical = 10.dp),
+    ) {
+    // 2026-12: dar hücrede (widget 2×1) metin sıkışmasın — kapak en çok [NowPlayingTokens.StripArtMax], "Erişim ver"
+    // kapsülü ve ileri/geri gizlenir (karta dokununca Medya ekranındaki ayrıntılı kart açılır); yalnız Oynat kalır.
+    val narrow = maxWidth < NowPlayingTokens.StripFullMinWidth
+    Row(
+        Modifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(m.gutter),
     ) {
         Box(
-            Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(m.innerCorner - 4.dp))
+            Modifier.heightIn(max = NowPlayingTokens.StripArtMax).fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(m.innerCorner - 4.dp))
                 .background(if (s != null) Brush.linearGradient(listOf(p.pink, p.indigo, p.blue)) else Brush.linearGradient(listOf(p.fill, p.fill))),
             contentAlignment = Alignment.Center,
         ) {
@@ -87,21 +96,22 @@ fun NowPlayingStrip(modifier: Modifier = Modifier, onOpenMedia: (() -> Unit)? = 
             SourceRow(s, hasAccess = true, showLink = false, labelSize = m.labelSize)
             val (title, body) = if (s != null) s.title to s.artist else idleTexts(hasAccess, spotify, long = false)
             Text(title, style = m.titleStyle(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(body.ifBlank { " " }, style = m.secondaryStyle(p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(body.ifBlank { " " }, style = m.secondaryStyle(p.secondaryLabel), maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis)
         }
         if (needsAccessCta) {
-            PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true, modifier = Modifier.height(m.secondaryTarget))
+            if (!narrow) PillButton("Erişim ver", { NowPlaying.openAccessSettings(ctx) }, primary = true, modifier = Modifier.height(m.secondaryTarget))
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = m.secondaryTarget)
+                if (!narrow) RoundIconButton(Icons.Rounded.SkipPrevious, "Önceki", { NowPlaying.previous() }, size = m.secondaryTarget)
                 RoundIconButton(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     if (playing) "Duraklat" else "Oynat",
                     { NowPlaying.playPause() },
                     size = TouchTarget, filled = true,
                 )
-                RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = m.secondaryTarget)
+                if (!narrow) RoundIconButton(Icons.Rounded.SkipNext, "Sonraki", { NowPlaying.next() }, size = m.secondaryTarget)
             }
         }
+    }
     }
 }

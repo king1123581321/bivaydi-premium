@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.CupertinoSlider
 import com.bivaydi.premium.core.ui.textStyle
+import com.bivaydi.premium.core.ui.glass
 import com.bivaydi.premium.core.ui.MinLabelSize
 import com.bivaydi.premium.core.ui.PaneTokens
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,22 +67,24 @@ import kotlinx.coroutines.delay
 
 /** tvOS koyu cam belirteçleri (IPTV katmanları; gece/gündüz fark etmeksizin video üstünde koyu). */
 internal object IptvGlass {
-    val Fill = Color(0xB8141720)
-    val FillStrong = Color(0xE6141720)
-    val Edge = Color(0x24FFFFFF)
-    val Label = Color(0xFFF5F5F7)
-    val Secondary = Color(0xB3EBEBF5)
+    // 2026-12 yenileme: TV/Film ekranları ortak katmanlı koyu sistemden (CarTokens) beslenir; ayrı renk ailesi yok.
+    val Fill = com.bivaydi.premium.core.ui.CarTokens.SurfaceCard.copy(alpha = 0.72f)
+    val FillStrong = com.bivaydi.premium.core.ui.CarTokens.SurfaceCard.copy(alpha = 0.90f)
+    val Edge = com.bivaydi.premium.core.ui.CarTokens.BorderSubtle
+    val Label = com.bivaydi.premium.core.ui.CarTokens.TextPrimary
+    val Secondary = com.bivaydi.premium.core.ui.CarTokens.TextSecondary
     val Tertiary = Color(0x66EBEBF5)
-    val Accent = Color(0xFF0A84FF)
+    val Accent = com.bivaydi.premium.core.ui.CarTokens.AccentPrimary
     val Star = Color(0xFFFFD60A)
-    val Warn = Color(0xFFFF9F0A)
+    val Warn = com.bivaydi.premium.core.ui.CarTokens.AccentWarning
 }
 
-/** Cam katman: yarı saydam koyu dolgu + ince açık kenar (bulanıklık API 31+'da; minSdk 29 → düz cam). */
-internal fun Modifier.iptvGlass(corner: Dp, strong: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(corner)
-    return this.clip(shape).background(if (strong) IptvGlass.FillStrong else IptvGlass.Fill).border(1.dp, IptvGlass.Edge, shape)
-}
+/** Cam katman: ortak Liquid Glass ([com.bivaydi.premium.core.ui.glass]) — video üstünde "berrak", panelde "kalın". */
+internal fun Modifier.iptvGlass(corner: Dp, strong: Boolean = false): Modifier = glass(
+    com.bivaydi.premium.core.ui.ApplePalette.Dark, corner,
+    if (strong) com.bivaydi.premium.core.ui.GlassLevel.Thick else com.bivaydi.premium.core.ui.GlassLevel.Clear,
+    fill = if (strong) IptvGlass.FillStrong else IptvGlass.Fill,
+)
 
 /** Sürüş güvenliği: koşul [DrivingSafetyPolicy]'de (Tüm sürüş kilitlerini kaldır anahtarı da orada). Burada değiştirilmez. */
 fun iptvVideoAllowed(state: VehicleState): Boolean = DrivingSafetyPolicy.isVideoAllowed(

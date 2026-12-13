@@ -1,8 +1,6 @@
 package com.bivaydi.premium.feature.media.vod
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,8 +48,8 @@ import com.bivaydi.premium.feature.media.iptv.IptvGlass
 
 /** Apple TV+ koyu sahne belirteçleri. */
 internal object VodTheme {
-    val Background = Color(0xFF07080B)
-    val Card = Color(0xFF161922)
+    val Background = com.bivaydi.premium.core.ui.CarTokens.BackgroundPrimary
+    val Card = com.bivaydi.premium.core.ui.CarTokens.SurfaceCard
     val Label = IptvGlass.Label
     val Secondary = IptvGlass.Secondary
     val Tertiary = IptvGlass.Tertiary
@@ -97,7 +95,7 @@ internal fun Modifier.springClick(onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        if (pressed) 0.95f else 1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow), label = "press",
+        if (pressed) com.bivaydi.premium.core.ui.Motion.PressedScale else 1f, com.bivaydi.premium.core.ui.Motion.press(), label = "press",
     )
     return this.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = src, indication = null, onClick = onClick)
 }

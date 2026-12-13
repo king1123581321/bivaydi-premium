@@ -95,7 +95,16 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // Compose kararlılık yapılandırması (core:vehicle modelleri) + isteğe bağlı derleyici raporları (-PcomposeReports).
+        val composePlugin = "plugin:androidx.compose.compiler.plugins.kotlin"
+        freeCompilerArgs += listOf("-P", "$composePlugin:stabilityConfigurationPath=${rootProject.file("compose_stability.conf").absolutePath}")
+        if (project.hasProperty("composeReports")) {
+            val out = project.layout.buildDirectory.dir("compose").get().asFile.absolutePath
+            freeCompilerArgs += listOf("-P", "$composePlugin:reportsDestination=$out", "-P", "$composePlugin:metricsDestination=$out")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get() }
     packaging {
@@ -118,6 +127,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.service)
+    // Baseline Profile (src/main/baseline-prof.txt): ilk açılış ve ana ekran/dock/kadran yolları JIT beklemeden derlenir.
+    implementation(libs.androidx.profileinstaller)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
 

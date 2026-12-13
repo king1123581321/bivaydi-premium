@@ -62,6 +62,10 @@ import com.bivaydi.premium.core.ui.StatusDot
 import com.bivaydi.premium.core.ui.TouchTarget
 import com.bivaydi.premium.core.ui.VoiceOrb
 import com.bivaydi.premium.core.ui.appleMaterial
+import com.bivaydi.premium.core.ui.IconSize
+import com.bivaydi.premium.core.ui.Radius
+import com.bivaydi.premium.core.ui.Space
+import com.bivaydi.premium.core.ui.TypeScale
 import com.bivaydi.premium.core.ui.displayNumber
 import com.bivaydi.premium.core.ui.eyebrow
 import com.bivaydi.premium.core.ui.textStyle
@@ -293,7 +297,7 @@ fun VehicleHubScreen(
         HubTile("devchat", "Geliştiriciye yaz", if (devChatUnread > 0) "$devChatUnread yeni yanıt" else "Sorun, istek, fikir", Icons.Rounded.ChatBubble, p.blue),
     )
     val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->
-        Box(m.appleMaterial(p, 40.dp)) {
+        Box(m.appleMaterial(p, Radius.Panel)) {
             CarStage(paintArgb, p.dark, Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.62f else 0.55f).align(Alignment.CenterEnd).padding(16.dp))
             Column(
                 Modifier.fillMaxHeight().fillMaxWidth(if (wide) 0.42f else 0.52f).padding(horizontal = 32.dp, vertical = 24.dp),
@@ -332,7 +336,7 @@ fun VehicleHubScreen(
 
     val tile: @Composable (HubTile, Modifier) -> Unit = { t, m ->
         Row(
-            m.appleMaterial(p, 32.dp)
+            m.appleMaterial(p, Radius.Card)
                 .clickable {
                     when (t.id) {
                         "edit" -> onEditHome()
@@ -341,16 +345,17 @@ fun VehicleHubScreen(
                         else -> onOpen(t.id)
                     }
                 }
-                .padding(horizontal = 22.dp),
+                .padding(horizontal = Space.S2),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(Space.S2),
         ) {
-            IconTile(t.icon, t.tint, 52.dp)
+            // 2026-12: 4 sütunda başlık kesilmesin diye ok (›) kaldırıldı (döşemenin tamamı dokunulur, iOS widget dili);
+            // başlık Headline 17sp, alt yazı 2 satıra kadar.
+            IconTile(t.icon, t.tint, IconSize.Tile)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(t.title, style = textStyle(20.sp, FontWeight.SemiBold, p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(t.subtitle, style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.title, style = TypeScale.headline(p.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.subtitle, style = TypeScale.footnote(p.secondaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.Rounded.ChevronRight, null, tint = p.tertiaryLabel)
         }
     }
 

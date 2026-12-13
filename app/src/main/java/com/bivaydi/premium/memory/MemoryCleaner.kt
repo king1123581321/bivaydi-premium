@@ -117,7 +117,7 @@ class MemoryCleaner private constructor(private val app: Context) {
             delay(20_000) // açılışın ilk saniyelerini rahat bırak
             while (isActive) {
                 runCatching { autoTick() }
-                delay(60_000)
+                delay(com.bivaydi.premium.core.vehicle.perf.RuntimePace.scaled(60_000L, maxFactor = 3))
             }
         }
     }

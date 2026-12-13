@@ -1,0 +1,74 @@
+# bivaydi premium — el yazımı Baseline Profile (bkz. docs/performance.md)
+# AGP bu dosyayı APK'ya (assets/dexopt/baseline.prof) gömer; androidx.profileinstaller kurulumdan sonra arka planda
+# ART'a verir → aşağıdaki sınıflar/yöntemler ilk açılıştan itibaren JIT beklemeden AOT derlenmiş çalışır.
+# R8 sınıf adlarını değiştirse de AGP kuralları eşleme dosyasıyla yeniden yazar.
+# Biçim: H=sıcak, S=açılışta, P=açılış sonrası; L...; = sınıf. `**` paket dahil her şeyi eşler.
+# Compose/AndroidX kütüphaneleri kendi profillerini zaten getirir; burada yalnız uygulama kodu var.
+
+# ---- Açılış: Application, kapsayıcı, ana etkinlik, tema ----
+HSPLcom/bivaydi/premium/BivaydiApp;->**(**)**
+HSPLcom/bivaydi/premium/AppContainer;->**(**)**
+HSPLcom/bivaydi/premium/AppContainer$**;->**(**)**
+HSPLcom/bivaydi/premium/StartupTimeline;->**(**)**
+HSPLcom/bivaydi/premium/StartupTimelineKt;->**(**)**
+HSPLcom/bivaydi/premium/MainActivity;->**(**)**
+HSPLcom/bivaydi/premium/MainActivity$**;->**(**)**
+HSPLcom/bivaydi/premium/TabRequests;->**(**)**
+HSPLcom/bivaydi/premium/core/vehicle/perf/RuntimePace;->**(**)**
+HSPLcom/bivaydi/premium/core/vehicle/settings/AppSettings;->**(**)**
+HSPLcom/bivaydi/premium/core/vehicle/settings/**;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/DiLinkTheme*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/ThemeConfig*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/FullScreen*;->**(**)**
+
+# ---- Kök kompozisyon, sekmeler, dock ----
+HSPLcom/bivaydi/premium/BivaydiRoot*;->**(**)**
+HSPLcom/bivaydi/premium/Hubs*;->**(**)**
+HSPLcom/bivaydi/premium/LocksOffBadge*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/AdaptiveDiLinkScaffold*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/AppleDesign*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/CupertinoKit*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/ButtonStyles*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/ContinuousShape*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/ContentFullScreen*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/CarBar*;->**(**)**
+HSPLcom/bivaydi/premium/core/ui/CarControlBar*;->**(**)**
+HSPLcom/bivaydi/premium/carbar/**;->**(**)**
+
+# ---- Duvar kâğıdı (ana ekranın ilk karesi) ----
+HSPLcom/bivaydi/premium/core/ui/Wallpaper*;->**(**)**
+
+# ---- Ana ekran düzenleri, kokpit, widget'lar ----
+HSPLcom/bivaydi/premium/feature/launcher/HomeLayouts*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/HomeSlot*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/CarStage*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/DesignKit*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/Weather*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/cockpit/**;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/widgets/**;->**(**)**
+
+# ---- Kadran / gösterge (ana ekran + aracın göstergesi) ----
+HSPLcom/bivaydi/premium/feature/launcher/ClusterDial*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/ClusterDesigns*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/ClusterLayers*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/ClusterNav*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/ClusterTheme*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/CockpitClusters*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/CockpitTelemetry*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/BydClusterWindow*;->**(**)**
+HSPLcom/bivaydi/premium/feature/launcher/ClusterPresentationManager*;->**(**)**
+
+# ---- Uygulama arşivi ----
+HSPLcom/bivaydi/premium/feature/launcher/applibrary/**;->**(**)**
+
+# ---- Medya: Şimdi Çalınıyor ----
+HSPLcom/bivaydi/premium/feature/media/MediaScreen*;->**(**)**
+HSPLcom/bivaydi/premium/feature/media/NowPlaying*;->**(**)**
+HSPLcom/bivaydi/premium/feature/media/SpotifyBridge*;->**(**)**
+HSPLcom/bivaydi/premium/feature/media/SpotifyBroadcast*;->**(**)**
+
+# ---- Araç verisi (her karede okunur) ----
+HSPLcom/bivaydi/premium/core/vehicle/model/**;->**(**)**
+HSPLcom/bivaydi/premium/core/vehicle/VehicleTelemetryRepository*;->**(**)**
+HSPLcom/bivaydi/premium/core/vehicle/GpsTelemetryTracker*;->**(**)**
+HSPLcom/bivaydi/premium/core/vehicle/data/**;->**(**)**

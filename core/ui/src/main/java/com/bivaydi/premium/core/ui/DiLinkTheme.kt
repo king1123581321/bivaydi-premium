@@ -1,9 +1,7 @@
 package com.bivaydi.premium.core.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -120,16 +118,11 @@ val GlassSheenBrush: Brush = Brush.verticalGradient(
 )
 
 /**
- * Cam yüzey (kamera/harita üstü katmanlar): SurfaceCard %82 + 1dp BorderSubtle + squircle köşe.
- * Gölge ve parlama yok; katman ayrımı yalnız parlaklık farkıyla (CarPlay katmanlı sistem).
+ * Cam yüzey (kamera/harita üstü katmanlar): ortak Liquid Glass ([glass], "berrak" seviye) — SurfaceCard %86 dolgu (harita/kamera üstünde ikincil yazı ≥7:1),
+ * üstten aydınlanan 1dp kenar parıltısı, hafif iç gölge. Bulanıklık yok (canlı içerik üstünde kare süresi sabit).
  */
-fun Modifier.liquidGlass(corner: Dp = 28.dp, tint: Color = DiLinkColors.Card, alpha: Float = 0.82f): Modifier {
-    val shape = RoundedCornerShape(corner)
-    return this
-        .clip(shape)
-        .background(tint.copy(alpha = alpha))
-        .border(BorderStroke(1.dp, DiLinkColors.BorderSubtle), shape)
-}
+fun Modifier.liquidGlass(corner: Dp = Radius.Card, tint: Color = DiLinkColors.Card, alpha: Float = 0.86f): Modifier =
+    glass(ApplePalette.Dark, corner, GlassLevel.Clear, fill = tint.copy(alpha = alpha))
 
 /** CarPlay Ultra tarzı cam panel. */
 @Composable

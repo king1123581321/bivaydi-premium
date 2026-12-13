@@ -89,7 +89,7 @@ fun rememberSurroundScene(state: VehicleState, weatherCode: Int?, toggles: Scene
                 ),
                 latestToggles,
             )
-            delay(SCENE_TICK_MS)
+            delay(com.bivaydi.premium.core.vehicle.perf.RuntimePace.thermalScaled(SCENE_TICK_MS)) // ısınmada 5 / 3,3 Hz
         }
     }
     return scene

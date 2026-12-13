@@ -218,29 +218,31 @@ private fun DesignScope.TopRight(
         if (onCockpit != null) {
             Row(
                 Modifier.height(maxOf(52.u, TouchTarget)).styledButton(ButtonRole.Secondary, RoundedCornerShape(50), onCockpit)
-                    .padding(horizontal = 22.u),
+                    .padding(horizontal = 24.u),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.u),
             ) {
                 Icon(Icons.Rounded.Dashboard, null, tint = if (bt.accentContent) p.blue else bt.content, modifier = Modifier.size(24.u))
                 Text("Kokpit", style = textStyle(20.su, FontWeight.SemiBold, bt.content))
             }
         }
+        // 2026-12: üst sağ kapsüllerin hepsi aynı yükseklikte (≥64dp) — önce Park/hava kapsülü daha kısaydı.
+        val chipH = maxOf(52.u, TouchTarget)
         data.weather?.let { w ->
             Row(
-                Modifier.appleMaterial(p, 999.u).padding(horizontal = 22.u, vertical = 12.u),
+                Modifier.height(chipH).appleMaterial(p, chipH / 2).padding(horizontal = 24.u),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.u),
             ) {
                 Icon(weatherIcon(w.code), null, tint = p.label, modifier = Modifier.size(26.u))
                 Text("${w.tempC}°", style = textStyle(22.su, FontWeight.SemiBold, p.label))
             }
         }
-        Text(
-            mode.title, style = textStyle(20.su, FontWeight.SemiBold, p.secondaryLabel),
-            modifier = Modifier.appleMaterial(p, 999.u).padding(horizontal = 20.u, vertical = 13.u),
-        )
+        Box(
+            Modifier.height(chipH).appleMaterial(p, chipH / 2).padding(horizontal = 24.u),
+            contentAlignment = Alignment.Center,
+        ) { Text(mode.title, style = textStyle(20.su, FontWeight.SemiBold, p.secondaryLabel), maxLines = 1) }
         Box(
             // ≥64dp dokunma hedefi (ölçekli tasarımda da)
-            Modifier.size(maxOf(52.u, TouchTarget)).styledButton(ButtonRole.Secondary, CircleShape, onEdit),
+            Modifier.size(chipH).styledButton(ButtonRole.Secondary, CircleShape, onEdit),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.Edit, "Düzenle", tint = bt.content, modifier = Modifier.size(24.u)) }
     }
@@ -254,7 +256,7 @@ private fun DesignScope.Card(
     Box(
         modifier.appleMaterial(p, 36.u, tint)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(26.u),
+            .padding(24.u),
     ) { content() }
 }
 
@@ -317,8 +319,8 @@ private fun DesignScope.TodayCard(p: ApplePalette, data: HomeData, modifier: Mod
             val cost = data.tripCost
             val save = data.tripSavings
             Text(
-                if (cost != null && save != null) "${money(cost)} · benzine göre ${money(save)} tasarruf" else "Maliyet için doğrulanmış enerji verisi gerekli",
-                style = textStyle(18.su, FontWeight.Medium, p.secondaryLabel), maxLines = 2,
+                if (cost != null && save != null) "${money(cost)} · benzine göre ${money(save)} tasarruf" else "Maliyet: enerji verisi bekleniyor",
+                style = textStyle(18.su, FontWeight.Medium, p.secondaryLabel), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -367,13 +369,22 @@ private fun DesignScope.EnergyCard(p: ApplePalette, data: HomeData, modifier: Mo
 private fun DesignScope.RangeHeader(p: ApplePalette, data: HomeData, numberSize: Int) {
     val soc = data.state.socOrNull()
     Column {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.u)) {
-            val rt = data.state.rangeText()
-            Text(rt, style = displayNumber((if (rt == "—") numberSize * 0.5f else numberSize.toFloat()).su, FontWeight.ExtraLight, if (rt == "—") p.tertiaryLabel else p.label))
-            Text("km", style = textStyle((numberSize * 0.24f).su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(bottom = (numberSize * 0.16f).u))
+        val rt = data.state.rangeText()
+        if (rt == "—") {
+            // 2026-12: dev "—— km" + boş çubuk yerine zarif yer tutucu: küçük büyük-harf etiket + açıklayıcı başlık.
+            Text("MENZİL", style = eyebrow(15.su, p.secondaryLabel))
+            Text(
+                "Araç verisi bekleniyor", style = displayNumber((numberSize * 0.26f).su, FontWeight.Light, p.label),
+                maxLines = 1, modifier = Modifier.padding(top = 8.u),
+            )
+        } else {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.u)) {
+                Text(rt, style = displayNumber(numberSize.toFloat().su, FontWeight.ExtraLight, p.label))
+                Text("km", style = textStyle((numberSize * 0.24f).su, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.padding(bottom = (numberSize * 0.16f).u))
+            }
         }
-        Box(Modifier.width(330.u).height(8.u).clip(RoundedCornerShape(4.u)).background(p.fill)) {
-            if (soc != null) Box(Modifier.width((330 * soc / 100f).u).height(8.u).clip(RoundedCornerShape(4.u)).background(if (soc < LOW_SOC) p.orange else p.green))
+        if (soc != null) Box(Modifier.width(330.u).height(8.u).clip(RoundedCornerShape(4.u)).background(p.fill)) {
+            Box(Modifier.width((330 * soc / 100f).u).height(8.u).clip(RoundedCornerShape(4.u)).background(if (soc < LOW_SOC) p.orange else p.green))
         }
         Text(
             soc?.let { "${it.toInt()}% batarya" } ?: if (data.state.isDemo) "Demo · gerçek veri için OverDrive" else "Batarya verisi yok",

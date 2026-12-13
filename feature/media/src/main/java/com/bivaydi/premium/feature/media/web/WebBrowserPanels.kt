@@ -81,7 +81,9 @@ import com.bivaydi.premium.core.ui.ContinuousRoundedShape
 import com.bivaydi.premium.core.ui.CupertinoSwitch
 import com.bivaydi.premium.core.ui.GroupedSection
 import com.bivaydi.premium.core.ui.IconTile
+import com.bivaydi.premium.core.ui.GlassLevel
 import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.glass
 import com.bivaydi.premium.core.ui.MinLabelSize
 import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.ui.RoundIconButton
@@ -306,7 +308,7 @@ internal fun FindBar(state: WebPageState, onDone: () -> Unit, modifier: Modifier
             modifier = Modifier.weight(1f).height(WebPageTokens.BarHeight).focusRequester(focus),
             decorationBox = { inner ->
                 Row(
-                    Modifier.fillMaxSize().clip(shape).background(p.fill).border(1.dp, p.separator, shape).padding(horizontal = 20.dp),
+                    Modifier.fillMaxSize().glass(p, shape, GlassLevel.Regular, fill = p.fill).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.Search, null, tint = p.secondaryLabel, modifier = Modifier.size(22.dp))

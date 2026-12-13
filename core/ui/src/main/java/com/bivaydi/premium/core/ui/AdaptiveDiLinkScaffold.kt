@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -182,11 +180,9 @@ fun AdaptiveDiLinkScaffold(
 
 private const val HOME_ID = "home"
 
-/** Dock zemini: SurfaceCard + 1dp BorderSubtle (gölge yok). */
-private fun Modifier.dockSurface(m: CarLayoutMetrics): Modifier {
-    val shape = RoundedCornerShape(m.cardCorner)
-    return this.clip(shape).background(CarTokens.SurfaceCard).border(1.dp, CarTokens.BorderSubtle, shape)
-}
+/** Dock zemini: Liquid Glass "kalın" cam (gece/gündüz hep koyu katman; aracın çerçevesiyle bütünleşir). */
+private fun Modifier.dockSurface(): Modifier =
+    glass(ApplePalette.Dark, DockTokens.ShellCorner, GlassLevel.Thick, fill = DockTokens.ShellSurface)
 
 private fun networkConnected(label: String) = label.isNotBlank() && label != "—" && label != "Bağlantı yok"
 
@@ -208,7 +204,7 @@ private fun SideDock(
 ) {
     val clock = rememberClockText()
     Column(
-        modifier.dockSurface(m).padding(vertical = m.dockPadding, horizontal = 8.dp),
+        modifier.dockSurface().padding(vertical = m.dockPadding, horizontal = Space.S1),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -218,14 +214,23 @@ private fun SideDock(
             ConnectionDots(networkLabel, socPercent)
             badge?.invoke(true)
         }
-        // Orta: gezinme (≥56dp hedef); kompakt yükseklikte etiketsiz, gerekirse kaydırılır
-        Column(
-            Modifier.weight(1f, fill = false).padding(vertical = 8.dp).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (m.compact) 6.dp else 10.dp),
+        // Orta: gezinme (≥56dp hedef). Etiketler yalnız TÜM öğeler etiketli sığıyorsa gösterilir (CarPlay kenar çubuğu
+        // gibi simge dili); sığmazsa yarım kesik etiket yerine yalnız simgeler. Yine sığmazsa kaydırılır.
+        BoxWithConstraints(
+            Modifier.weight(1f).fillMaxWidth().padding(vertical = Space.S1),
+            contentAlignment = Alignment.Center,
         ) {
-            items.forEach { item ->
-                DockIcon(item, item.id == selectedId, showLabel = !m.compact, m = m, onLongClick = onLongSelect?.let { l -> { l(item.id) } }) { onSelect(item.id) }
+            val gap = if (m.compact) Space.S1 else DockTokens.SideGap
+            val labeledItem = m.secondaryTarget + DockTokens.SideLabelHeight + gap
+            val showLabels = !m.compact && labeledItem * items.size <= maxHeight + gap
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                items.forEach { item ->
+                    DockIcon(item, item.id == selectedId, showLabel = showLabels, m = m, onLongClick = onLongSelect?.let { l -> { l(item.id) } }) { onSelect(item.id) }
+                }
             }
         }
         // Alt: (varsa) dock eki + birincil eylem (64dp, AccentPrimary)
@@ -254,7 +259,7 @@ private fun BottomDock(
 ) {
     val clock = rememberClockText()
     Row(
-        modifier.dockSurface(m).padding(horizontal = m.dockPadding, vertical = 8.dp),
+        modifier.dockSurface().padding(horizontal = m.dockPadding, vertical = Space.S1),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(m.gutter),
     ) {
@@ -300,9 +305,8 @@ private fun FloatingBottomDock(
     badge: (@Composable (Boolean) -> Unit)? = null,
 ) {
     val clock = rememberClockText()
-    val shape = RoundedCornerShape(DockTokens.FloatingCorner)
     BoxWithConstraints(
-        modifier.clip(shape).background(DockTokens.FloatingSurface).border(1.dp, CarTokens.BorderSubtle, shape),
+        modifier.glass(ApplePalette.Dark, DockTokens.FloatingCorner, GlassLevel.Thick, fill = DockTokens.FloatingSurface),
     ) {
         val labels = !m.compact && maxWidth >= DockTokens.LabelMinWidth
         Row(
@@ -423,7 +427,7 @@ private fun DockIcon(
             contentAlignment = Alignment.Center,
         ) {
             if (sel > 0.01f) Box(Modifier.matchParentSize().graphicsLayer { alpha = sel }.styledSurface(ButtonRole.Selected, shape))
-            Icon(item.icon, contentDescription = item.label, tint = fg, modifier = Modifier.size(28.dp))
+            Icon(item.icon, contentDescription = item.label, tint = fg, modifier = Modifier.size(IconSize.Control))
         }
         if (showLabel) {
             Text(

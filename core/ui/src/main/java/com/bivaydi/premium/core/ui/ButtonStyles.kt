@@ -2,12 +2,10 @@ package com.bivaydi.premium.core.ui
 
 import android.content.Context
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -125,7 +123,8 @@ data class ButtonStyleTokens(
     val accentContent: Boolean = true,
 ) {
     companion object {
-        const val PressedScale = 0.94f
+        /** Tek kaynak: [Motion.PressedScale] (0.96). */
+        const val PressedScale = Motion.PressedScale
     }
 }
 
@@ -313,8 +312,8 @@ private val AuroraFill = Color(0xFF15181F)
 /** Aurora kenarının renkleri (paletin sistem renkleri; döngü kapalı). */
 fun auroraColors(p: ApplePalette): List<Color> = listOf(p.indigo, p.pink, p.teal, p.blue, p.indigo)
 
-/** Basma yayı: ~250 ms'de oturur, hafif canlılık (iOS dokunma). */
-private val PressSpring = spring<Float>(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium)
+/** Basma yayı: [Motion.press] (~200 ms, çok hafif canlılık; iOS dokunma). */
+private val PressSpring = Motion.press<Float>()
 
 // ------------------------------------------------------------------ CompositionLocal'ler
 
@@ -373,7 +372,7 @@ fun ButtonStyleTokens.shapeFor(base: Shape): Shape = cornerCap?.let { Continuous
 // ------------------------------------------------------------------ Modifier
 
 /**
- * Stilize tuş yüzeyi + dokunma. Sıra: basma ölçeği (yay, 0.94) → yüzey çizimi (gölge/hale dışarı taşabilir) →
+ * Stilize tuş yüzeyi + dokunma. Sıra: basma ölçeği (yay, [Motion.PressedScale]) → yüzey çizimi (gölge/hale dışarı taşabilir) →
  * şekle kırpma → tıklama (dalga efekti yok; Apple gibi parlaklık örtüsü). [onClick] null → yalnız yüzey (ör. seçili
  * segment kapsülü; tıklamayı kapsayıcı alır — [interactionSource] verilirse basma tepkisi yine çizilir).
  * [enabled] false → %45 opaklık, dokunma yok.

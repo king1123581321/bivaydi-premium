@@ -417,7 +417,10 @@ fun WallpaperBackdrop(
         Crossfade(targetState = bitmap, animationSpec = appleSpring(), label = "wallpaper") { b ->
             if (b != null) {
                 Image(
-                    b, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                    b, contentDescription = null,
+                    // Arşiv: küçük bulanık bitmap büyütülünce kalan basamaklar API 31+'da hafif RenderEffect ile yumuşar
+                    // (statik görüntü; canlı içerik değil). Altında önceden bulanıklaştırılmış bitmap yeterli.
+                    modifier = Modifier.fillMaxSize().then(if (blur) Modifier.staticBlur(WallpaperTokens.LibrarySmoothBlur) else Modifier),
                     contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
                 )
             }

@@ -31,7 +31,8 @@ class ButtonStyleTokensTest {
     @Test fun everyStyleAndRolePressesWithAppleScale() {
         for (s in ButtonStyle.entries) for (r in ButtonRole.entries) for (p in listOf(dark, light)) {
             val t = buttonTokens(s, r, p)
-            assertEquals(0.94f, t.pressedScale, 0.0001f)
+            assertEquals(Motion.PressedScale, t.pressedScale, 0.0001f)
+            assertEquals(0.96f, t.pressedScale, 0.0001f)
             assertEquals(s, t.style)
             assertEquals(r, t.role)
         }

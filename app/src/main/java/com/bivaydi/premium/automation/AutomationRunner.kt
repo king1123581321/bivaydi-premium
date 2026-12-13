@@ -140,7 +140,8 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
                 val r = lock.withLock { engine.onSignals(flows, s) }
                 r.fires.forEach { execute(it.flow, it.reason) }
             }
-            delay(if (needsSignals(flows)) 1_000 else 5_000)
+            // Arka planda / ekran kapalıyken / ısınmada yavaşla (en çok ×3: CarPlay öndeyken de makul tepki).
+            delay(com.bivaydi.premium.core.vehicle.perf.RuntimePace.scaled(if (needsSignals(flows)) 1_000L else 5_000L, maxFactor = 3))
         }
     }
 

@@ -31,6 +31,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** Tam ekran uygulandıktan sonra denetime kadar beklenen süre (sistem yerleşimi otursun). */
         const val FULLSCREEN_CHECK_MS = 900L
+        /** Kaydırınca görünen çubuğun kendiliğinden kapanmadığı durumda yeniden gizleme gecikmesi. */
+        const val REHIDE_MS = 3_000L
     }
 
     private val container get() = (application as BivaydiApp).container
@@ -61,6 +63,46 @@ class MainActivity : ComponentActivity() {
         }
         // "Tam ekran" ayarı değişince hemen uygula (ilk değer de uygulanır).
         lifecycleScope.launch { container.settings.immersive.collect { applyFullScreen() } }
+        installFirstFrameMark()
+        installRehideWatcher()
+    }
+
+    /** Açılış ölçümü: ilk çizimden hemen önce (bkz. StartupTimeline, docs/performance.md). */
+    private fun installFirstFrameMark() {
+        val vto = window.decorView.viewTreeObserver
+        vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                runCatching { window.decorView.viewTreeObserver.removeOnPreDrawListener(this) }
+                StartupTimeline.firstFrame()
+                return true
+            }
+        })
+    }
+
+    // ---- Kaydırınca görünen çubuk geri kapanmazsa yeniden gizle ----
+    private val rehide = Runnable {
+        if (!isFinishing && !isDestroyed && hasWindowFocus() && !FullScreen.probing) applyFullScreen()
+    }
+
+    /**
+     * BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE ile çubuklar kaydırınca geçici görünür ve sistem kendisi kapatır; bazı
+     * DiLink yazılımlarında kalıcı görünür kalabiliyor. Yerleşim değiştiğinde çubuk görünürse [REHIDE_MS] sonra
+     * yeniden gizle (WebView tam ekran çıkışı, sheet/diyalog kapanışı dahil). Araç çubuğu gizlenemiyorsa (Blocked)
+     * döngüye girmemek için uğraşmaz.
+     */
+    private fun installRehideWatcher() {
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnGlobalLayoutListener {
+            if (!container.settings.immersive.value || FullScreen.probing) return@addOnGlobalLayoutListener
+            if (FullScreen.status.value == com.bivaydi.premium.core.ui.FullScreenStatus.Blocked) return@addOnGlobalLayoutListener
+            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(decor) ?: return@addOnGlobalLayoutListener
+            val shown = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.navigationBars()) ||
+                insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            if (shown) {
+                decor.removeCallbacks(rehide)
+                decor.postDelayed(rehide, REHIDE_MS)
+            }
+        }
     }
 
     // ---- Tam ekran (yalnız kendi penceremiz; araca komut yok) ----
@@ -83,7 +125,7 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Diyalog / sistem penceresi / bildirim perdesi sonrası çubuklar geri gelebilir.
-        if (hasFocus) applyFullScreen()
+        if (hasFocus && !FullScreen.probing) applyFullScreen()
     }
 
     /** Otomasyonlar: direksiyon medya tuşu (yalnız bu tuşu dinleyen etkin akış varsa tüketilir). */

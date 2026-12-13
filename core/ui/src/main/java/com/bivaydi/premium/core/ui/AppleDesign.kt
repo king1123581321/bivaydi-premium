@@ -3,18 +3,23 @@ package com.bivaydi.premium.core.ui
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -104,8 +109,9 @@ data class ApplePalette(
             tertiaryLabel = Color(0x4D3C3C43),
             separator = Color(0x1F000000),
             fill = Color(0x14000000),
-            material = Color(0x9EFFFFFF),
-            materialEdge = Color(0xB3FFFFFF),
+            // Gündüz camı: daha opak (güneşte okunurluk), kenarda güçlü beyaz parıltı.
+            material = Color(0xC7FFFFFF),
+            materialEdge = Color(0xE6FFFFFF),
             blue = Color(0xFF007AFF), green = Color(0xFF34C759), orange = Color(0xFFFF9500),
             red = Color(0xFFFF3B30), indigo = Color(0xFF5856D6), purple = Color(0xFFAF52DE),
             teal = Color(0xFF32ADE6), pink = Color(0xFFFF2D55),
@@ -123,16 +129,17 @@ val LocalApplePalette = staticCompositionLocalOf { ApplePalette.Dark }
  * ve [DiLinkColors] bu değerlerden beslenir; ekranlarda doğrudan HEX yazılmaz.
  */
 object CarTokens {
-    /** Ana zemin: OLED/LCD yansımasını azaltan derin antrasit. */
-    val BackgroundPrimary = Color(0xFF0F1115)
-    /** Kartlar ve dock zemini. */
-    val SurfaceCard = Color(0xFF181B22)
-    /** Aktif düğme, kapak/kontrol zemini, kısayol kutusu. */
-    val SurfaceElevated = Color(0xFF222630)
-    /** 1dp yarı saydam kart/dock kenarı (%10 beyaz). */
-    val BorderSubtle = Color(0x1AFFFFFF)
+    /** Ana zemin (2026-12 yenileme): OLED'e yakın derin siyah — gece düşük parlaklık, yansıma yok. Önce #0F1115. */
+    val BackgroundPrimary = Color(0xFF0A0B0E)
+    /** Kartlar ve dock zemini (cam katmanın opak karşılığı). Önce #181B22. */
+    val SurfaceCard = Color(0xFF15171C)
+    /** Aktif düğme, kapak/kontrol zemini, kısayol kutusu. Önce #222630. */
+    val SurfaceElevated = Color(0xFF1F2229)
+    /** 1dp yarı saydam kart/dock kenarı (%12 beyaz; cam kenar parıltısının tabanı). */
+    val BorderSubtle = Color(0x1FFFFFFF)
     val TextPrimary = Color(0xFFF5F7FA)
-    val TextSecondary = Color(0xFF9CA3AF)
+    /** İkincil yazı: SurfaceCard üstünde ≈7.6:1 (sürüşte okunur). Önce #9CA3AF (≈6.9:1). */
+    val TextSecondary = Color(0xFFA3AAB6)
     /** CarPlay mavisi: etkin navigasyon, birincil eylem, sayfa göstergesi. */
     val AccentPrimary = Color(0xFF0A84FF)
     /** Bağlı / şarj / hazır. */
@@ -191,8 +198,8 @@ data class CarLayoutMetrics(
                 compact = c,
                 gutter = if (c) 10.dp else 16.dp,
                 cardPadding = if (c) 12.dp else 20.dp,
-                cardCorner = if (c) 18.dp else 24.dp,
-                innerCorner = 16.dp,
+                cardCorner = if (c) Radius.CardCompact else Radius.Card,
+                innerCorner = Radius.Control,
                 titleSize = if (c) 18.sp else 20.sp,
                 secondarySize = if (c) 14.sp else 15.sp,
                 labelSize = MinLabelSize,
@@ -211,12 +218,19 @@ data class CarLayoutMetrics(
 /** Klasik dock'un yatay ekrandaki yeri (Ayarlar → Görünüm → Dock konumu). Dikeyde dock her zaman alttadır. */
 enum class DockPosition { Side, Bottom }
 
-/** Yüzen alt dock (yatay + "Alt"): cam yüzey, 24dp sürekli köşe, kenarlardan 12dp. */
+/** Dock: yan kabuk ve yüzen alt çubuk — Liquid Glass "kalın" cam, kenarlardan 12dp. */
 object DockTokens {
     val FloatingMargin: Dp = 12.dp
-    val FloatingCorner: Dp = 24.dp
-    /** Cam: SurfaceCard %92 (duvar kâğıdı hafifçe sezilir) + 1dp [CarTokens.BorderSubtle]. */
+    /** Yüzen alt çubuk köşesi (84dp yükseklikte neredeyse kapsül). */
+    val FloatingCorner: Dp = Radius.Sheet
+    /** Cam: SurfaceCard %92 (duvar kâğıdı hafifçe sezilir) + kenar parıltısı. */
     val FloatingSurface: Color = CarTokens.SurfaceCard.copy(alpha = 0.92f)
+    /** Yan dock / dikey alt dock kabuğu: köşe ve dolgu. */
+    val ShellCorner: Dp = Radius.Sheet
+    val ShellSurface: Color = CarTokens.SurfaceCard.copy(alpha = 0.94f)
+    /** Yan dock: öğeler arası boşluk ve etiket satırı yüksekliği (etiketler yalnız hepsi sığarsa gösterilir). */
+    val SideGap: Dp = 12.dp
+    val SideLabelHeight: Dp = 22.dp
     /** Etiketli simge genişliği ("Uygulamalar" sığsın). */
     val LabeledItemWidth: Dp = 84.dp
     /** Bu genişliğin altında (ya da kompakt yükseklikte) alt dock etiketleri gizlenir, yalnız simgeler kalır. */
@@ -238,19 +252,206 @@ fun CarLayoutMetrics.secondaryStyle(color: Color) = textStyle(secondarySize, Fon
 /** Düğme / kısayol etiketi: 14sp Medium, tabular rakam. */
 fun CarLayoutMetrics.labelStyle(color: Color) = textStyle(labelSize, FontWeight.Medium, color)
 
-/** CarPlay kartı: SurfaceCard zemin + 1dp BorderSubtle + adaptif köşe. Gölge yok. */
-fun Modifier.carCard(palette: ApplePalette, metrics: CarLayoutMetrics, elevated: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(metrics.cardCorner)
-    return this.clip(shape)
-        .background(if (elevated) palette.surfaceElevated else palette.surface)
-        .border(1.dp, palette.border, shape)
-}
+/** CarPlay kartı: Liquid Glass "kalın" cam (SurfaceCard dolgu + kenar parıltısı + iç gölge), adaptif köşe. Dış gölge yok. */
+fun Modifier.carCard(palette: ApplePalette, metrics: CarLayoutMetrics, elevated: Boolean = false): Modifier =
+    glass(
+        palette, metrics.cardCorner, GlassLevel.Thick,
+        fill = if (elevated) palette.surfaceElevated else palette.surface,
+    )
 
 /**
  * Apple yay hareketi: kritik sönümlemeye yakın, ~250–350 ms'de oturur (sekme, Park→Sürüş, gece→gündüz).
- * Taşma/zıplama yok; sürüşte dikkat dağıtmaz.
+ * Taşma/zıplama yok; sürüşte dikkat dağıtmaz. Bkz. [Motion].
  */
-fun <T> appleSpring(): SpringSpec<T> = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMediumLow)
+fun <T> appleSpring(): SpringSpec<T> = spring(dampingRatio = Motion.StandardDamping, stiffness = Spring.StiffnessMediumLow)
+
+// =====================================================================================================================
+// 2026-12 görsel yenileme ("Liquid Glass" çizgisi) — tek tasarım dili. Ayrıntı: docs/design/visual-refresh-2026-12.md
+// Ekranlar bu ölçeklerden beslenir; yeni sabit serpiştirilmez.
+// =====================================================================================================================
+
+/** 8dp boşluk ızgarası (yarım adım [Half] yalnız simge–etiket arası gibi sıkı yerlerde). */
+object Space {
+    val Half: Dp = 4.dp
+    val S1: Dp = 8.dp
+    val S2: Dp = 16.dp
+    val S3: Dp = 24.dp
+    val S4: Dp = 32.dp
+    val S5: Dp = 40.dp
+    val S6: Dp = 48.dp
+    val S8: Dp = 64.dp
+    /** Ekran kenarı boşluğu (≥32dp). */
+    val ScreenEdge: Dp = S4
+}
+
+/** Köşe yarıçapı ölçeği (kartlar 28–44dp sürekli köşe; kontroller 16dp; kapsül = yüksekliğin yarısı). */
+object Radius {
+    /** Küçük öğe: rozet kutusu, küçük resim. */
+    val Small: Dp = 12.dp
+    /** Kart içi düğme, dock öğesi, kontrol yüzeyi. */
+    val Control: Dp = 16.dp
+    /** Gruplu liste ve iç kart. */
+    val Group: Dp = 28.dp
+    /** Ana kart (standart) ve kompakt yükseklik karşılığı. */
+    val Card: Dp = 28.dp
+    val CardCompact: Dp = 24.dp
+    /** Sayfa / sheet / büyük katman. */
+    val Sheet: Dp = 36.dp
+    /** Tam yükseklik panel ve dock kabuğu. */
+    val Panel: Dp = 44.dp
+}
+
+/**
+ * Tipografi ölçeği (Inter; rakamlar her yerde tabular). Bir ekranda en çok 3 kademe kullanılır:
+ * dev değer ([Display]/[LargeTitle]) → küçük büyük-harf etiket ([Eyebrow]) → ikincil metin ([Callout]/[Footnote]).
+ */
+object TypeScale {
+    val Display: TextUnit = 64.sp
+    val LargeTitle: TextUnit = 34.sp
+    val Title: TextUnit = 22.sp
+    val Headline: TextUnit = 17.sp
+    val Body: TextUnit = 17.sp
+    val Callout: TextUnit = 16.sp
+    val Footnote: TextUnit = MinLabelSize
+    val Eyebrow: TextUnit = MinLabelSize
+
+    fun largeTitle(color: Color) = displayNumber(LargeTitle, FontWeight.SemiBold, color).copy(letterSpacing = (-0.4).sp)
+    fun title(color: Color) = textStyle(Title, FontWeight.SemiBold, color)
+    fun headline(color: Color) = textStyle(Headline, FontWeight.SemiBold, color)
+    fun body(color: Color) = textStyle(Body, FontWeight.Normal, color)
+    fun callout(color: Color) = textStyle(Callout, FontWeight.Medium, color)
+    fun footnote(color: Color) = textStyle(Footnote, FontWeight.Normal, color)
+}
+
+/** Simge boyutları (ince-orta çizgi, yuvarlak uç; `Icons.Rounded`). */
+object IconSize {
+    /** Metin içi / çip. */
+    val Inline: Dp = 20.dp
+    /** Liste satırı sağ/sol simgesi, dock simgesi. */
+    val Row: Dp = 24.dp
+    /** Düğme içi (≥56dp yüzeyde). */
+    val Control: Dp = 28.dp
+    /** Gruplu satırın renkli kare zemini ([IconTile]). */
+    val TileRow: Dp = 36.dp
+    /** Kart / hub kutusu. */
+    val Tile: Dp = 48.dp
+    /** Uygulama simgesi (ızgara). */
+    val App: Dp = 72.dp
+}
+
+/**
+ * Hareket: yaylar kısa ve sönümlü. Basma geri bildirimi [PressedScale] (0.96) — tüm tuş stilleri, kartlar, simgeler.
+ * Sürüşte ([drive]) yay daha sert ve zıplamasız: durum değişir, göz takılmaz.
+ */
+object Motion {
+    const val PressedScale = 0.96f
+    const val ShortMs = 200
+    const val MediumMs = 280
+    const val LongMs = 350
+    const val StandardDamping = 0.92f
+    /** Basma yayı: ~200 ms, çok hafif canlılık (iOS dokunma). */
+    fun <T> press(): SpringSpec<T> = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium)
+    /** Sürüşte: zıplamasız, hızlı oturan yay. */
+    fun <T> drive(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
+    fun <T> standard(reduce: Boolean = false): SpringSpec<T> = if (reduce) drive() else appleSpring()
+}
+
+/**
+ * Cam kalınlığı. [Clear] harita/kamera üstü çipler (içerik sezilir), [Regular] menü/sheet/gruplu liste,
+ * [Thick] ana kartlar ve dock (sürüşte okunurluk). Bulanıklık kullanılmaz: yarı saydam katman + kenar parıltısı + iç gölge.
+ */
+enum class GlassLevel { Clear, Regular, Thick }
+
+/** Liquid Glass çizim belirteçleri (saf; ekranlara serpiştirilmez). */
+object GlassTokens {
+    /** Kenar parıltısı kalınlığı (görünen). */
+    val RimWidth: Dp = 1.dp
+    /** İç gölge bandı (kenardan içe). */
+    val InnerShadow: Dp = 10.dp
+
+    /** Dolgu: palet yüzeyinden; [GlassLevel.Clear] daha saydam. */
+    fun fill(p: ApplePalette, level: GlassLevel): Color = when (level) {
+        GlassLevel.Thick -> p.surface
+        GlassLevel.Regular -> p.material
+        GlassLevel.Clear -> p.material.copy(alpha = p.material.alpha * (if (p.dark) 0.62f else 0.70f))
+    }
+    /** Üst kenar parıltısı (beyaz) yoğunluğu: üstte güçlü, altta söner. */
+    fun rimTop(p: ApplePalette, level: GlassLevel): Float = when {
+        !p.dark -> 0.95f
+        level == GlassLevel.Clear -> 0.30f
+        else -> 0.20f
+    }
+    fun rimBottom(p: ApplePalette): Float = if (p.dark) 0.04f else 0.35f
+    /** Üst ışık süzmesi (yüzeyin üst %45'i). */
+    fun sheen(p: ApplePalette): Float = if (p.dark) 0.045f else 0.30f
+    /** İç gölge (alt kenar koyu bant): katman derinliği, dış gölge yerine. */
+    fun innerShadow(p: ApplePalette): Float = if (p.dark) 0.22f else 0.05f
+}
+
+/**
+ * Liquid Glass yüzeyi: yarı saydam katman + üst ışık süzmesi + iç gölge + üstten aydınlanan 1dp kenar parıltısı.
+ * RenderEffect / bulanıklık yok (minSdk 29, sürüşte sabit kare süresi). Kırpma [RoundedCornerShape] ile (donanım
+ * kenar yumuşatması); [tint] verilirse köşegen renk tonu (duvar kâğıdı/anlam rengi) eklenir.
+ */
+fun Modifier.glass(
+    palette: ApplePalette,
+    corner: Dp = Radius.Card,
+    level: GlassLevel = GlassLevel.Regular,
+    tint: Color? = null,
+    fill: Color? = null,
+): Modifier = glass(palette, RoundedCornerShape(corner), level, tint, fill)
+
+fun Modifier.glass(
+    palette: ApplePalette,
+    shape: Shape,
+    level: GlassLevel = GlassLevel.Regular,
+    tint: Color? = null,
+    fill: Color? = null,
+): Modifier {
+    val base = fill ?: GlassTokens.fill(palette, level)
+    val rimTop = GlassTokens.rimTop(palette, level)
+    val rimBottom = GlassTokens.rimBottom(palette)
+    val sheenA = GlassTokens.sheen(palette)
+    val innerA = GlassTokens.innerShadow(palette)
+    val hairline = palette.border
+    return this.clip(shape).drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path().apply { addOutline(outline) }
+        val rimPx = GlassTokens.RimWidth.toPx() * 2f // yarısı kırpılır → görünen 1dp
+        val innerPx = GlassTokens.InnerShadow.toPx()
+        val tintBrush = tint?.let {
+            Brush.linearGradient(listOf(it.copy(alpha = it.alpha * 0.38f), Color.Transparent), Offset.Zero, Offset(size.width, size.height))
+        }
+        val sheen = Brush.verticalGradient(0f to Color.White.copy(alpha = sheenA), 0.45f to Color.Transparent, endY = size.height)
+        val inner = Brush.verticalGradient(
+            0f to Color.Transparent, 1f to Color.Black.copy(alpha = innerA),
+            startY = (size.height - innerPx * 2f).coerceAtLeast(0f), endY = size.height,
+        )
+        val rim = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = rimTop), 0.5f to Color.White.copy(alpha = rimTop * 0.25f),
+            1f to Color.White.copy(alpha = rimBottom), endY = size.height,
+        )
+        onDrawBehind {
+            drawRect(base)
+            tintBrush?.let { drawRect(it) }
+            drawRect(sheen)
+            if (innerA > 0f) drawRect(inner)
+            drawPath(path, hairline, style = Stroke(rimPx))
+            drawPath(path, rim, style = Stroke(rimPx))
+        }
+    }
+}
+
+/**
+ * Statik arka plan bulanıklığı (ör. duvar kâğıdı): yalnız API 31+ (RenderEffect); altında hiçbir şey yapmaz —
+ * çağıran önceden bulanıklaştırılmış bitmap kullanır. Canlı içerik (harita, kamera, video) üzerinde KULLANILMAZ.
+ */
+fun Modifier.staticBlur(radius: Dp): Modifier =
+    if (android.os.Build.VERSION.SDK_INT >= 31) this.graphicsLayer {
+        val r = radius.toPx()
+        renderEffect = BlurEffect(r, r, TileMode.Clamp)
+        clip = true
+    } else this
 
 /** Büyük, ince rakamlar (hız, menzil): Inter Display + tabular. */
 fun displayNumber(size: TextUnit, weight: FontWeight = FontWeight.Light, color: Color = Color.Unspecified) = TextStyle(
@@ -268,17 +469,9 @@ fun eyebrow(size: TextUnit, color: Color) = TextStyle(
     fontFamily = InterText, fontWeight = FontWeight.SemiBold, fontSize = size, color = color, letterSpacing = (size.value * 0.06f).sp,
 )
 
-/** Apple "material" katmanı: (gece neredeyse opak SurfaceCard) dolgu + ince kenar. */
-fun Modifier.appleMaterial(palette: ApplePalette, corner: Dp = 36.dp, tint: Color? = null): Modifier {
-    val shape = RoundedCornerShape(corner)
-    // Gece: spec'teki düz 1dp BorderSubtle. Gündüz: üstten aydınlanan beyaz kenar (açık gri zeminde katman ayrımı).
-    val edge: Brush = if (palette.dark) SolidColor(palette.border)
-    else Brush.verticalGradient(listOf(palette.materialEdge.copy(alpha = 0.9f), palette.materialEdge.copy(alpha = 0.04f)))
-    return this.clip(shape)
-        .background(palette.material)
-        .then(if (tint != null) Modifier.background(Brush.linearGradient(listOf(tint.copy(alpha = 0.38f), Color.Transparent))) else Modifier)
-        .border(BorderStroke(1.dp, edge), shape)
-}
+/** Apple "material" katmanı → Liquid Glass "normal" cam ([glass]); [tint] köşegen renk tonu. Tüm sheet/menü/grup yüzeyleri. */
+fun Modifier.appleMaterial(palette: ApplePalette, corner: Dp = Radius.Sheet, tint: Color? = null): Modifier =
+    glass(palette, corner, GlassLevel.Regular, tint)
 
 /** Gece/gündüz paleti seçer: 0 = otomatik (07–19 gündüz), 1 = gece, 2 = gündüz. */
 fun paletteFor(mode: Int, hourOfDay: Int): ApplePalette = when (mode) {
@@ -356,7 +549,7 @@ object AppLibraryTokens {
     /** Simgeler bu boyut için bir kez çizilip önbelleğe alınır (küçükler ölçeklenir). */
     val IconRenderSize: Dp = 96.dp
     /** Basılıyken simge küçülmesi (iOS dokunma geri bildirimi). */
-    const val PressedScale = 0.92f
+    const val PressedScale = Motion.PressedScale
     /** Açılış: dock düğmesinden ölçek + saydamlık. */
     const val OpenFromScale = 0.86f
 
@@ -620,7 +813,7 @@ object WallpaperTokens {
     /** Küçük resim adı (alt sınır 14sp). */
     val LabelText: TextUnit = MinLabelSize
     /** Basılıyken küçülme (yay ile). */
-    const val PressedScale = 0.95f
+    const val PressedScale = Motion.PressedScale
     /**
      * Duvar kâğıdı üstündeki kart / panel dolgusu (ana ekran kartları, Kokpit sol panel ve dock):
      * Park'ta duvar kâğıdı hafifçe sızar (cam hissi), sürüşte neredeyse opak. Bkz. [overWallpaper].
@@ -630,6 +823,8 @@ object WallpaperTokens {
     /** Uygulama Arşivi bulanık zemini: küçük bitmap genişliği (px) ve kutu bulanıklığı yarıçapı (px, 3 geçiş ≈ Gauss). */
     const val BlurWidthPx = 256
     const val BlurRadiusPx = 9
+    /** API 31+: bulanık bitmap üstüne ek yumuşatma ([staticBlur]); yalnız bu statik zeminde. */
+    val LibrarySmoothBlur: Dp = 6.dp
 
     /** Duvar kâğıdı teması: kart/cam renk tonu en çok bu oranda karışır (anlam renkleri ve okunurluk korunur). */
     const val ThemeTintMax = 0.22f
@@ -668,6 +863,13 @@ object ButtonStyleUiTokens {
     /** Seçili kartın mavi halkası (etkileşim rengi). */
     val SelectedRing: Dp = 3.dp
     val LabelText: TextUnit = MinLabelSize
+}
+
+/** Yüzen "Şimdi Çalınıyor" şeridi (Kokpit, widget 2×1): kapak üst sınırı ve tam kontrol için en az genişlik. */
+object NowPlayingTokens {
+    val StripArtMax: Dp = 72.dp
+    /** Bunun altında yalnız Oynat düğmesi kalır, "Erişim ver" kapsülü gizlenir (karta dokununca Medya açılır). */
+    val StripFullMinWidth: Dp = 520.dp
 }
 
 /** Ana ekran medya alanı → telefon yansıtma kartı (CarPlay / Android Auto / DiPlay). */

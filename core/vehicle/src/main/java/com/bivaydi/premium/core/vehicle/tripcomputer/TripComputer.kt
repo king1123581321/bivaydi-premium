@@ -144,7 +144,7 @@ class TripComputer(
         jobs = listOf(
             scope.launch { vehicle.gpsSamples.collect { g -> if (g != null) onGps(g) } },
             scope.launch { vehicle.state.collect { s -> onState(s) } },
-            scope.launch { while (isActive) { refreshDataUsage(); delay(60_000) } },
+            scope.launch { while (isActive) { refreshDataUsage(); delay(com.bivaydi.premium.core.vehicle.perf.RuntimePace.scaled(60_000L)) } },
         )
     }
 

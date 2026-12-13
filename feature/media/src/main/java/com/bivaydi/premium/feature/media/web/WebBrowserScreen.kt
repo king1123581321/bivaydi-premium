@@ -65,7 +65,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bivaydi.premium.core.ui.ContentFullScreen
+import com.bivaydi.premium.core.ui.GlassLevel
 import com.bivaydi.premium.core.ui.LocalApplePalette
+import com.bivaydi.premium.core.ui.glass
 import com.bivaydi.premium.core.ui.LocalCarMetrics
 import com.bivaydi.premium.core.ui.PaneTokens
 import com.bivaydi.premium.core.ui.RoundIconButton
@@ -317,7 +319,7 @@ private fun AddressField(current: String, secure: Boolean, onGo: (String) -> Uni
         },
         decorationBox = { inner ->
             Row(
-                Modifier.fillMaxSize().clip(shape).background(p.fill).border(1.dp, p.separator, shape)
+                Modifier.fillMaxSize().glass(p, shape, GlassLevel.Regular, fill = p.fill)
                     .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

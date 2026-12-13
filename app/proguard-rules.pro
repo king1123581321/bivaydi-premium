@@ -40,3 +40,10 @@
 # Diğer
 -dontwarn org.jetbrains.annotations.**
 -dontwarn javax.annotation.**
+
+# ---- Performans denetimi (2026-12, docs/performance.md) ----
+# Release'de R8 (isMinifyEnabled + isShrinkResources) AÇIK. Yansıma envanteri: yalnız CarPropertySource →
+# platformun android.car.* sınıfları (uygulama kodu değil; R8 dokunmaz). org.json platformda; kotlinx.serialization yok.
+# WebView JS köprüleri yukarıdaki @JavascriptInterface kuralıyla, manifest bileşenleri AAPT kurallarıyla korunur.
+# androidx.profileinstaller kendi tüketici kurallarını getirir.
+-dontwarn android.car.**

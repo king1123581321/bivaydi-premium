@@ -125,7 +125,8 @@ class CabinSoundController(
                 )
                 // Algısal ses düzeyi: kaydırıcı doğrusal, genlik karesel.
                 engine.update(settings.pack.value, signal.speedNorm, signal.load, g * g)
-                delay(if (g > 0f || inPreview) ACTIVE_TICK_MS else IDLE_TICK_MS)
+                // Ses çalarken tempo sabit (işitsel akıcılık); boştayken arka plan/ısınmada seyrekleşir.
+                delay(if (g > 0f || inPreview) ACTIVE_TICK_MS else com.bivaydi.premium.core.vehicle.perf.RuntimePace.scaled(IDLE_TICK_MS))
             }
         } finally {
             // collectLatest iptal ettiğinde sessizce kıs; iş parçacığı kısa süre sonra kendini kapatır.

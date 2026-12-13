@@ -21,7 +21,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,13 +60,18 @@ private const val MAX_POWER_KW = 160f
 @Composable
 fun ClusterDial(state: VehicleState, modifier: Modifier = Modifier, maxSpeed: Float = 240f) {
     val tokens = LocalDiLinkTokens.current
-    val speed by animateFloatAsState(state.displaySpeedKmh.coerceIn(0f, maxSpeed), tween(350), label = "speed")
-    val power by animateFloatAsState(state.snapshot.powerKw ?: 0f, tween(350), label = "power")
+    // Animasyon değerleri yalnız çizim fazında okunur (Canvas) → her animasyon karesinde yeniden kompozisyon yok;
+    // ortadaki hız metni yalnız tam sayı değişince güncellenir (derivedStateOf).
+    val speedAnim = animateFloatAsState(state.displaySpeedKmh.coerceIn(0f, maxSpeed), tween(350), label = "speed")
+    val powerAnim = animateFloatAsState(state.snapshot.powerKw ?: 0f, tween(350), label = "power")
+    val speedText by remember { derivedStateOf { speedAnim.value.roundToInt().toString() } }
     val soc = state.snapshot.socPercent
 
     BoxWithConstraints(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         val base = maxWidth.value
         Canvas(Modifier.fillMaxSize()) {
+            val speed = speedAnim.value
+            val power = powerAnim.value
             val d = size.minDimension
             val stroke = d * 0.055f
             ring(d, stroke / 2 + 4f, stroke, DiLinkColors.Track, START_ANGLE, SWEEP_ANGLE)
@@ -94,7 +101,7 @@ fun ClusterDial(state: VehicleState, modifier: Modifier = Modifier, maxSpeed: Fl
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                speed.roundToInt().toString(),
+                speedText,
                 fontSize = (base * 0.2f).sp, fontWeight = FontWeight.SemiBold, color = DiLinkColors.TextPrimary,
             )
             Text("km/s", fontSize = (base * 0.045f).sp, color = DiLinkColors.TextSecondary)

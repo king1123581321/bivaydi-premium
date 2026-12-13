@@ -90,7 +90,8 @@ object SignalCameraHub {
         job = scope.launch {
             while (true) {
                 runCatching { step(sig, settings) }.onFailure { Log.w(TAG, "Sinyal kamerası adımı", it) }
-                delay(TICK_MS)
+                // Kör nokta: arka planda da hızlı kalmalı → yalnız ısınmada seyrekleşir.
+                delay(com.bivaydi.premium.core.vehicle.perf.RuntimePace.thermalScaled(TICK_MS))
             }
         }
     }

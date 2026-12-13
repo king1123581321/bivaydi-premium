@@ -109,6 +109,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.bivaydi.premium.core.ui.AppLibraryTokens
 import com.bivaydi.premium.core.ui.ApplePalette
 import com.bivaydi.premium.core.ui.ContinuousRoundedShape
+import com.bivaydi.premium.core.ui.GlassLevel
+import com.bivaydi.premium.core.ui.glass
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.SecondaryTouchTarget
@@ -421,7 +423,7 @@ private fun SearchPill(
     val shape = RoundedCornerShape(50)
     val hint = p.secondaryLabel
     Row(
-        modifier.height(Tk.SearchHeight).clip(shape).background(Tk.glass(p)).border(1.dp, Tk.glassEdge(p), shape)
+        modifier.height(Tk.SearchHeight).glass(p, shape, GlassLevel.Clear, fill = Tk.glass(p))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 if (searching) runCatching { focusRequester.requestFocus() } else onActivate()
             }
@@ -505,7 +507,7 @@ private fun CategoryCard(
     val (large, mini) = remember(group) { CardLayout.split(group.apps) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(CardShape).background(Tk.glass(p)).border(1.dp, Tk.glassEdge(p), CardShape)
+            Modifier.fillMaxWidth().aspectRatio(1f).glass(p, CardShape, GlassLevel.Clear, fill = Tk.glass(p))
                 .padding(Tk.CardPadding),
             verticalArrangement = Arrangement.spacedBy(Tk.CardIconGap),
         ) {
@@ -709,7 +711,7 @@ private fun FolderSheet(
     ) {
         Column(
             Modifier.widthIn(max = Tk.FolderMaxWidth).fillMaxWidth(0.86f).fillMaxHeight(0.84f)
-                .clip(SheetShape).background(p.surface).border(1.dp, Tk.glassEdge(p), SheetShape)
+                .glass(p, SheetShape, GlassLevel.Thick)
                 // Sayfanın içine dokunuş kapatmasın.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(24.dp),
@@ -766,7 +768,7 @@ private fun AppMenu(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.width(Tk.MenuWidth).clip(CardShape).background(p.surface).border(1.dp, Tk.glassEdge(p), CardShape)
+            Modifier.width(Tk.MenuWidth).glass(p, CardShape, GlassLevel.Thick)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
             Row(
@@ -1085,7 +1087,7 @@ private fun DesignPicker(p: ApplePalette, current: LibraryDesign, onSelect: (Lib
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.width(Tk.PickerWidth).clip(CardShape).background(p.surface).border(1.dp, Tk.glassEdge(p), CardShape)
+            Modifier.width(Tk.PickerWidth).glass(p, CardShape, GlassLevel.Thick)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
             Text(

@@ -86,16 +86,33 @@ class AppContainer(app: Application) {
     /** Yol bilgisayarı: 0–100, sürüş puanı, eğim, yolculuk/şarj günlüğü, SIM verisi (salt okunur; widget'lar StateFlow'larını okur). */
     val tripComputer = com.bivaydi.premium.core.vehicle.tripcomputer.TripComputer(app, scope, vehicle)
 
+    /**
+     * İlk karede gerçekten gereken: araç/GPS durumu (hız, vites → sürüş kilitleri, ana ekran düzeni). Geri kalanı
+     * [deferredSteps] ile ilk kareden sonra kademeli başlar (bkz. [StartupTimeline], docs/performance.md).
+     */
+    fun startCritical() {
+        StartupTimeline.section("vehicle.start") { vehicle.start() }
+    }
+
+    /**
+     * İlk kareden sonra sırayla başlatılanlar (her biri ayrı ana iş parçacığı mesajında, ~120 ms arayla).
+     * Sıra: kayıt/güvenlik önce (dashcam), sonra kullanıcıya görünen yan özellikler, en son ağ yenilemeleri.
+     */
+    fun deferredSteps(): List<Pair<String, () -> Unit>> = listOf(
+        startupStep("dashcam") { dashcamCoordinator.start() },
+        startupStep("tripComputer") { tripComputer.start() },
+        startupStep("automation") { automation.start() },
+        startupStep("cabinSound") { cabinSound.start() },
+        startupStep("routeServer") { routeServer.start() },
+        startupStep("carLink") { carLink.start() },
+        startupStep("devChat") { devChat.start() },
+        startupStep("iptvCatalog") { iptvRepository.start() },
+    )
+
+    /** Eski çağıranlar için: her şeyi hemen başlatır (açılış yolunda KULLANILMAZ). */
     fun start() {
-        vehicle.start()
-        routeServer.start()
-        carLink.start()
-        devChat.start()
-        iptvRepository.start()
-        automation.start()
-        cabinSound.start()
-        tripComputer.start()
-        dashcamCoordinator.start()
+        startCritical()
+        deferredSteps().forEach { (_, step) -> step() }
     }
 
     fun onPermissionsChanged() {
@@ -121,21 +138,38 @@ class BivaydiApp : Application() {
     }
 
     override fun onCreate() {
-        super.onCreate()
-        container = AppContainer(this)
-        container.start()
-        com.bivaydi.premium.memory.MemoryCleaner.get(this).start()
-        // Uygulama içi yerel ADB: daha önce araç ekranında onaylandıysa sessizce (pencere açmadan) bağlan.
-        com.bivaydi.premium.core.vehicle.adb.LocalAdb.get(this).autoConnect()
-        // "Ana ekran tuşu bivaydi'yi açsın" (varsayılan kapalı): açık + izinler tamamsa yönlendirme servisini başlat.
-        com.bivaydi.premium.home.HomeRedirect.sync(this)
-        // Şimdi Çalınıyor: bildirim erişimi olmadan Spotify yayınlarını dinle (Spotify'da "Cihaz yayın durumu" açıksa)
-        // ve medya tuşları için bağlamı bağla.
-        com.bivaydi.premium.feature.media.SpotifyBridge.start(this)
+        android.os.Trace.beginSection("bivaydi.Application.onCreate")
+        try {
+            super.onCreate()
+            // Arka plan döngülerinin temposu (ön plan / ekran / ısınma) — yalnız dinleyici kaydı, ucuz.
+            com.bivaydi.premium.core.vehicle.perf.RuntimePace.install(this)
+            container = StartupTimeline.section("AppContainer") { AppContainer(this) }
+            container.startCritical()
+            // İlk karede gerekmeyenler: ilk kare çizildikten sonra (ya da en geç 2,5 sn) kademeli.
+            StartupTimeline.scheduleDeferred(deferredSteps())
+        } finally {
+            android.os.Trace.endSection()
+        }
         // "Erişim ver" ADB sayfası: kabuk UID 2000/0 ise izni tek dokunuşla verebilsin.
         com.bivaydi.premium.feature.media.NotificationAccess.privileged = object : com.bivaydi.premium.feature.media.PrivilegedRunner {
             override fun isPrivileged(): Boolean = com.bivaydi.premium.memory.PrivilegedShell.isPrivileged()
             override fun run(command: String): String? = com.bivaydi.premium.memory.PrivilegedShell.run(command)
         }
     }
+
+    /** Uygulama düzeyindeki ertelenmiş başlatmalar + kapsayıcınınkiler. */
+    private fun deferredSteps(): List<Pair<String, () -> Unit>> = listOf(
+        // "Ana ekran tuşu bivaydi'yi açsın" (varsayılan kapalı): açık + izinler tamamsa yönlendirme servisini başlat.
+        startupStep("homeRedirect") { com.bivaydi.premium.home.HomeRedirect.sync(this) },
+        // Şimdi Çalınıyor: bildirim erişimi olmadan Spotify yayınlarını dinle (Spotify'da "Cihaz yayın durumu" açıksa)
+        // ve medya tuşları için bağlamı bağla.
+        startupStep("spotifyBridge") { com.bivaydi.premium.feature.media.SpotifyBridge.start(this) },
+    ) + container.deferredSteps() + listOf(
+        // Uygulama içi yerel ADB: daha önce araç ekranında onaylandıysa sessizce (pencere açmadan) bağlan (IO'da).
+        startupStep("localAdb") { com.bivaydi.premium.core.vehicle.adb.LocalAdb.get(this).autoConnect() },
+        // Bellek temizleyici kendi içinde 20 sn bekler; yalnız zamanlayıcıyı kurar.
+        startupStep("memoryCleaner") { com.bivaydi.premium.memory.MemoryCleaner.get(this).start() },
+        // "Her yerde" sistem çubuğu gizleme: ayar açıksa ADB ile yeniden doğrula (değer kalıcıdır; yalnız durum okunur).
+        startupStep("systemBar") { com.bivaydi.premium.carbar.SystemBarHider.get(this).refreshAsync() },
+    )
 }
