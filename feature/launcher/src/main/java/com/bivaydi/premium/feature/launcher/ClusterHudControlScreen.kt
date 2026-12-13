@@ -481,18 +481,33 @@ private fun ArCameraResolutionSection() {
     val store = remember { com.bivaydi.premium.core.vehicle.camera.PreviewSizeStore.get(ctx.applicationContext) }
     val mode by store.mode.collectAsState()
     val modes = com.bivaydi.premium.core.vehicle.camera.PreviewResolutionMode.entries
+    val enhanceStore = remember { com.bivaydi.premium.core.vehicle.camera.ImageEnhanceStore.get(ctx.applicationContext) }
+    val enhance by enhanceStore.mode.collectAsState()
+    val enhanceModes = com.bivaydi.premium.core.vehicle.camera.ImageEnhanceMode.entries
     GroupedSection(
         header = "AR kamera",
         footer = "Otomatik: 1280×720 (en uyumlu). 1080p yalnız kamera listeliyorsa ve bu araçta temiz çalıştığı doğrulandıysa " +
-            "seçilir. Görüntü gökkuşağı şeritli/kaymış gelirse 2 sn içinde bir alt çözünürlüğe kendiliğinden geçilir.",
+            "seçilir. Görüntü gökkuşağı şeritli/kaymış gelirse 2 sn içinde bir alt çözünürlüğe kendiliğinden geçilir. " +
+            "Görüntü iyileştirme yapay zekâ ile netleştirme değildir: parlaklık/kontrast ve gece parlatma (GPU, kare hızını " +
+            "düşürmez); cihaz ısınınca kendiliğinden kapanır.",
     ) {
         GroupedRow(
-            "Kamera çözünürlüğü", divider = false,
+            "Kamera çözünürlüğü",
             trailing = {
                 CupertinoSegmented(
                     options = modes.map { it.label },
                     selected = mode.ordinal,
                     onSelect = { store.setMode(modes[it]) },
+                )
+            },
+        )
+        GroupedRow(
+            "Görüntü iyileştirme", divider = false,
+            trailing = {
+                CupertinoSegmented(
+                    options = enhanceModes.map { it.label },
+                    selected = enhance.ordinal,
+                    onSelect = { enhanceStore.setMode(enhanceModes[it]) },
                 )
             },
         )

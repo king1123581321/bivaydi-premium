@@ -569,7 +569,7 @@ class LocalAiEngine private constructor(context: Context) {
             } catch (t: Throwable) {
                 if (!abandoned) {
                     Log.w(TAG, "Çıkarım hatası (${det.accelerator.label})", t)
-                    fail(AiEventKind.INFERENCE, "${det.accelerator.label} çıkarım istisnası: ${AiEventLog.describe(t)}")
+                    fail(AiEventKind.INFERENCE, "${det.accelerator.label} çıkarım istisnası: ${AiEventLog.describeWithSite(t)}")
                 }
                 null
             } finally {
@@ -661,6 +661,7 @@ class LocalAiEngine private constructor(context: Context) {
             setStatus(AiPhase.STARTING, null)
             val chain = if (cpuOnly) l.cpuOnlyCandidates() else l.candidates()
             var cpuOpenError: Throwable? = null
+            var formatError: ModelFormatException? = null
             for (accel in chain) {
                 if (abandoned) return null
                 l.beginProbe(accel)
@@ -695,20 +696,27 @@ class LocalAiEngine private constructor(context: Context) {
                     if (accel == Accelerator.CPU) cpuOpenError = e
                     fail(AiEventKind.MEMORY, "${accel.label} açılırken bellek yetersiz")
                     false
+                } catch (e: ModelFormatException) {
+                    // Model biçimi uyumsuz: hızlandırıcının suçu değil (kötü işaretlenmez), diğerlerini denemek anlamsız.
+                    Log.w(TAG, "Model biçimi uyumsuz", e)
+                    formatError = e
+                    fail(AiEventKind.MODEL, "Model biçimi uyumsuz: ${AiEventLog.describeWithSite(e)}")
+                    false
                 } catch (t: Throwable) {
                     Log.w(TAG, "${accel.label} açılamadı", t)
                     if (accel == Accelerator.CPU) cpuOpenError = t
-                    fail(AiEventKind.DELEGATE, "${accel.label} yorumlayıcı oluşturulamadı: ${AiEventLog.describe(t)}")
+                    fail(AiEventKind.DELEGATE, "${accel.label} yorumlayıcı oluşturulamadı: ${AiEventLog.describeWithSite(t)}")
                     false
                 } finally {
                     busySinceMs = 0L
                     busyProbing = false
                 }
                 if (abandoned) { runCatching { det?.close() }; return null }
+                if (formatError != null) { l.abortProbe(); runCatching { det?.close() }; break }
                 l.endProbe(accel, ok)
                 if (ok && det != null) {
                     detector = det
-                    events.add(AiEventKind.INFO, "Yorumlayıcı açıldı: ${accel.label}" +
+                    events.add(AiEventKind.INFO, "Yorumlayıcı açıldı: ${accel.label} · ${det.formatLabel}" +
                         (if (accel == Accelerator.CPU) " (XNNPACK, ${VehicleDetector.CPU_THREADS} iş parçacığı)" else "") +
                         (if (cpuOnly) " · kurtarma modu" else "") + " · model: ${(store.state.value as? ModelState.Ready)?.source?.label ?: "?"}")
                     return det
@@ -716,11 +724,12 @@ class LocalAiEngine private constructor(context: Context) {
                 runCatching { det?.close() }
             }
             // CPU bile açamadıysa ve sorun dosyadaysa (tensör/biçim): indirilen model bozuk sayılır, gömülü yedeğe geçilir.
-            val err = cpuOpenError
+            val err = formatError ?: cpuOpenError
             if (err != null && (err is java.io.IOException || err is IllegalArgumentException)) {
                 store.invalidateDownloaded(AiEventLog.describe(err))
             }
-            lastFailureReason = "hiçbir hızlandırıcı açılamadı" + (err?.let { " (${AiEventLog.describe(it)})" } ?: "")
+            lastFailureReason = (if (formatError != null) "model biçimi uyumsuz" else "hiçbir hızlandırıcı açılamadı") +
+                (err?.let { " (${AiEventLog.describeWithSite(it)})" } ?: "")
             handle(watchdog.onError("hiçbir hızlandırıcı açılamadı"))
             return null
         }

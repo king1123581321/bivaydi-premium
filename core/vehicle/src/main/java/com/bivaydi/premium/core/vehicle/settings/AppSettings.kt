@@ -294,4 +294,17 @@ class AppSettings(context: Context) {
     private val _units = stringFlow("units", "")
     val units: StateFlow<String> = _units.asStateFlow()
     fun setUnits(v: String) { prefs.edit().putString("units", v).apply(); _units.value = v }
+
+    // ---- Kokpit yuvaları (sol kart / sağ büyük alan) ----
+    /**
+     * Kokpit içerik seçicisi: "map", "drive", "diplay", "iptv", "browser", "media", "scene", "camera" ya da
+     * "app:<paket>". Biçim ve doğrulama `feature.launcher.cockpit.CockpitSlot`. Varsayılan: sol sürüş, sağ harita.
+     */
+    private val _cockpitLeftSlot = stringFlow("cockpit_left_slot", "drive")
+    val cockpitLeftSlot: StateFlow<String> = _cockpitLeftSlot.asStateFlow()
+    fun setCockpitLeftSlot(v: String) { prefs.edit().putString("cockpit_left_slot", v).apply(); _cockpitLeftSlot.value = v }
+
+    private val _cockpitRightSlot = stringFlow("cockpit_right_slot", "map")
+    val cockpitRightSlot: StateFlow<String> = _cockpitRightSlot.asStateFlow()
+    fun setCockpitRightSlot(v: String) { prefs.edit().putString("cockpit_right_slot", v).apply(); _cockpitRightSlot.value = v }
 }

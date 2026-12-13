@@ -159,6 +159,21 @@ class MainActivity : ComponentActivity() {
                 container.iptv.setMode(modes[i.getIntExtra("iptv_mode", 0).coerceIn(0, modes.size - 1)])
             }
             if (i.getBooleanExtra("iptv_stop", false)) container.tv.stopAll()
+            // Kokpit yuvaları (ekran görüntüsü testleri): --es cockpit_left drive|map|browser|… --es cockpit_right map|iptv|…
+            // (geçersiz değer → varsayılan; biçim CockpitSlot) ; --es cockpit_pick left|right → yuva seçicisini açar.
+            i.getStringExtra("cockpit_left")?.let { st.setCockpitLeftSlot(it.trim()) }
+            i.getStringExtra("cockpit_right")?.let { st.setCockpitRightSlot(it.trim()) }
+            when (i.getStringExtra("cockpit_pick")?.lowercase()) {
+                "left", "sol" -> com.bivaydi.premium.feature.launcher.cockpit.CockpitSlotRequests.pick(
+                    com.bivaydi.premium.feature.launcher.cockpit.CockpitSlotPosition.LEFT,
+                )
+                "right", "sag", "sağ" -> com.bivaydi.premium.feature.launcher.cockpit.CockpitSlotRequests.pick(
+                    com.bivaydi.premium.feature.launcher.cockpit.CockpitSlotPosition.RIGHT,
+                )
+            }
+            // Tarayıcı (ekran görüntüsü testleri): --es browser_url https://… (yeni sekme) ; --es browser_panel tabs|downloads|menu
+            i.getStringExtra("browser_url")?.let { com.bivaydi.premium.feature.media.web.BrowserRequests.open(it) }
+            i.getStringExtra("browser_panel")?.let { com.bivaydi.premium.feature.media.web.BrowserRequests.openPanel(it) }
             // Film & Dizi ayrıntı sayfası (ekran görüntüsü testleri): --es vod_detail curated:sintel
             i.getStringExtra("vod_detail")?.let { container.tv.openDetail(it) }
             // Bölünmüş ekran (kısayol / ekran görüntüsü testleri): --es split ar,iptv --ef split_ratio 0.6

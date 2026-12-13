@@ -1,15 +1,9 @@
 package com.bivaydi.premium.feature.media.web
 
-import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.CookieManager
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -35,7 +29,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -48,12 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bivaydi.premium.core.ui.ButtonRole
-import com.bivaydi.premium.core.ui.CarTokens
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.WebPageTokens
 import com.bivaydi.premium.core.ui.appleSpring
@@ -89,6 +80,12 @@ object BrowserRequests {
 
     fun open(url: String = HOME) { _pending.value = url }
     internal fun consume() { _pending.value = null }
+
+    /** Tarayıcı katmanı isteği ("tabs" / "downloads" / "menu"): tarayıcı ekranı açılınca okunur ve temizlenir. */
+    private val _panel = MutableStateFlow<String?>(null)
+    val panel: StateFlow<String?> = _panel.asStateFlow()
+    fun openPanel(name: String) { _panel.value = name.lowercase() }
+    internal fun consumePanel() { _panel.value = null }
 }
 
 /** Sürüş kuralı için sayfaya enjekte edilen küçük betikler (yalnız bu uygulamanın WebView'inde). */
@@ -123,7 +120,7 @@ object AddressInput {
     }
 }
 
-/** Bir WebView sayfasının Compose durumu (geri/ileri, yükleniyor, başlık, HTML5 tam ekran video görünümü). */
+/** Bir WebView sayfasının Compose durumu (geri/ileri, yükleniyor, başlık, HTML5 tam ekran video görünümü, sayfada bul). */
 @Stable
 class WebPageState {
     var webView by mutableStateOf<WebView?>(null)
@@ -145,6 +142,18 @@ class WebPageState {
     var customView by mutableStateOf<View?>(null)
         internal set
     internal var customCallback: WebChromeClient.CustomViewCallback? = null
+    /** Google "güvenli olmayan tarayıcı" engel sayfası açık (yalnız tarayıcı). */
+    var googleBlocked by mutableStateOf(false)
+        internal set
+    /** Sayfada bul: eşleşme sayısı ve etkin sıra (1 tabanlı; 0 = yok). */
+    var findCount by mutableIntStateOf(0)
+        internal set
+    var findIndex by mutableIntStateOf(0)
+        internal set
+    /** WebView'in özgün (mobil) kimliği: "Masaüstü / Mobil" geçişi için. */
+    internal var mobileUa: String = ""
+    /** Adres/başlık değişince (sekme kaydı). */
+    internal var onChange: ((url: String?, title: String?) -> Unit)? = null
 
     fun exitCustomView() {
         runCatching { customCallback?.onCustomViewHidden() }
@@ -153,95 +162,52 @@ class WebPageState {
     }
 
     fun reloadOrStop() { webView?.let { if (loading) it.stopLoading() else it.reload() } }
+
+    fun find(query: String) {
+        val w = webView ?: return
+        if (query.isEmpty()) { w.clearMatches(); findCount = 0; findIndex = 0 } else w.findAllAsync(query)
+    }
+
+    fun findNext(forward: Boolean) { webView?.findNext(forward) }
+
+    fun clearFind() { webView?.clearMatches(); findCount = 0; findIndex = 0 }
 }
 
 /**
- * Tam alan WebView: çerezler kalıcı (üçüncü taraf dahil: oturum açma), donanım hızlandırmalı pencere, yalnız http/https;
+ * Tam alan WebView, [poolKey] ile [WebViewPool]'da tutulur: kompozisyondan çıkıp yeniden girse de (ör. "Tam ekran" geçişi) aynı
+ * WebView taşınır, sayfa yeniden yüklenmez. Çerezler kalıcı (üçüncü taraf dahil: oturum açma), yalnız http/https;
  * `intent://`, Play Store yönlendirmeleri engellenir. [allowHost] false dönen alan adlarına geçilmez.
+ * WebView'in kapatılması çağıranın işidir ([WebViewPool.release] / [WebViewPool.releaseLater] / sekme sınırı).
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun WebPage(
-    state: WebPageState,
+    poolKey: String,
     initialUrl: String,
     modifier: Modifier = Modifier,
     allowHost: (String) -> Boolean = { true },
+    browser: Boolean = false,
 ) {
-    DisposableEffect(Unit) {
-        onDispose {
-            runCatching { CookieManager.getInstance().flush() }
-            state.exitCustomView()
-            state.webView?.destroy()
-            state.webView = null
-        }
-    }
-    var mobileUa by remember { mutableStateOf("") }
+    val state = WebViewPool.state(poolKey)
     // "Masaüstü / Mobil" değişince kimliği değiştir ve sayfayı yeniden yükle.
     val desktop = WebDesktop.enabled
-    LaunchedEffect(desktop) {
+    LaunchedEffect(desktop, state.webView) {
         val wv = state.webView ?: return@LaunchedEffect
-        if (mobileUa.isEmpty()) return@LaunchedEffect
-        val want = if (desktop) WebDesktop.desktopUserAgent(mobileUa) else mobileUa
+        if (state.mobileUa.isEmpty()) return@LaunchedEffect
+        val want = if (desktop) WebDesktop.desktopUserAgent(state.mobileUa) else state.mobileUa
         if (wv.settings.userAgentString != want) { wv.settings.userAgentString = want; wv.reload() }
     }
     Box(modifier) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    WebDesktop.ensureLoaded(ctx)
-                    mobileUa = settings.userAgentString
-                    if (WebDesktop.enabled) settings.userAgentString = WebDesktop.desktopUserAgent(mobileUa)
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                    setBackgroundColor(CarTokens.BackgroundPrimary.toArgb())
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onReceivedTitle(view: WebView, title: String?) { state.title = title.orEmpty() }
-                        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                            state.customView?.let { state.exitCustomView() }
-                            state.customCallback = callback
-                            state.customView = view
-                        }
-                        override fun onHideCustomView() {
-                            state.customCallback = null
-                            state.customView = null
-                        }
-                    }
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            val scheme = request.url.scheme?.lowercase()
-                            if (scheme != "http" && scheme != "https") return true
-                            return !allowHost(request.url.host.orEmpty().lowercase())
-                        }
-                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                            state.loading = true
-                            state.url = url.orEmpty()
-                        }
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            state.loading = false
-                            state.url = url.orEmpty()
-                            state.pageStamp++
-                            runCatching { CookieManager.getInstance().flush() }
-                        }
-                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                            state.canGoBack = view.canGoBack()
-                            state.canGoForward = view.canGoForward()
-                            state.url = url.orEmpty()
-                        }
-                    }
-                    loadUrl(initialUrl)
-                    state.webView = this
-                }
-            },
-        )
+        key(poolKey) {
+            val gen = remember { IntArray(1) }
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebViewPool.obtain(ctx, poolKey, initialUrl, WebPageConfig(allowHost, browser))
+                        .also { gen[0] = WebViewPool.generation(poolKey) }
+                },
+                onRelease = { WebViewPool.detach(poolKey, it, gen[0]) },
+            )
+        }
         // Sayfanın kendi tam ekran videosu (YouTube "tam ekran" düğmesi): WebView'in üstünde aynı kutuda.
         state.customView?.let { v ->
             key(v) {
@@ -273,6 +239,8 @@ internal fun WebTopBar(
     compact: Boolean = false,
     /** false → geri/yenile/tam ekran gizli (ör. Medya "Şimdi Çalınıyor" sekmesi: sayfa arkada). */
     webControls: Boolean = true,
+    /** "Masaüstü / Mobil" düğmesi çubukta (tarayıcıda dar bölmede yalnız ⋯ menüsünde). */
+    desktopToggle: Boolean = true,
     center: @Composable RowScope.() -> Unit,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
@@ -291,7 +259,7 @@ internal fun WebTopBar(
         }
         center()
         trailing()
-        if (webControls) DesktopToggle(compact)
+        if (webControls && desktopToggle) DesktopToggle(compact)
         if (webControls) {
             if (compact) RoundIconButton(Icons.Rounded.Fullscreen, "Tam ekran", onFullScreen, size = WebPageTokens.ButtonSize)
             else FullScreenButton(onFullScreen)

@@ -80,6 +80,28 @@ class AiEventLog(private val store: KeyValueStore, private val capacity: Int = 1
             return if (m != null) "${t.javaClass.simpleName}: $m" else t.javaClass.simpleName
         }
 
+        /**
+         * Tek satır yığın özeti: "IOException: ileti @ VehicleDetector.open:178". Uygulamanın kendi ilk çerçevesi
+         * (com.bivaydi…) tercih edilir; yoksa ilk çerçeve. Kök neden (cause) farklıysa "← Tür: ileti" eklenir.
+         */
+        fun describeWithSite(t: Throwable): String {
+            val site = siteOf(t)
+            val root = generateSequence(t.cause) { c -> c.cause?.takeIf { it !== c } }.take(8).lastOrNull()
+            return buildString {
+                append(describe(t))
+                if (site != null) append(" @ ").append(site)
+                if (root != null) append(" ← ").append(describe(root))
+            }
+        }
+
+        /** "Sınıf.yöntem:satır" (paket ve iç sınıf öneki atılır); çerçeve yoksa null. */
+        fun siteOf(t: Throwable): String? {
+            val frames = t.stackTrace ?: return null
+            val f = frames.firstOrNull { it.className.startsWith("com.bivaydi") } ?: frames.firstOrNull() ?: return null
+            val cls = f.className.substringAfterLast('.').substringBefore('$')
+            return if (f.lineNumber > 0) "$cls.${f.methodName}:${f.lineNumber}" else "$cls.${f.methodName}"
+        }
+
         @Volatile private var instance: AiEventLog? = null
 
         /** Süreç tekili (SharedPreferences "bivaydi_ai_events"). */

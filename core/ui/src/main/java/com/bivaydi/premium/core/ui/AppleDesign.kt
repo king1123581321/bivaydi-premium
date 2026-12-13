@@ -418,6 +418,62 @@ object WebPageTokens {
     val LabelText: TextUnit = 15.sp
 }
 
+/**
+ * Uygulama içi tarayıcı (iOS Safari dili): sekme ızgarası, ⋯ menüsü, İndirilenler, sayfada bul, bildirim kapsülleri.
+ * Yazı kademeleri (en fazla 3): [HeadlineText] başlık, [WebPageTokens.TitleText] satır/kart, [MinLabelSize] ikincil.
+ */
+object WebBrowserTokens {
+    /** Izgara/sayfa kenarı (≥32dp) ve kartlar arası boşluk. */
+    val ScreenEdge: Dp = 32.dp
+    val GridGap: Dp = 24.dp
+    /** Sekme kartı: en küçük genişlik, yükseklik, sürekli köşe; seçili kartın mavi halkası. */
+    val TabCardMinWidth: Dp = 300.dp
+    val TabCardHeight: Dp = 208.dp
+    val TabCardCorner: Dp = 28.dp
+    val SelectedRing: Dp = 3.dp
+    /** Kartın ortasındaki alan adı monogramı. */
+    val Monogram: Dp = 72.dp
+    /** Sekme sayısı düğmesindeki çerçeveli kare (Safari). */
+    val CountBox: Dp = 30.dp
+    /** Katman (sekmeler / indirilenler) köşesi; ⋯ menüsü genişliği ve en büyük yüksekliği. */
+    val SheetCorner: Dp = 36.dp
+    val MenuWidth: Dp = 440.dp
+    val MenuMaxHeight: Dp = 600.dp
+    val MenuRowHeight: Dp = TouchTarget
+    /** Bildirim kapsülü (indirme başladı / APK uyarısı) ve Google oturum kartı en büyük genişliği. */
+    val NoticeMaxWidth: Dp = 760.dp
+    const val NoticeMs = 4_000L
+    const val ApkNoticeMs = 8_000L
+    /** Liste en büyük genişliği (İndirilenler). */
+    val ListMaxWidth: Dp = 980.dp
+    val HeadlineText: TextUnit = 22.sp
+}
+
+/**
+ * Kokpit içerik yuvaları (sol kart / sağ büyük alan) ve yuva seçici sayfası.
+ * Yazı kademeleri: [HeadlineText] sayfa başlığı, [TitleText] seçenek/kart başlığı, [MinLabelSize] açıklama.
+ */
+object CockpitSlotTokens {
+    /** Seçici sayfası: en büyük genişlik, köşe, kenar boşluğu. */
+    val SheetMaxWidth: Dp = 1120.dp
+    val SheetCorner: Dp = 36.dp
+    val SheetPadding: Dp = 32.dp
+    /** Seçenek kutucuğu (IconTile + ad), ≥64dp dokunma. */
+    val OptionHeight: Dp = 88.dp
+    val OptionMinWidth: Dp = 220.dp
+    val OptionIcon: Dp = 48.dp
+    val OptionGap: Dp = 16.dp
+    /** Uygulama ızgarası hücresi ve simgesi. */
+    val AppCell: Dp = 132.dp
+    val AppIcon: Dp = 72.dp
+    /** Kısayol kartındaki (yüklü uygulama / yer tutucu) büyük simge. */
+    val CardIcon: Dp = 88.dp
+    /** Basılı tutunca seçici açılır (ms). */
+    const val LongPressMs = 550L
+    val HeadlineText: TextUnit = 22.sp
+    val TitleText: TextUnit = 17.sp
+}
+
 /** Dock'taki "Hızlı bellek temizliği" düğmesi ve sonucunu gösteren kapsül. */
 object QuickCleanTokens {
     /** Sonuç kapsülünün ekranda kalma süresi. */

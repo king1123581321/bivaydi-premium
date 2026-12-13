@@ -35,12 +35,43 @@ HAL boyut uyumsuzluğu belirtisi). Önlem:
   diğerinde çok), aynı eksende renk (Cb/Cr) şeritleri, tamamen yeşil kare. Karanlık/düz kare "ölçülemedi" sayılır.
   Hareket bulanıklığı tek başına bozuk sayılmaz (renk şeridi üretmez; anizotropi eşiği 8).
 
+### Kamera yerleşimi ve görüntü iyileştirme (2026-12-13)
+
+- Yerleşim tek saf fonksiyonda: `PreviewFit.values` (core:vehicle). Ekrandaki TextureView matrisi ve model girdisi aynı
+  değeri kullanır; her yönde (0/90/180/270) görünümü tam doldurur, oranı korur, merkez kaymaz (`PreviewFitTest`).
+- Camera2 önizleme yüzeyine sensör yönünü kendisi uygulayabilir (eksen değişimi) ya da HAL kırpabilir: AR ekranı
+  `SurfaceTexture.getTransformMatrix` ile bunu yoklar (`ProducerTransform`), oran hesabına katar; yönü değiştirmez.
+  Tanılama "Kamera" satırında görünür (ör. `üretici 90° döndürüyor`, `kırpma 0,67×1,00`, `sensör 90°`).
+- HAL kareyi kısmen doldurursa (kenarda tek renk boş bant ≥ %20, 2 sn) `PreviewCoverage` bunu bozuk sayar → bir alt boyut.
+- "Görüntü iyileştirme: Kapalı / Otomatik / Güçlü" (varsayılan Otomatik; Ayarlar → AR kamera): yapay zekâ ile netleştirme
+  DEĞİL. Küçük kareden parlaklık yüzdelikleri → renk matrisi (seviye germe, gece parlatma, gece doygunluk azaltma) →
+  `TextureView.setLayerPaint`; GPU bileşiminde uygulanır, kare hızını düşürmez. Isı SEVERE+ kapalı, MODERATE'te
+  Güçlü → Otomatik. Keskinleştirme/uzamsal gürültü azaltma yok (TextureView yerine GL hattı gerekir).
+
 ### Model girdisinin yönü
 
 `TextureView.getBitmap` görünümün dönüşüm matrisini uygulamaz: ham tampon görünüme gerilmiş gelir. Kamera ters ya
 da yan takılıysa model ters/yan görüntü görürdü (algılama işe yaramaz) ve kutular ekrandakiyle örtüşmezdi.
 Artık kare, ekrandakiyle aynı `CameraFit.centerCrop` dönüşümüyle 480×270'e çizilir: model ekranda görünen
 bölgeyi dik görür; kutular/şeritler doğrudan görünüm koordinatlarındadır.
+
+### Kök neden (2026-12-13): model çıktı biçimi
+
+APK'daki (ve indirilen) `efficientdet_lite0/int8/latest` modeli **son işlem operatörü içermiyor**: 2 ham çıktı verir —
+skorlar `[1, 19206, 90]` (sigmoid uygulanmış) ve kutu kodları `[1, 19206, 4]` (ty, tx, th, tw). Kod 4 çıktılı
+(kutu/sınıf/skor/sayı) model bekliyordu; NNAPI, GPU ve CPU'nun hepsi "Çıktı tensörleri tanınamadı" ile açılamıyor,
+5 denemede "AI: devre dışı (hata)" oluyordu (2 dk / 10 dk sonraki denemeler de aynı nedenle düşüyordu). Ayrıca bu hata
+NNAPI/GPU'yu yanlışlıkla "kötü" işaretliyordu.
+
+- `DetectorOutputLayout.recognize` iki biçimi de tanır; ham biçimde çapalar `EfficientDetAnchors` ile üretilir (seviye 3–7,
+  3 ölçek × 3 oran, anchor_scale 3 — modelin DETECTOR_METADATA sabit çapalarıyla birebir), `RawDetectionDecoder` kutuları
+  çözer (YXHW, exp boyut), yalnız izlenen sınıfları tarar, sınıfa göre NMS uygular. 90'lık COCO dizini (boşluklu) 80'lik
+  ardışık dizine çevrilir (bank = 14 artık "hayvan" sayılmaz).
+- Biçim uyumsuzluğu `ModelFormatException`: hızlandırıcı kötü işaretlenmez, zincir hemen durur, indirilen model yedeğe düşer.
+- Doğrulanan (APK `unzip -l`): `assets/models/efficientdet_lite0.tflite` (4,6 MB, sıkıştırmasız), `lib/arm64-v8a/
+  libtensorflowlite_jni.so` + `libtensorflowlite_gpu_jni.so`; girdi uint8 `[1,320,320,3]` uyumlu.
+- AI çipinin altında tek satır **"Neden: …"** (yalnız devre dışı / yeniden başlatılıyor / model indirilemedi iken): hata
+  türü + ileti + ilk uygulama yığın çerçevesi (`… @ VehicleDetector.open:178`). CarLink raporunda `ai.lastError` aynı metni taşır.
 
 ### "AI: devre dışı (hata)" neden kalıcı değil
 
@@ -107,5 +138,8 @@ imza doğrulama adımında denetlenmeye devam eder (≈ 9,3 MB + 4,4 MB).
 - `core/vehicle/src/test/.../PreviewSizePolicyTest.kt`: listelenen boyutlardan seçim, doğrulama/bozuk işaretleri, alt boyut.
 - `core/vehicle/src/test/.../PreviewCorruptionMetricTest.kt`: temiz yol vs gökkuşağı şerit / gri sürtünme / yeşil kare,
   eksen bağımsızlığı, hareket bulanıklığı, 2 sn histerezis ve 20 sn doğrulama.
+- `feature/navigation/src/test/.../RawDetectionDecoderTest.kt`: çapalar (model meta verisiyle), sınıf eşlemesi, biçim tanıma,
+  kutu çözme, NMS, ısınma tutarlılığı. `AiReasonLineTest.kt`: çip altı neden satırı, yığın özeti, biçim hatasında defter.
+- `core/vehicle/src/test/.../PreviewFitTest.kt`, `ImageEnhancerTest.kt`; `feature/navigation/src/test/.../PreviewCoverageTest.kt`.
 - `feature/navigation/src/test/.../AiReliabilityTest.kt`: yeniden deneme takvimi, CPU yavaşlığı, yük tavanı, model kaynağı
   seçimi, olay günlüğü, sürüm değişiminde defter sıfırlama, çip geri sayımı.

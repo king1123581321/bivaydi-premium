@@ -143,16 +143,28 @@ fun VisionStatusChip(
             .then(if (diagnostics != null) Modifier.clickable(onClickLabel = "YZ tanılama") { open = true } else Modifier),
         contentAlignment = Alignment.BottomStart,
     ) {
-        Text(
-            text,
-            fontSize = com.bivaydi.premium.core.ui.MinLabelSize,
-            fontWeight = FontWeight.Medium,
-            color = if (warn) DiLinkColors.Orange else DiLinkColors.TextSecondary,
-            // Tek satır: sol altta alt çubuğun üstünde durur, uzun durum metni üç noktayla biter (taşma / üst üste binme yok).
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
-        )
+        val reason = AiStatusText.reasonLine(model, status)
+        androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            Text(
+                text,
+                fontSize = com.bivaydi.premium.core.ui.MinLabelSize,
+                fontWeight = FontWeight.Medium,
+                color = if (warn) DiLinkColors.Orange else DiLinkColors.TextSecondary,
+                // Tek satır: sol altta alt çubuğun üstünde durur, uzun durum metni üç noktayla biter (taşma / üst üste binme yok).
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 4.dp),
+            )
+            // Hata nedeni + yığın özeti (tek satır): sürücü ekran fotoğrafıyla iletebilsin; tamamı dokununca tanılamada.
+            if (reason != null) Text(
+                reason,
+                fontSize = com.bivaydi.premium.core.ui.MinLabelSize,
+                color = DiLinkColors.TextSecondary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.liquidGlass(10.dp).padding(horizontal = 9.dp, vertical = 3.dp),
+            )
+        }
     }
     if (open && diagnostics != null) {
         AiDiagnosticsSheet(diagnostics, model, status, chipText = text, cameraSummary = cameraSummary, onDismiss = { open = false })

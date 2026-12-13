@@ -76,6 +76,9 @@ class AcceleratorLedger(private val store: KeyValueStore, private val configKey:
 
     fun beginProbe(a: Accelerator) = store.putString(K_PROBING, a.name, durable = true)
 
+    /** Deneme hızlandırıcıdan bağımsız nedenle (ör. model biçimi) bitti: işaret silinir, hiçbir şey kötü sayılmaz. */
+    fun abortProbe() = store.putString(K_PROBING, null, durable = true)
+
     fun endProbe(a: Accelerator, ok: Boolean) {
         store.putString(K_PROBING, null, durable = true)
         if (ok) store.putString(K_CHOICE, a.name) else markBad(a)

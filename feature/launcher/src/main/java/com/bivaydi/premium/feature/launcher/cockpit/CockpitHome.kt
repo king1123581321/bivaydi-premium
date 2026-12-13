@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bivaydi.premium.core.ui.ApplePalette
 import com.bivaydi.premium.core.ui.CarLayoutMetrics
+import com.bivaydi.premium.core.ui.ContinuousRoundedShape
 import com.bivaydi.premium.core.ui.CupertinoSegmented
 import com.bivaydi.premium.core.ui.IconTile
 import com.bivaydi.premium.core.ui.LocalCarMetrics
@@ -183,13 +184,46 @@ fun CockpitHome(
     cleanSlot: (@Composable () -> Unit)? = null,
     /** Uygulama Arşivi web kutucukları (YouTube / YT Music / tarayıcı) için uygulama içi hedef. */
     onOpenInternal: ((String) -> Unit)? = null,
+    /** Sol kart (varsayılan Sürüş durumu) ve sağ büyük alan (varsayılan Harita) içerikleri; bkz. [CockpitSlot]. */
+    leftSlot: CockpitSlot = CockpitSlot.DRIVE,
+    rightSlot: CockpitSlot = CockpitSlot.MAP,
+    /** Yuvaya basılı tutunca seçici açılır; null = seçici kapalı. Dönüş (sol, sağ) kalıcı kaydedilir. */
+    onSlotsChange: ((CockpitSlot, CockpitSlot) -> Unit)? = null,
+    /**
+     * Uygulama kökünün sağladığı içerikler (DiPlay, TV, tarayıcı, medya, sahne, kamera). Harita, Sürüş durumu ve uygulama
+     * kartı burada çizilir. null ya da desteklenmeyen tür → açıklamalı yer tutucu.
+     */
+    slotContent: (@Composable (CockpitSlot, CockpitSlotPosition, Modifier) -> Unit)? = null,
 ) {
     val p = palette
     val assist by AssistLive.reading.collectAsState()
     val fresh = AssistLive.fresh(assist, SystemClock.elapsedRealtime())
     var showCar by rememberSaveable { mutableStateOf(false) }
     var drawer by rememberSaveable { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<CockpitSlotPosition?>(null) }
+    val pickRequest by CockpitSlotRequests.pending.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(pickRequest) {
+        val r = pickRequest ?: return@LaunchedEffect
+        CockpitSlotRequests.consume()
+        if (onSlotsChange != null) picking = r
+    }
+    androidx.activity.compose.BackHandler(enabled = picking != null) { picking = null }
     val paint = remember(paintArgb) { Color(paintArgb) }
+    val leadGap = fresh?.gapSeconds?.takeIf { it.isFinite() && it >= 0f }
+    val laneOffset = fresh?.laneOffsetFraction?.takeIf { it.isFinite() }
+    // Yuva içeriği: harita / sürüş görünümü / uygulama kartı burada, diğerleri kökten (slotContent).
+    val renderSlot: @Composable (CockpitSlot, CockpitSlotPosition, Modifier) -> Unit = { slot, pos, mod ->
+        when (slot.kind) {
+            CockpitSlot.Kind.MAP -> mapSlot(mod, !p.dark)
+            CockpitSlot.Kind.DRIVE -> CockpitRoadView(p, paint, leadGap, laneOffset, state.blindSpotLeft, state.blindSpotRight, mod.background(p.surface))
+            CockpitSlot.Kind.APP -> CockpitAppCard(p, slot.packageName, mod)
+            else -> if (slotContent != null) slotContent(slot, pos, mod) else CockpitSlotUnavailable(p, slot, mod)
+        }
+    }
+    val leftContent: @Composable (Modifier) -> Unit = { mod -> renderSlot(leftSlot, CockpitSlotPosition.LEFT, mod) }
+    val rightContent: @Composable (Modifier) -> Unit = { mod -> renderSlot(rightSlot, CockpitSlotPosition.RIGHT, mod) }
+    val pickLeft: (() -> Unit)? = onSlotsChange?.let { { picking = CockpitSlotPosition.LEFT } }
+    val pickRight: (() -> Unit)? = onSlotsChange?.let { { picking = CockpitSlotPosition.RIGHT } }
     // Duvar kâğıdı panellerin arkasında: sol panel ve dock Park'ta hafif saydam, sürüşte neredeyse opak.
     val drive = state.mode == DriveMode.DRIVE
     val wallpaperOn = com.bivaydi.premium.core.ui.rememberWallpaper(p) != null
@@ -208,15 +242,19 @@ fun CockpitHome(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     DrivingPanel(
-                        state, fresh?.gapSeconds?.takeIf { it.isFinite() && it >= 0f }, fresh?.laneOffsetFraction?.takeIf { it.isFinite() },
+                        state, leadGap, laneOffset,
                         panelP, cm, paint, onOpen, Modifier.width(leftW).fillMaxHeight(),
                         collision = fresh?.collisionAlert == true,
+                        slot = if (leftSlot.kind != CockpitSlot.Kind.DRIVE) leftContent else null,
+                        onLongPress = pickLeft,
                     )
                     MapArea(
-                        state, p, cm, mapSlot, mediaSlot, onOpen, onCancelRoute,
+                        state, p, cm, mapSlot, if (CockpitSlots.showsMediaStrip(rightSlot)) mediaSlot else null, onOpen, onCancelRoute,
                         showCar = showCar, onCloseCar = { showCar = false },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         carCardExtra = carCardExtra, suggestion = suggestion, onSuggestion = onSuggestion, hazardChip = hazardChip,
+                        content = if (rightSlot.kind != CockpitSlot.Kind.MAP) rightContent else null,
+                        onLongPress = pickRight,
                     )
                 }
                 CockpitDock(
@@ -232,6 +270,26 @@ fun CockpitHome(
                 origin = androidx.compose.ui.graphics.TransformOrigin(0.72f, 1f),
                 onOpenInternal = onOpenInternal,
             )
+            // Yuva seçici: yuvaya basılı tutunca (sol kart / sağ alan).
+            AnimatedVisibility(
+                visible = picking != null && onSlotsChange != null,
+                enter = fadeIn(appleSpring()), exit = fadeOut(appleSpring()),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val pos = picking ?: CockpitSlotPosition.RIGHT
+                Box(Modifier.fillMaxSize()) {
+                    CockpitSlotPicker(
+                        p = p, position = pos,
+                        current = if (pos == CockpitSlotPosition.LEFT) leftSlot else rightSlot,
+                        onPick = { choice ->
+                            val (l, r) = CockpitSlots.assign(leftSlot, rightSlot, pos, choice)
+                            onSlotsChange?.invoke(l, r)
+                            picking = null
+                        },
+                        onDismiss = { picking = null },
+                    )
+                }
+            }
         }
     }
 }
@@ -243,6 +301,9 @@ private fun DrivingPanel(
     s: CockpitHomeState, leadGap: Float?, laneOffset: Float?, p: ApplePalette, cm: CockpitMetrics, paint: Color,
     onOpen: (String) -> Unit, modifier: Modifier,
     collision: Boolean = false,
+    /** Sol kartın içeriği; null = sürüş görünümü (şeritler, araç, "Sürüşe Hazır"). */
+    slot: (@Composable (Modifier) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val m = cm.base
     Column(
@@ -253,13 +314,19 @@ private fun DrivingPanel(
     ) {
         TelemetryStrip(s, p, cm)
         BatteryRow(s, p, m)
-        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
-            CockpitRoadView(p, paint, leadGap, laneOffset, s.blindSpotLeft, s.blindSpotRight, Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxWidth().weight(1f).clip(ContinuousRoundedShape(if (slot != null) m.cardCorner else 0.dp))
+                .slotLongPress(onLongPress),
+        ) {
+            if (slot != null) slot(Modifier.fillMaxSize())
+            else CockpitRoadView(p, paint, leadGap, laneOffset, s.blindSpotLeft, s.blindSpotRight, Modifier.fillMaxSize())
             // ≈ çarpışma uyarısı (AR kamerası tahmini; deneysel, yalnız uyarı): üstte nabız gibi kırmızı şerit
             if (collision) com.bivaydi.premium.core.ui.CollisionAlertBar(
                 Modifier.align(Alignment.TopCenter), showLabel = false, color = p.red,
             )
             when {
+                // Başka içerik seçiliyken yalnız güvenlik uyarısı (çarpışma) üstte kalır.
+                slot != null && !collision -> Unit
                 collision -> Text(
                     "≈ Çarpışma riski · Tahmini · yalnız uyarı", style = m.labelStyle(p.red), maxLines = 1,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp),
@@ -512,6 +579,9 @@ private fun MapArea(
     suggestion: RouteSuggestionUi? = null,
     onSuggestion: () -> Unit = {},
     hazardChip: String? = null,
+    /** Haritanın yerine geçen içerik (durum çubuğunun altında kart); null = tam kenar harita. */
+    content: (@Composable (Modifier) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val m = cm.base
     BoxWithConstraints(modifier.clipToBounds()) {
@@ -521,13 +591,21 @@ private fun MapArea(
         val carMaxH = (maxHeight - cm.statusHeight - cm.mediaHeight - m.gutter * 3).coerceAtLeast(m.secondaryTarget * 2)
         val top = cm.statusHeight + m.gutter / 2
 
-        // Tam kenar harita (diğer düzenlerle aynı kaynak: DiPlay CarPlay haritası ya da kendi haritamız)
-        mapSlot(Modifier.fillMaxSize(), !p.dark)
-        // Durum çubuğu okunurluğu için üstte yumuşak geçiş
-        Box(
-            Modifier.fillMaxWidth().height(cm.statusHeight + m.gutter * 2)
-                .background(Brush.verticalGradient(listOf(p.background.copy(alpha = 0.85f), Color.Transparent))),
-        )
+        if (content == null) {
+            // Tam kenar harita (diğer düzenlerle aynı kaynak: DiPlay CarPlay haritası ya da kendi haritamız)
+            Box(Modifier.fillMaxSize().slotLongPress(onLongPress)) { mapSlot(Modifier.fillMaxSize(), !p.dark) }
+            // Durum çubuğu okunurluğu için üstte yumuşak geçiş
+            Box(
+                Modifier.fillMaxWidth().height(cm.statusHeight + m.gutter * 2)
+                    .background(Brush.verticalGradient(listOf(p.background.copy(alpha = 0.85f), Color.Transparent))),
+            )
+        } else {
+            // Seçilen içerik: durum çubuğunun altında, kenarlardan boşluklu sürekli köşeli kart.
+            Box(
+                Modifier.fillMaxSize().padding(start = m.gutter, end = m.gutter, bottom = m.gutter, top = cm.statusHeight)
+                    .clip(ContinuousRoundedShape(m.cardCorner)).slotLongPress(onLongPress),
+            ) { content(Modifier.fillMaxSize()) }
+        }
         StatusBar(s, p, m, Modifier.align(Alignment.TopEnd).fillMaxWidth().height(cm.statusHeight).padding(horizontal = m.gutter))
 
         Column(
@@ -535,7 +613,8 @@ private fun MapArea(
             verticalArrangement = Arrangement.spacedBy(m.gutter / 2),
         ) {
             if (s.routeActive) NavCard(s, p, cm, onOpen, onCancelRoute, Modifier.fillMaxWidth())
-            else SearchBar(p, m, Modifier.fillMaxWidth(), suggestion, onSuggestion) { onOpen("navigation") }
+            // Harita yokken arama çubuğu içeriğin üstüne binmez (rota kartı ise sürüşte en önemli bilgi: kalır).
+            else if (content == null) SearchBar(p, m, Modifier.fillMaxWidth(), suggestion, onSuggestion) { onOpen("navigation") }
             s.nav.cameraAheadM?.let { dist ->
                 Text(
                     "HIZ KAMERASI · $dist m", style = eyebrow(m.labelSize, Color.White), maxLines = 1,

@@ -15,10 +15,13 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.FloatBuffer
 
 /**
- * EfficientDet-Lite0 (int8, girdi uint8 [1,320,320,3]) ile araç/yaya algılama.
- * Çıktı tensörleri (TFLite_Detection_PostProcess) sıraya güvenilmeden şekillerinden tanınır.
+ * EfficientDet-Lite0 (int8, girdi uint8 [1,320,320,3]) ile araç/yaya algılama. İki çıktı biçimi desteklenir:
+ *  - **Son işlemli** (TFLite_Detection_PostProcess): 4 çıktı (kutu/sınıf/skor/sayı); sıraya güvenilmeden şekillerinden tanınır.
+ *  - **Ham** (2026-12 MediaPipe "latest" modeli): 2 çıktı, skorlar [1,N,90] + kutu kodları [1,N,4]; çapalar
+ *    [EfficientDetAnchors] ile üretilir, [RawDetectionDecoder] çözer (NMS dahil).
  * Tek iş parçacığından kullanılmalıdır (LocalAiEngine'in özel iş parçacığı): GPU temsilcisi oluşturulduğu
  * iş parçacığına bağlıdır; açma, ısınma, çıkarım ve kapatma aynı iş parçacığında yapılır.
  */
@@ -29,11 +32,14 @@ class VehicleDetector private constructor(
     val accelerator: Accelerator,
     private val inW: Int,
     private val inH: Int,
-    private val boxesIdx: Int,
-    private val countIdx: Int,
-    private val pairIdx: IntArray, // sınıf/skor adayları (sırası çalışma anında belirlenir)
-    private val maxDet: Int,
+    private val layout: DetectorOutputLayout,
 ) : AutoCloseable {
+
+    /** Biçim (tanılama/günlük). */
+    val formatLabel: String get() = when (layout) {
+        is DetectorOutputLayout.PostProcess -> "son işlemli (${layout.maxDet})"
+        is DetectorOutputLayout.Raw -> "ham ${layout.numBoxes}×${layout.numClasses}"
+    }
 
     private val input: ByteBuffer = ByteBuffer.allocateDirect(inW * inH * 3).order(ByteOrder.nativeOrder())
     private val pixels = IntArray(inW * inH)
@@ -42,10 +48,28 @@ class VehicleDetector private constructor(
     private val scalePaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val dst = Rect(0, 0, inW, inH)
 
-    private val outBoxes = Array(1) { Array(maxDet) { FloatArray(4) } }
-    private val outA = Array(1) { FloatArray(maxDet) }
-    private val outB = Array(1) { FloatArray(maxDet) }
+    // --- son işlemli biçim
+    private val maxDet = (layout as? DetectorOutputLayout.PostProcess)?.maxDet ?: RAW_MAX_RESULTS
+    private val outBoxes = Array(1) { Array(if (layout is DetectorOutputLayout.PostProcess) maxDet else 0) { FloatArray(4) } }
+    private val outA = Array(1) { FloatArray(if (layout is DetectorOutputLayout.PostProcess) maxDet else 0) }
+    private val outB = Array(1) { FloatArray(if (layout is DetectorOutputLayout.PostProcess) maxDet else 0) }
     private val outCount = FloatArray(1)
+
+    // --- ham biçim (doğrudan tamponlar; TFLite göreli put yapar → her koşudan önce rewind)
+    private val rawScores: ByteBuffer? = (layout as? DetectorOutputLayout.Raw)?.let {
+        ByteBuffer.allocateDirect(it.numBoxes * it.numClasses * 4).order(ByteOrder.nativeOrder())
+    }
+    private val rawBoxes: ByteBuffer? = (layout as? DetectorOutputLayout.Raw)?.let {
+        ByteBuffer.allocateDirect(it.numBoxes * 4 * 4).order(ByteOrder.nativeOrder())
+    }
+    private val rawScoresF: FloatBuffer? = rawScores?.asFloatBuffer()
+    private val rawBoxesF: FloatBuffer? = rawBoxes?.asFloatBuffer()
+    private val rawDecoder: RawDetectionDecoder? = (layout as? DetectorOutputLayout.Raw)?.let {
+        RawDetectionDecoder(EfficientDetAnchors.generate(inW), it.numClasses)
+    }
+    private val decoded = DecodedDetections(RAW_MAX_RESULTS)
+    private val rawClassesAr = RawDetectionDecoder.rawClassesFor(includeAnimals = false)
+    private val rawClassesAnimals = RawDetectionDecoder.rawClassesFor(includeAnimals = true)
 
     /** null: henüz karar yok; true: pairIdx[0] sınıflar. */
     private var firstIsClasses: Boolean? = null
@@ -64,23 +88,39 @@ class VehicleDetector private constructor(
         fillInput()
         runModel()
 
-        val count = outCount[0].toInt().coerceIn(0, maxDet)
-        if (firstIsClasses == null) {
-            DetectionDecoder.firstIsClasses(outA[0], outB[0], count)?.let {
-                firstIsClasses = it
-                Log.i(TAG, "Sınıf tensörü: #${if (it) pairIdx[0] else pairIdx[1]}, skor tensörü: #${if (it) pairIdx[1] else pairIdx[0]}")
+        val boxes: Array<FloatArray>
+        val classes: FloatArray
+        val scores: FloatArray
+        val count: Int
+        when (layout) {
+            is DetectorOutputLayout.Raw -> {
+                val dec = rawDecoder!!
+                count = dec.decode(rawScoresF!!, rawBoxesF!!, if (includeAnimals) rawClassesAnimals else rawClassesAr, minScore, decoded)
+                boxes = decoded.boxes
+                classes = decoded.classes
+                scores = decoded.scores
+            }
+            is DetectorOutputLayout.PostProcess -> {
+                count = outCount[0].toInt().coerceIn(0, maxDet)
+                if (firstIsClasses == null) {
+                    DetectionDecoder.firstIsClasses(outA[0], outB[0], count)?.let {
+                        firstIsClasses = it
+                        Log.i(TAG, "Sınıf tensörü: #${if (it) layout.pairIdx[0] else layout.pairIdx[1]}, skor tensörü: #${if (it) layout.pairIdx[1] else layout.pairIdx[0]}")
+                    }
+                }
+                // Karar yoksa standart sıra (konum, sınıf, skor, sayı) varsayılır.
+                val aIsClasses = firstIsClasses ?: (layout.pairIdx[0] < layout.pairIdx[1])
+                boxes = outBoxes[0]
+                classes = if (aIsClasses) outA[0] else outB[0]
+                scores = if (aIsClasses) outB[0] else outA[0]
             }
         }
-        // Karar yoksa standart sıra (konum, sınıf, skor, sayı) varsayılır.
-        val aIsClasses = firstIsClasses ?: (pairIdx[0] < pairIdx[1])
-        val classes = if (aIsClasses) outA[0] else outB[0]
-        val scores = if (aIsClasses) outB[0] else outA[0]
         if (!loggedFirstRun && count > 0) {
             loggedFirstRun = true
             Log.i(TAG, "İlk tespitler: " + (0 until minOf(count, 5)).joinToString { "c=${classes[it]} s=${"%.2f".format(scores[it])}" })
         }
         return DetectionDecoder.decode(
-            boxes = outBoxes[0], classes = classes, scores = scores, count = count, minScore = minScore,
+            boxes = boxes, classes = classes, scores = scores, count = count, minScore = minScore,
             imageWidthPx = frame.width, imageHeightPx = frame.height, horizonFraction = horizonFraction,
             estimator = estimator,
             includeAnimals = includeAnimals,
@@ -91,11 +131,19 @@ class VehicleDetector private constructor(
     }
 
     private val inputs = arrayOf<Any>(input)
-    private val outputs = HashMap<Int, Any>(4).apply {
-        put(boxesIdx, outBoxes)
-        put(pairIdx[0], outA)
-        put(pairIdx[1], outB)
-        put(countIdx, outCount)
+    private val outputs: HashMap<Int, Any> = HashMap<Int, Any>(4).apply {
+        when (layout) {
+            is DetectorOutputLayout.PostProcess -> {
+                put(layout.boxesIdx, outBoxes)
+                put(layout.pairIdx[0], outA)
+                put(layout.pairIdx[1], outB)
+                put(layout.countIdx, outCount)
+            }
+            is DetectorOutputLayout.Raw -> {
+                put(layout.scoresIdx, rawScores!!)
+                put(layout.boxesIdx, rawBoxes!!)
+            }
+        }
     }
 
     private fun fillInput() {
@@ -108,7 +156,11 @@ class VehicleDetector private constructor(
         input.rewind()
     }
 
-    private fun runModel() = interpreter.runForMultipleInputsOutputs(inputs, outputs)
+    private fun runModel() {
+        rawScores?.rewind()
+        rawBoxes?.rewind()
+        interpreter.runForMultipleInputsOutputs(inputs, outputs)
+    }
 
     /**
      * Isınma: belirlenimci yapay kare (yatay/dikey gradyan + gri blok) ile bir çıkarım ve çıktı tutarlılığı.
@@ -123,7 +175,10 @@ class VehicleDetector private constructor(
         }
         fillInput()
         runModel()
-        return OutputSanity.isSane(outCount[0], maxDet, outBoxes[0], outA[0], outB[0])
+        return when (layout) {
+            is DetectorOutputLayout.PostProcess -> OutputSanity.isSane(outCount[0], maxDet, outBoxes[0], outA[0], outB[0])
+            is DetectorOutputLayout.Raw -> RawDetectionDecoder.outputSane(rawScoresF!!, rawBoxesF!!, layout.numBoxes, layout.numClasses)
+        }
     }
 
     override fun close() {
@@ -135,11 +190,16 @@ class VehicleDetector private constructor(
     companion object {
         private const val TAG = "BivaydiVision"
         const val MIN_SCORE = 0.45f
+        /** Ham biçimde NMS sonrası en çok sonuç. */
+        private const val RAW_MAX_RESULTS = 25
 
-        /** Modeli açar ve tensörleri tanır; uyumsuzsa IOException. Arka plan iş parçacığında çağırın. */
         /** CPU/XNNPACK iş parçacığı sayısı (araç SoC'sinde kamera/kayıt/arayüzle paylaşılır). */
         const val CPU_THREADS = 2
 
+        /**
+         * Modeli açar ve tensörleri tanır; uyumsuzsa [ModelFormatException] (hızlandırıcıdan bağımsız). Arka plan
+         * iş parçacığında çağırın.
+         */
         fun open(model: File, accelerator: Accelerator = Accelerator.CPU, threads: Int = CPU_THREADS): VehicleDetector {
             val delegate = createDelegate(accelerator)
             val interp = try {
@@ -156,33 +216,17 @@ class VehicleDetector private constructor(
                 val inT = interp.getInputTensor(0)
                 val inShape = inT.shape()
                 Log.i(TAG, "Girdi: ${inT.name()} ${inShape.contentToString()} ${inT.dataType()}")
-                if (inShape.size != 4 || inShape[3] != 3) throw IOException("Beklenmeyen girdi şekli ${inShape.contentToString()}")
-                if (inT.dataType() != DataType.UINT8) throw IOException("Girdi uint8 değil: ${inT.dataType()}")
-
-                var boxes = -1
-                var count = -1
-                val pair = ArrayList<Int>(2)
-                var maxDet = 0
-                for (i in 0 until interp.outputTensorCount) {
+                if (inShape.size != 4 || inShape[3] != 3) throw ModelFormatException("Beklenmeyen girdi şekli ${inShape.contentToString()}")
+                if (inT.dataType() != DataType.UINT8) throw ModelFormatException("Girdi uint8 değil: ${inT.dataType()}")
+                val shapes = (0 until interp.outputTensorCount).map { i ->
                     val t = interp.getOutputTensor(i)
-                    val s = t.shape()
-                    Log.i(TAG, "Çıktı #$i: ${t.name()} ${s.contentToString()} ${t.dataType()}")
-                    if (t.dataType() != DataType.FLOAT32) throw IOException("Çıktı #$i float32 değil")
-                    when {
-                        s.size == 3 && s[2] == 4 -> { boxes = i; maxDet = s[1] }
-                        t.numElements() == 1 -> count = i
-                        s.size == 2 -> pair += i
-                    }
+                    Log.i(TAG, "Çıktı #$i: ${t.name()} ${t.shape().contentToString()} ${t.dataType()}")
+                    if (t.dataType() != DataType.FLOAT32) throw ModelFormatException("Çıktı #$i float32 değil: ${t.dataType()}")
+                    t.shape()
                 }
-                if (boxes < 0 || count < 0 || pair.size != 2 || maxDet <= 0) {
-                    throw IOException("Çıktı tensörleri tanınamadı (kutu=$boxes, sayı=$count, diğer=$pair)")
-                }
-                for (i in pair) {
-                    val n = interp.getOutputTensor(i).shape()[1]
-                    if (n != maxDet) throw IOException("Çıktı #$i boyu $n ≠ $maxDet")
-                }
-                Log.i(TAG, "Yorumlayıcı açıldı: ${accelerator.label}")
-                return VehicleDetector(interp, delegate, accelerator, inShape[2], inShape[1], boxes, count, pair.toIntArray(), maxDet)
+                val layout = DetectorOutputLayout.recognize(shapes, inW = inShape[2], inH = inShape[1])
+                Log.i(TAG, "Yorumlayıcı açıldı: ${accelerator.label} · $layout")
+                return VehicleDetector(interp, delegate, accelerator, inShape[2], inShape[1], layout)
             } catch (t: Throwable) {
                 interp.close()
                 runCatching { (delegate as? AutoCloseable)?.close() }

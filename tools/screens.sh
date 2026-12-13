@@ -60,6 +60,15 @@ adb shell wm size 1920x720
 go --es tab home
 shot 04b-ana-ekran-kokpit-8x3 10
 adb shell wm size 1920x1080
+# Kokpit içerik yuvaları: sağ alana Tarayıcı, sola TV (boş yer tutucu); yuva seçici sayfası; sonra varsayılana dön
+go --ei layout_park 3 --es cockpit_left iptv --es cockpit_right browser --es tab home
+shot 04g-kokpit-yuva-tarayici-tv 14
+go --es cockpit_pick right --es tab home
+shot 04h-kokpit-yuva-secici 6
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+go --es cockpit_left drive --es cockpit_right map --es tab home
+sleep 2
 go --ei appearance 2 --ei layout_park 0 --es tab home
 shot 05-ana-ekran-studyo-gunduz 8
 go --ei appearance 1 --ei cluster_design 0 --ez center_map false --es tab cluster
@@ -105,6 +114,21 @@ go --ez ar_demo false --ei ar_demo_hold_m -1 --ei ar_mode 0 --es tab carplay
 sleep 2
 go --es tab media
 shot 14-medya 8
+# Uygulama içi tarayıcı: sayfa, ⋯ menüsü, sekme ızgarası, İndirilenler (boş durum)
+go --es tab browser --es browser_url https://example.com/
+shot 14b-tarayici 14
+go --es tab browser --es browser_panel menu
+shot 14c-tarayici-menu 4
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+go --es tab browser --es browser_panel tabs
+shot 14d-tarayici-sekmeler 4
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+go --es tab browser --es browser_panel downloads
+shot 14e-tarayici-indirilenler 4
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 go --es tab vehicle
 shot 15-arac 10
 # 360° Görüş (ayrı etkinlik; emülatörde kamera eşlemesi yok → etiketli simülasyon)

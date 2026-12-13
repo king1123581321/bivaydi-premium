@@ -619,6 +619,48 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val contentFull by com.bivaydi.premium.core.ui.ContentFullScreen.active.collectAsStateWithLifecycle()
     val webFull = contentFull && !split.active && (selected == "media" || selected == "browser")
     LaunchedEffect(selected, split.active) { com.bivaydi.premium.core.ui.ContentFullScreen.set(false) }
+    // Kokpit içerik yuvaları (sol kart / sağ büyük alan): yuvaya basılı tut → seçici. Kalıcı: AppSettings.
+    val cockpitLeftRaw by container.settings.cockpitLeftSlot.collectAsStateWithLifecycle()
+    val cockpitRightRaw by container.settings.cockpitRightSlot.collectAsStateWithLifecycle()
+    val cockpitLeft = remember(cockpitLeftRaw) {
+        com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.parse(cockpitLeftRaw, com.bivaydi.premium.feature.launcher.cockpit.CockpitSlotPosition.LEFT)
+    }
+    val cockpitRight = remember(cockpitRightRaw) {
+        com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.parse(cockpitRightRaw, com.bivaydi.premium.feature.launcher.cockpit.CockpitSlotPosition.RIGHT)
+    }
+    // Kokpit yuvası TV'yi gösteriyorsa yüzen mini oynatıcı / tam ekran TV katmanı çizilmez (paylaşılan tek oynatıcı yüzeyi).
+    val tvInCockpitSlot = cockpitOn && (
+        cockpitLeft.kind == com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.IPTV ||
+            cockpitRight.kind == com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.IPTV
+        )
+    // Kökten sağlanan yuva içerikleri (harita, sürüş görünümü ve uygulama kartı Kokpit'in kendisinde çizilir).
+    val cockpitSlotContent: @Composable (com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot, Modifier) -> Unit = { slot, mod ->
+        when (slot.kind) {
+            com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.DIPLAY ->
+                // DiPlay gömülü canlı CarPlay haritası (EMBED_MAP); yoksa / akmıyorsa açma kartı.
+                com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m ->
+                    com.bivaydi.premium.feature.launcher.cockpit.CockpitDiPlayCard(palette, m)
+                }
+            com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.IPTV ->
+                com.bivaydi.premium.feature.media.tv.TvSlotView(container.tv, state, onOpenTv = { selected = "iptv" }, modifier = mod)
+            com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.BROWSER ->
+                com.bivaydi.premium.feature.media.web.WebSlotView(state, onOpenBrowser = { selected = "browser" }, modifier = mod)
+            com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.MEDIA ->
+                NowPlayingPanel(mod, onOpenMedia = {
+                    com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.NOW); selected = "media"
+                })
+            com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.SCENE ->
+                com.bivaydi.premium.feature.navigation.assist.DriveSceneScreen(state, weather?.code, container.settings, palette.dark, mod)
+            com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.CAMERA ->
+                com.bivaydi.premium.feature.navigation.CockpitCameraSlot(
+                    dashcam = container.dashcam, cameras = container.cameras,
+                    yieldCamera = state.snapshot.blindSpotLeft == true || state.snapshot.blindSpotRight == true,
+                    onOpenCamera = { selected = "ar" }, modifier = mod,
+                )
+            // Harita / Sürüş durumu / uygulama kartı Kokpit'in kendisinde çizilir.
+            else -> Unit
+        }
+    }
     // Dock'taki hızlı bellek temizliği: dokun → temizle (boşalan bayt), uzun bas → Bellek ekranı.
     val appCtx = context.applicationContext
     val quickClean: suspend () -> Long? = { com.bivaydi.premium.memory.MemoryCleaner.get(appCtx).quickClean() }
@@ -871,6 +913,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     )
                 },
                 onOpenInternal = openInternal,
+                leftSlot = cockpitLeft,
+                rightSlot = cockpitRight,
+                onSlotsChange = { l, r ->
+                    container.settings.setCockpitLeftSlot(l.encode())
+                    container.settings.setCockpitRightSlot(r.encode())
+                },
+                slotContent = { slot, _, mod -> cockpitSlotContent(slot, mod) },
             )
             UpdateBanner(container.updater)
             com.bivaydi.premium.carlink.DevChatBanner(container.devChat) { openDevChat() }
@@ -961,7 +1010,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     }
     }
     // TV: Canlı TV tam ekran / VOD oynatıcı (sinematik, dock'un da üstünde) ve yüzen mini oynatıcı (tek paylaşılan oynatıcı).
-    run {
+    if (!tvInCockpitSlot) {
         com.bivaydi.premium.feature.media.tv.TvOverlays(
             // Bir bölme TV'yi gösteriyorsa yüzen mini oynatıcı gizlenir (paylaşılan tek oynatıcı yüzeyi bölmede).
             container.tv, state, tvSelected = "iptv" in split.visible, onMini = iptvToMini, onOpenTv = { selected = "iptv" },

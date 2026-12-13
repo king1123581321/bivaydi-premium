@@ -10,7 +10,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.TextureView
 import android.view.View
-import com.bivaydi.premium.core.vehicle.camera.CameraFit
+import com.bivaydi.premium.core.vehicle.camera.PreviewFit
+import com.bivaydi.premium.core.vehicle.camera.ProducerTransform
 import com.bivaydi.premium.core.vehicle.camera.FrameStats
 import com.bivaydi.premium.core.vehicle.camera.PreviewCorruptionMetric
 import com.bivaydi.premium.core.vehicle.camera.PreviewHealthTracker
@@ -31,7 +32,7 @@ data class PreviewHealthEvent(val cameraId: String, val width: Int, val height: 
  * (AR ekranı görünür, gerçek kamera karesi var) TextureView'dan küçük kare ana iş parçacığında alınır.
  *
  * - **Dik görüntü**: `TextureView.getBitmap` görünümün dönüşüm matrisini UYGULAMAZ (ham tampon, gerilmiş). Model
- *   ters/yan görüntüde işe yaramaz; bu yüzden kare, ekrandakiyle AYNI dönüşümle ([CameraFit.centerCrop]: dönüş +
+ *   ters/yan görüntüde işe yaramaz; bu yüzden kare, ekrandakiyle AYNI dönüşümle ([PreviewFit.values]: dönüş +
  *   center-crop) 480×270'e çizilir. Böylece kutular/şeritler doğrudan görünüm koordinatlarına oturur.
  * - **Önizleme sağlığı**: YZ durumundan bağımsız ~2/sn ham kare örneklenir ([PreviewCorruptionMetric]); bozukluk
  *   2 sn sürerse [previewEvents] üzerinden bildirilir (AR ekranı boyutu düşürür), 20 sn temizse "doğrulandı".
@@ -54,6 +55,8 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
     @Volatile private var bufferW = 0
     @Volatile private var bufferH = 0
     @Volatile private var rotationDeg = 0
+    @Volatile private var producer = ProducerTransform.IDENTITY
+    private val coverage = CoverageTracker()
     private val health = PreviewHealthTracker()
     private val _previewEvents = MutableSharedFlow<PreviewHealthEvent>(extraBufferCapacity = 4)
     val previewEvents: SharedFlow<PreviewHealthEvent> = _previewEvents.asSharedFlow()
@@ -66,13 +69,24 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
      * Ekrandaki kamera: kimlik, tampon boyutu (setDefaultBufferSize) ve kullanıcı dönüşü (saat yönü, 90'ın katı).
      * Kamera ya da boyut değişince önizleme sağlık izleyicisi sıfırlanır.
      */
-    fun setCamera(cameraId: String?, bufferWidth: Int, bufferHeight: Int, rotationDegrees: Int) {
-        if (cameraId != this.cameraId || bufferWidth != bufferW || bufferHeight != bufferH) health.reset()
+    fun setCamera(
+        cameraId: String?,
+        bufferWidth: Int,
+        bufferHeight: Int,
+        rotationDegrees: Int,
+        producerTransform: ProducerTransform = ProducerTransform.IDENTITY,
+    ) {
+        if (cameraId != this.cameraId || bufferWidth != bufferW || bufferHeight != bufferH) { health.reset(); coverage.reset() }
         this.cameraId = cameraId
         bufferW = bufferWidth
         bufferH = bufferHeight
         rotationDeg = rotationDegrees
+        producer = producerTransform
     }
+
+    /** Son kapsama ölçümü (tanılama): ham karenin kenarında boş/tek renk bant oranı. */
+    @Volatile var lastCoverage: PreviewCoverage.Result? = null
+        private set
 
     /** Model yoksa arka planda indirmeyi başlatır / haftalık güncellemeyi denetler (engellemez). */
     fun prepare() = engine.prepare()
@@ -108,6 +122,7 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
                 if (!ready(tv)) { delay(IDLE_MS); continue }
                 tv!!
                 val rot = rotationDeg
+                // Ham kare görünüm oranında gerilir; dönüşte (90/270) görünen genişlik tamponun yüksekliğidir.
                 val raw = if (rot % 180 == 0) rawLand else rawPort ?: Bitmap.createBitmap(fh, fw, Bitmap.Config.ARGB_8888).also { rawPort = it }
                 if (!grab(tv, raw)) { delay(IDLE_MS); continue }
                 if (wantHealth) {
@@ -131,12 +146,13 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
 
     /**
      * Ham (gerilmiş, dönmemiş) kareyi ekrandaki görüntüyle aynı biçimde çizer: ham → görünüm-gerilmiş koordinat →
-     * [CameraFit] (germeyi geri al, döndür, center-crop) → 480×270. Sonuç: görünümün gösterdiği bölge, dik.
+     * [PreviewFit] (germeyi geri al, üretici dönüşümü, döndür, center-crop) → 480×270. Sonuç: görünümün gösterdiği bölge, dik.
      */
     private fun uprightInto(raw: Bitmap, viewW: Float, viewH: Float, rot: Int, canvas: Canvas, m: Matrix, paint: Paint) {
         val bw = if (bufferW > 0) bufferW else 1920
         val bh = if (bufferH > 0) bufferH else 1080
-        val v = CameraFit.centerCrop(viewW, viewH, bw, bh, rot)
+        // Ekrandaki TextureView matrisiyle aynı saf fonksiyon (ArNavigationScreen → CameraTransform.matrix).
+        val v = PreviewFit.values(viewW, viewH, bw, bh, rot, 0, producer)
         val fit = Matrix().apply { setValues(floatArrayOf(v[0], v[1], v[2], v[3], v[4], v[5], 0f, 0f, 1f)) }
         m.reset()
         m.setScale(viewW / raw.width, viewH / raw.height)
@@ -158,15 +174,26 @@ class VisionEngine(context: Context, val sourceId: String = LocalAiEngine.SOURCE
         }
         val sw = w / 3
         val sh = h / 3
+        var measured: PreviewCoverage.Result? = null
         val stats = withContext(Dispatchers.Default) {
             val small = IntArray(sw * sh)
             for (y in 0 until sh) for (x in 0 until sw) small[y * sw + x] = buf[(y * 3) * w + x * 3]
+            // Kapsama: HAL karenin yalnız bir kısmını dolduruyorsa (kenarda tek renk boş bant) ekranda "yarım/kayık" görünür.
+            measured = runCatching { PreviewCoverage.analyze(small, sw, sh, rowStep = 1) }.getOrNull()
             runCatching { PreviewCorruptionMetric.analyze(small, sw, sh) }.getOrNull()
         } ?: return
         lastFrameStats = stats
-        val ev = health.onSample(nowMs, stats.verdict) ?: return
+        val cov = measured ?: PreviewCoverage.Result(0f, 0f, false)
+        lastCoverage = cov
         val bw = bufferW
         val bh = bufferH
+        if (coverage.onSample(nowMs, cov.partial) && bw > 0 && bh > 0) {
+            Log.w(TAG, "Önizleme kareyi doldurmuyor ($cam ${bw}x$bh): $cov")
+            engine.noteCamera("Kamera $cam ${bw}×$bh görüntüsü karenin yalnız bir kısmını dolduruyor (${cov.describe()}); daha küçük boyuta geçiliyor")
+            _previewEvents.tryEmit(PreviewHealthEvent(cam, bw, bh, PreviewHealthTracker.Event.CORRUPT))
+            return
+        }
+        val ev = health.onSample(nowMs, stats.verdict) ?: return
         if (bw <= 0 || bh <= 0) return
         if (ev == PreviewHealthTracker.Event.CORRUPT) {
             Log.w(TAG, "Önizleme bozuk görünüyor ($cam ${bw}x$bh): $stats")

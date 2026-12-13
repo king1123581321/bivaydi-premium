@@ -105,6 +105,22 @@ object AiStatusText {
         is ModelState.Ready -> readyText(result, cameraLive, status, nowMs)
     }
 
+    /**
+     * Çipin altındaki tek satır: gerçek hata nedeni + yığın özeti (sürücü ekran fotoğrafıyla iletebilsin).
+     * Yalnız sorun varken (devre dışı / yeniden başlatılıyor / model indirilemedi); aksi hâlde null.
+     */
+    fun reasonLine(model: ModelState, status: AiStatus?, maxLen: Int = 160): String? {
+        val reason = when {
+            model is ModelState.Failed -> model.message
+            model !is ModelState.Ready -> null
+            status == null -> null
+            status.phase == AiPhase.DISABLED || status.phase == AiPhase.RECOVERING -> status.lastError ?: "neden kaydedilmedi"
+            else -> null
+        } ?: return null
+        val line = "Neden: " + reason.replace('\n', ' ').trim()
+        return if (line.length <= maxLen) line else line.take(maxLen - 1) + "…"
+    }
+
     /** Devre dışıyken kalan süre: "2 dk sonra yeniden" (yukarı yuvarlanır); plan yoksa null. */
     fun retryText(s: AiStatus?, nowMs: Long): String? {
         if (s == null || s.phase != AiPhase.DISABLED || s.retryAtMs <= 0L || nowMs <= 0L) return null

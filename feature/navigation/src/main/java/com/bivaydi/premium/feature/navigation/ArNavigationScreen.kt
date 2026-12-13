@@ -1,6 +1,7 @@
 package com.bivaydi.premium.feature.navigation
 
 import com.bivaydi.premium.core.vehicle.camera.CameraTransform
+import com.bivaydi.premium.core.vehicle.camera.ProducerTransform
 import com.bivaydi.premium.core.vehicle.camera.CameraRotationStore
 import com.bivaydi.premium.core.vehicle.camera.PreviewHealthTracker
 import com.bivaydi.premium.core.vehicle.camera.PreviewSizeStore
@@ -105,6 +106,7 @@ import com.bivaydi.premium.feature.navigation.vision.LaneGeometry
 import com.bivaydi.premium.feature.navigation.vision.VisionEngine
 import com.bivaydi.premium.feature.navigation.vision.VisionOverlay
 import com.bivaydi.premium.feature.navigation.vision.VisionStatusChip
+import com.bivaydi.premium.feature.navigation.vision.ImageEnhancementEffect
 import com.bivaydi.premium.feature.navigation.vision.HorizonCalibrationStore
 import com.bivaydi.premium.feature.navigation.vision.HorizonEstimator
 import java.text.SimpleDateFormat
@@ -291,15 +293,19 @@ fun ArNavigationScreen(
     // ve dönüş güncel durumdan okunmalı; yoksa bölme/yerleşim değişince bayat 1920×1080/0° ile basık ya da şeritli görünür.
     val bufferNow by rememberUpdatedState(bufferSize)
     val rotationNow by rememberUpdatedState(rotation)
+    // Kamera hizmetinin SurfaceTexture'a uyguladığı dönüşüm (sensör yönü 90/270 → eksen değişimi, HAL kırpması):
+    // TextureView bunu kendisi uygular; center-crop oranı buna göre hesaplanmazsa görüntü basık/kayık ve eksik görünür.
+    var producer by remember { mutableStateOf(ProducerTransform.IDENTITY) }
+    val producerNow by rememberUpdatedState(producer)
     fun applyTransform() {
         val tv = textureView ?: return
         if (tv.width <= 0 || tv.height <= 0) return // yerleşim yok: kimlik matrisi (gerilmiş görüntü) yazılmasın
         val b = bufferNow
-        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), b?.width ?: 1920, b?.height ?: 1080, rotationNow))
+        tv.setTransform(CameraTransform.matrix(tv.width.toFloat(), tv.height.toFloat(), b?.width ?: 1920, b?.height ?: 1080, rotationNow, producerNow))
     }
-    LaunchedEffect(textureView, rotation, bufferSize) { applyTransform() }
-    // YZ'ye ekrandaki kamera dönüşü/boyutu (dik model girdisi) + önizleme sağlığı (bozuksa boyut düşür, temizse doğrula).
-    LaunchedEffect(camId, bufferSize, rotation) { vision.setCamera(camId, bufferSize?.width ?: 0, bufferSize?.height ?: 0, rotation) }
+    LaunchedEffect(textureView, rotation, bufferSize, producer) { applyTransform() }
+    // YZ'ye ekrandaki kamera dönüşü/boyutu (dik model girdisi, aynı PreviewFit) + önizleme sağlığı (bozuksa boyut düşür, temizse doğrula).
+    LaunchedEffect(camId, bufferSize, rotation, producer) { vision.setCamera(camId, bufferSize?.width ?: 0, bufferSize?.height ?: 0, rotation, producer) }
     LaunchedEffect(vision) {
         vision.previewEvents.collect { e ->
             when (e.event) {
@@ -324,6 +330,8 @@ fun ArNavigationScreen(
     // 3 = Otomatik (varsayılan): harita, manevraya yaklaşınca kamera + AR. AR demo da Otomatik'te çalışır.
     var arMode by remember { mutableIntStateOf(arPrefs.getInt("ar_mode", 3).coerceIn(0, 3)) }
     val autoMode = arMode == 3 || arAuto.demoOn
+    // Hafif görüntü iyileştirme (renk matrisi, GPU; YZ netleştirme değil). Yalnız gerçek kamera görünürken.
+    val enhanceMode = ImageEnhancementEffect(enabled = gotFrames && camId != null && arMode != 1) { textureView }
     val demoFrame = arAuto.demoFrame
     val mapDay = !LocalApplePalette.current.dark
 
@@ -361,8 +369,14 @@ fun ArNavigationScreen(
             factory = { ctx ->
                 TextureView(ctx).apply {
                     textureView = this
+                    // Bölme/yerleşim değişince (onSurfaceTextureSizeChanged her zaman gelmez) matris yeniden hesaplanır.
+                    addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) applyTransform()
+                    }
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { texture = st; applyTransform() }
+                        private val stMatrix = FloatArray(16)
+                        private var frameNo = 0
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { texture = st; frameNo = 0; applyTransform() }
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = applyTransform()
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                             texture = null
@@ -372,6 +386,12 @@ fun ArNavigationScreen(
                         override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
                             if (!gotFrames) gotFrames = true
                             arAuto.frames.onFrame()
+                            // Üretici dönüşümü: ilk karelerde ve sonra ~her 2 sn'de bir (oturum/boyut değişimi) yoklanır.
+                            if (frameNo < 3 || frameNo % 60 == 0) {
+                                val p = runCatching { st.getTransformMatrix(stMatrix); ProducerTransform.fromTextureMatrix(stMatrix) }.getOrNull()
+                                if (p != null && p != producer) producer = p
+                            }
+                            frameNo++
                         }
                     }
                 }
@@ -418,7 +438,12 @@ fun ArNavigationScreen(
         if (arMode != 1) VisionStatusChip(
             visionModel, visionResult, cameraLive = !simulated, status = visionStatus,
             diagnostics = vision,
-            cameraSummary = camId?.let { id -> "$id · " + (bufferSize?.let { "${it.width}×${it.height}" } ?: "kapalı") + " · ${camResMode.label} · ${rotation}°" },
+            cameraSummary = camId?.let { id ->
+                "$id · " + (bufferSize?.let { "${it.width}×${it.height}" } ?: "kapalı") + " · ${camResMode.label} · ${rotation}°" +
+                    (camInfo?.let { " (sensör ${it.sensorOrientation}°)" } ?: "") +
+                    producer.label().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() +
+                    " · iyileştirme: ${enhanceMode.label}"
+            },
             // Sol alt, alt çubuğun hemen üstü; tek satır, bölmenin yarısını geçmez (sağ alttaki mini haritaya değmez).
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = barReserve)
                 .widthIn(max = maxWidth * 0.5f),

@@ -7,7 +7,7 @@ import com.bivaydi.premium.core.ui.WebPageTokens
 import com.bivaydi.premium.feature.media.web.FullScreenExitButton
 import com.bivaydi.premium.feature.media.web.MediaWeb
 import com.bivaydi.premium.feature.media.web.WebPage
-import com.bivaydi.premium.feature.media.web.WebPageState
+import com.bivaydi.premium.feature.media.web.WebViewPool
 import com.bivaydi.premium.feature.media.web.WebScripts
 import com.bivaydi.premium.feature.media.web.WebTopBar
 import androidx.compose.runtime.collectAsState
@@ -95,6 +95,8 @@ private fun youtubeHost(host: String): Boolean =
  *  - Sayfanın kendi tam ekran videosu da aynı kurala tabidir.
  * WebView "Şimdi Çalınıyor" sekmesinde de kompozisyonda kalır (YT Music sesi kesilmez).
  */
+private const val MEDIA_PAGE_KEY = "media"
+
 @Composable
 fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     val p = LocalApplePalette.current
@@ -103,7 +105,8 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     var tab by rememberSaveable { mutableStateOf(requested ?: MediaTab.MUSIC) }
     // Son açılan web sekmesi (WebView bunu yükler; "Şimdi Çalınıyor"a geçince sayfa korunur).
     var webTab by rememberSaveable { mutableStateOf(requested?.takeIf { it.url != null } ?: MediaTab.MUSIC) }
-    val page = remember { WebPageState() }
+    // WebView ekran düzeyinde tutulur (WebViewPool): "Tam ekran" geçişi sayfayı kapatmaz/yeniden yüklemez.
+    val page = WebViewPool.state(MEDIA_PAGE_KEY)
     val full by ContentFullScreen.active.collectAsState()
     val pending by MediaWeb.pending.collectAsState()
 
@@ -119,7 +122,13 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
         }
         if (tab == MediaTab.NOW) ContentFullScreen.set(false)
     }
-    DisposableEffect(Unit) { onDispose { ContentFullScreen.set(false) } }
+    DisposableEffect(Unit) {
+        onDispose {
+            ContentFullScreen.set(false)
+            // Medya ekranından çıkınca sayfa kapanır (eski davranış); hemen geri gelinirse (yeniden kurulum) iptal edilir.
+            WebViewPool.releaseLater(MEDIA_PAGE_KEY)
+        }
+    }
 
     val allowed = DrivingSafetyPolicy.isVideoAllowed(
         source = state.snapshot.source,
@@ -179,7 +188,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
         }
 
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(corner)).background(Color.Black)) {
-            WebPage(page, webTab.url!!, Modifier.fillMaxSize(), allowHost = ::youtubeHost)
+            WebPage(MEDIA_PAGE_KEY, webTab.url!!, Modifier.fillMaxSize(), allowHost = ::youtubeHost)
             if (!allowed && webTab.isVideo) DrivingLockPanel(state, videoTab = true, Modifier.fillMaxSize())
             // "Şimdi Çalınıyor": WebView'in üstünde opak katman (sayfa ve ses arkada sürer).
             androidx.compose.animation.AnimatedVisibility(
