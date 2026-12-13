@@ -1,0 +1,97 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Liman",
+  "description": "Solda yuvarlak harita penceresi, ortada hız, sağda dönüş kartı",
+  "author": "bivaydi",
+  "background": {
+    "day": "#EEF3F6",
+    "night": "#05080A"
+  },
+  "elements": [
+    {
+      "type": "map",
+      "x": 50,
+      "y": 50,
+      "w": 620,
+      "h": 620,
+      "corner": 60,
+      "border": "@separator"
+    },
+    {
+      "type": "speed",
+      "x": 700,
+      "y": 110,
+      "w": 520,
+      "h": 300,
+      "size": 210,
+      "weight": "light"
+    },
+    {
+      "type": "range",
+      "x": 700,
+      "y": 420,
+      "w": 520,
+      "h": 70,
+      "size": 34,
+      "color": "@teal"
+    },
+    {
+      "type": "battery",
+      "x": 760,
+      "y": 500,
+      "w": 400,
+      "h": 40,
+      "style": "bar",
+      "thickness": 12,
+      "showText": false
+    },
+    {
+      "type": "nav",
+      "x": 1260,
+      "y": 60,
+      "w": 610,
+      "h": 400,
+      "style": "card",
+      "showThen": true,
+      "showEta": true,
+      "color": "@teal",
+      "when": "nav"
+    },
+    {
+      "type": "text",
+      "x": 1260,
+      "y": 220,
+      "w": 610,
+      "h": 60,
+      "text": "{date} · {clock}",
+      "size": 34,
+      "align": "center",
+      "color": "@secondary",
+      "when": "noNav"
+    },
+    {
+      "type": "gear",
+      "x": 1360,
+      "y": 600,
+      "w": 400,
+      "h": 70,
+      "size": 34
+    },
+    {
+      "type": "limit",
+      "x": 1140,
+      "y": 90,
+      "w": 90,
+      "h": 90
+    },
+    {
+      "type": "alerts",
+      "x": 700,
+      "y": 580,
+      "w": 560,
+      "h": 60,
+      "size": 22
+    }
+  ]
+}

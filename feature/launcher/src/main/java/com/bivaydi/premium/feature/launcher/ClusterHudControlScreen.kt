@@ -300,8 +300,10 @@ fun ClusterHudControlScreen(
                 GroupedRow("Öndeki araç kalktı", subtitle = "Dururken öndeki araç ≈ 3 m uzaklaşınca kısa ton + sesli bildirim", divider = false,
                     trailing = { CupertinoSwitch(assistLeadDeparted, settings::setAssistLeadDeparted) })
             }
+            DriveSceneSettingsSection(settings)
             ArCameraResolutionSection()
             BlindSpotCameraSettings(settings, blindSpotCameras)
+            SignalCameraSettingsSection(settings, blindSpotCameras, state)
         }
     }
 

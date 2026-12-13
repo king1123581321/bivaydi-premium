@@ -69,6 +69,8 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         // Tam ekran + araç kontrol çubuğu (yalnız görünüm; araca komut yok).
         com.bivaydi.premium.carbar.DisplaySettingsSection(c.settings)
+        // Gizlilik → Gizli uygulamalar (yalnız bu başlatıcıdaki görünürlük; sistem listesine dokunmaz) + gizli klasör PIN'i.
+        com.bivaydi.premium.feature.launcher.applibrary.HiddenAppsSettingsSection()
 
         GroupedSection(
             header = "Modlar",
@@ -171,6 +173,8 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
                 trailing = { PillButton("Sil", { c.routes.clear(); x.suggestion = null }, tint = p.red, enabled = visits.isNotEmpty()) },
             )
         }
+
+        com.bivaydi.premium.feature.media.sound.CabinSoundSettingsSection(c.cabinSound, state)
 
         val access = NowPlaying.hasAccess(ctx)
         GroupedSection(

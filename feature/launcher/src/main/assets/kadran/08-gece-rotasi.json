@@ -1,0 +1,93 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Gece Rotası",
+  "description": "Harita tüm göstergede; hız sol üstte, menzil sağ üstte hep görünür",
+  "author": "bivaydi",
+  "colors": {
+    "card": "#E6101318",
+    "edge": "#1AFFFFFF"
+  },
+  "background": "#000000",
+  "elements": [
+    {
+      "type": "map",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 720
+    },
+    {
+      "type": "panel",
+      "x": 40,
+      "y": 40,
+      "w": 330,
+      "h": 210,
+      "color": "@card",
+      "corner": 48,
+      "border": "@edge"
+    },
+    {
+      "type": "speed",
+      "x": 40,
+      "y": 50,
+      "w": 330,
+      "h": 190,
+      "size": 124
+    },
+    {
+      "type": "limit",
+      "x": 390,
+      "y": 60,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "type": "panel",
+      "x": 1550,
+      "y": 40,
+      "w": 330,
+      "h": 150,
+      "color": "@card",
+      "corner": 48,
+      "border": "@edge"
+    },
+    {
+      "type": "range",
+      "x": 1550,
+      "y": 55,
+      "w": 330,
+      "h": 120,
+      "size": 56,
+      "label": true
+    },
+    {
+      "type": "battery",
+      "x": 1610,
+      "y": 200,
+      "w": 210,
+      "h": 16,
+      "style": "bar",
+      "thickness": 10,
+      "showText": false
+    },
+    {
+      "type": "nav",
+      "x": 560,
+      "y": 520,
+      "w": 800,
+      "h": 170,
+      "style": "pill",
+      "showEta": true,
+      "showThen": true,
+      "when": "nav"
+    },
+    {
+      "type": "alerts",
+      "x": 560,
+      "y": 40,
+      "w": 800,
+      "h": 70
+    }
+  ]
+}

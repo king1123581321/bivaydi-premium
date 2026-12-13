@@ -54,6 +54,17 @@ bölgeyi dik görür; kutular/şeritler doğrudan görünüm koordinatlarındad�
 - CPU yolu iki kez yerel çökmeye yol açtıysa (çökme işareti diskte) çökme döngüsü olmasın diye kapalı kalır; tanılama
   sayfasındaki **Yeniden dene** bu sayacı sıfırlar.
 
+### Nöbetçi kaynağı (2026-12-07)
+
+Park hâlinde `DashcamCoordinator` paylaşılan kamerada **ekransız** oturum açar (`DashcamLoopController.startHeadless`:
+MediaRecorder + küçük YUV akışı, önizleme yüzeyi yok). YUV karesi `YuvFrameConverter` ile AR'deki kuralla (saat yönü
+dönüş + center-crop) dik 480×270'e çevrilir ve aynı `LocalAiEngine`'e `sentry` kaynağı olarak, en çok 2 kare/sn
+verilir (`FrameOptions.SENTRY`: şerit/mesafe yok, COCO hayvan sınıfları `VehicleClass.ANIMAL` olarak dahil; AR'de
+hayvanlar yine elenir). Hatalar aynı `AiEventLog`'a düşer. `SentryTriggerFilter`: ≥ 2 karede görülmeyen, kurulumdan
+sonraki 5 sn'de zaten orada olan ya da 30 sn yerinden oynamayan nesne uyarı üretmez (park etmiş komşu araçlar).
+Ekrandaki bir görünüm (AR, Kokpit) kamerayı alabilir (`DashcamState.isBackground`); dashcam kuralı kayıt istiyorsa
+`forceRecord` ile o oturum da kaydeder, görünüm kapanınca ekransız oturum geri gelir.
+
 ## Tanılamayı okuma
 
 AR ekranının sol altındaki **AI çipine dokunun** (dokunma alanı ≥ 56 dp):

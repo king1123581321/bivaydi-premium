@@ -1,0 +1,113 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Ufuk Bandı",
+  "description": "Altta tuval boyu hız bandı, üstte iri rakamlar",
+  "author": "bivaydi",
+  "background": {
+    "day": "#F5F6F8",
+    "night": "#000000"
+  },
+  "elements": [
+    {
+      "type": "speed",
+      "x": 120,
+      "y": 80,
+      "w": 700,
+      "h": 360,
+      "size": 280,
+      "weight": "regular",
+      "align": "left",
+      "unit": false
+    },
+    {
+      "type": "text",
+      "x": 130,
+      "y": 440,
+      "w": 300,
+      "h": 40,
+      "text": "KM/S",
+      "size": 26,
+      "font": "caps",
+      "color": "@secondary",
+      "align": "left"
+    },
+    {
+      "type": "range",
+      "x": 1100,
+      "y": 120,
+      "w": 700,
+      "h": 120,
+      "size": 90,
+      "weight": "semibold",
+      "align": "right"
+    },
+    {
+      "type": "text",
+      "x": 1100,
+      "y": 250,
+      "w": 700,
+      "h": 50,
+      "text": "%{soc} batarya · {gear}",
+      "size": 30,
+      "align": "right",
+      "color": "@secondary"
+    },
+    {
+      "type": "nav",
+      "x": 1100,
+      "y": 320,
+      "w": 700,
+      "h": 140,
+      "style": "pill",
+      "when": "nav"
+    },
+    {
+      "type": "bar",
+      "x": 60,
+      "y": 560,
+      "w": 1800,
+      "h": 30,
+      "bind": "speed",
+      "min": 0,
+      "max": 200,
+      "gradient": [
+        "@accent",
+        "@teal"
+      ],
+      "track": "@fill",
+      "corner": 15
+    },
+    {
+      "type": "bar",
+      "x": 60,
+      "y": 610,
+      "w": 1800,
+      "h": 10,
+      "bind": "power",
+      "min": -100,
+      "max": 160,
+      "zero": 0,
+      "color": "@purple",
+      "negativeColor": "@green",
+      "track": "@fill",
+      "corner": 5
+    },
+    {
+      "type": "clock",
+      "x": 860,
+      "y": 640,
+      "w": 200,
+      "h": 60,
+      "size": 28,
+      "color": "@secondary"
+    },
+    {
+      "type": "alerts",
+      "x": 600,
+      "y": 480,
+      "w": 720,
+      "h": 60
+    }
+  ]
+}

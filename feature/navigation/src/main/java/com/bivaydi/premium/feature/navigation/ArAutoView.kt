@@ -70,6 +70,7 @@ import com.bivaydi.premium.core.vehicle.camera.CameraRotationStore
 import com.bivaydi.premium.core.vehicle.camera.CameraTransform
 import com.bivaydi.premium.core.vehicle.camera.DashcamLoopController
 import com.bivaydi.premium.core.vehicle.camera.DashcamState
+import com.bivaydi.premium.core.vehicle.camera.isBackground
 import com.bivaydi.premium.core.vehicle.hud.HudInstruction
 import com.bivaydi.premium.core.vehicle.model.GpsSample
 import com.bivaydi.premium.core.vehicle.model.VehicleState
@@ -517,7 +518,8 @@ fun ArCockpitMapSlot(
     var textureView by remember { mutableStateOf<TextureView?>(null) }
 
     val wantCamera = started && !yieldCamera && camId != null && decision.keepCameraWarm
-    val dashFree = camState is DashcamState.Idle || camState is DashcamState.Error
+    // Ekransız dashcam/nöbetçi oturumu (isBackground) ekrandaki görünüme yol verir; kayıt forceRecord ile burada sürer.
+    val dashFree = camState is DashcamState.Idle || camState is DashcamState.Error || camState.isBackground
     LaunchedEffect(wantCamera, texture, dashFree) {
         val t = texture
         if (!wantCamera) {
@@ -530,7 +532,7 @@ fun ArCockpitMapSlot(
         if (t != null && camId != null && dashFree && !dashcam.isOwnedBy(owner)) {
             delay(300L) // geçiş animasyonunda öteki sahip (AR ekranı) kapanışını bitirsin
             val s = dashcam.state.value
-            if (s is DashcamState.Idle || s is DashcamState.Error) {
+            if (s is DashcamState.Idle || s is DashcamState.Error || s.isBackground) {
                 frames.reset()
                 startedAt = SystemClock.elapsedRealtime()
                 dashcam.start(camId, t, record = false, preferHevc = false, by = owner)

@@ -123,6 +123,8 @@ private val SUBPAGE_PARENT = mapOf(
     "extras" to "vehicle",
     "devchat" to "vehicle",
     "memory" to "vehicle",
+    "automations" to "vehicle",
+    "scene" to "ar",
 )
 private val SUBPAGE_TITLE = mapOf(
     "navigation" to "Harita",
@@ -133,6 +135,8 @@ private val SUBPAGE_TITLE = mapOf(
     "extras" to "Modlar ve akıllı özellikler",
     "devchat" to "Geliştirici",
     "memory" to "Bellek ve Depolama",
+    "automations" to "Otomasyonlar",
+    "scene" to "Sürüş sahnesi",
 )
 /** Üst ortada kendi seçicisi/çubuğu olan sekmeler: çoklu görev noktaları burada gösterilmez. */
 private val TOP_BAR_TABS = setOf("iptv", "media", "browser")
@@ -239,6 +243,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         eta = nav.etaMs()?.let { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it)) },
         speedLimit = nav.speedLimitKmh,
         cameraAheadM = nav.cameraAhead?.distanceM,
+        // Gösterge "ardından" kartı: sıradaki adımdan sonraki manevra; mesafe = sıradaki adımın OSRM uzunluğu.
+        then = nav.liveInstruction?.let {
+            val steps = nav.route?.steps.orEmpty()
+            val cur = steps.getOrNull(nav.stepIndex)
+            steps.getOrNull(nav.stepIndex + 1)?.let { n ->
+                com.bivaydi.premium.core.vehicle.hud.HudInstruction(n.maneuver, (cur?.distanceM ?: 0.0).toInt(), n.street, n.roundaboutExit)
+            }
+        },
     )
     val mapSlot: MapSlot = { mod, day ->
         val s by container.vehicle.state.collectAsStateWithLifecycle()
@@ -273,8 +285,25 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             delay(if (weather == null) 60_000 else 20 * 60_000L)
         }
     }
+    // Otomasyonların "dış sıcaklık" sinyali (hava durumundan; yoksa koşul sağlanmaz).
+    LaunchedEffect(weather) { container.automation.outsideTempC = weather?.tempC?.toDouble() }
 
     LaunchedEffect(pendingRoute) { if (pendingRoute != null) selected = "navigation" }
+
+    // Sürüş sahnesi: vites D'de otomatik aç (ayar, varsayılan KAPALI; yalnız gerçek vites verisiyle),
+    // P/R/N'de önceki ekrana dön. Yalnız ekran değişir; araca komut yok.
+    val sceneAutoD by st.driveSceneAutoD.collectAsStateWithLifecycle()
+    var sceneReturnTab by remember { mutableStateOf<String?>(null) }
+    var sceneLastGear by remember { mutableStateOf<com.bivaydi.premium.core.vehicle.model.Gear?>(null) }
+    LaunchedEffect(state.snapshot.gear, state.isDemo, sceneAutoD) {
+        val g = state.snapshot.gear
+        when (com.bivaydi.premium.feature.navigation.assist.DriveSceneAutoSwitch.decide(sceneAutoD, !state.isDemo, sceneLastGear, g, selected == "scene")) {
+            com.bivaydi.premium.feature.navigation.assist.DriveSceneAutoSwitch.Action.OPEN -> { sceneReturnTab = selected; selected = "scene" }
+            com.bivaydi.premium.feature.navigation.assist.DriveSceneAutoSwitch.Action.CLOSE -> { selected = sceneReturnTab ?: "home"; sceneReturnTab = null }
+            com.bivaydi.premium.feature.navigation.assist.DriveSceneAutoSwitch.Action.NONE -> Unit
+        }
+        if (g != com.bivaydi.premium.core.vehicle.model.Gear.UNKNOWN) sceneLastGear = g
+    }
 
     // Uzaktan Tanılama: etkin sekme ve gösterge durumu status.json'a yazılır (yalnız okuma).
     LaunchedEffect(selected) { com.bivaydi.premium.carlink.CarLinkUiBus.activeTab.value = selected }
@@ -450,15 +479,34 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     )
                 }
             }
-            // Seçili kadran tasarımı (1920×720 tuvali göstergeye ölçeklenir).
-            com.bivaydi.premium.feature.launcher.ClusterDesignView(
-                clusterDesign, clusterPalette, s, navSummary, paint, ringsCenterMap, mapSlot, Modifier.fillMaxSize(),
-            )
+            // Seçili kadran tasarımı (1920×720 tuvali göstergeye ölçeklenir). Kadran katmanı yuvası: Atölye tasarımlarındaki
+            // "scene" öğesine sürüş sahnesi takılır (ayar açıksa; hız tasarımda olduğu için sahne kendi hızını çizmez).
+            val sceneOnCluster by container.settings.driveSceneOnCluster.collectAsStateWithLifecycle()
+            val sceneSlot: @Composable (Modifier, Boolean) -> Unit = remember {
+                { m, night ->
+                    val ss by container.vehicle.state.collectAsStateWithLifecycle()
+                    com.bivaydi.premium.feature.navigation.assist.DriveSceneClusterLayer(ss, weather?.code, container.settings, night, m, showSpeed = false)
+                }
+            }
+            val layers = remember(sceneOnCluster) {
+                com.bivaydi.premium.feature.launcher.ClusterLayerSlots(scene = sceneSlot.takeIf { sceneOnCluster })
+            }
+            androidx.compose.runtime.CompositionLocalProvider(com.bivaydi.premium.feature.launcher.LocalClusterLayers provides layers) {
+                com.bivaydi.premium.feature.launcher.ClusterDesignView(
+                    clusterDesign, clusterPalette, s, navSummary, paint, ringsCenterMap, mapSlot, Modifier.fillMaxSize(),
+                )
+            }
         } else {
             // Harita 3 sn'de kare üretmezse pencere kendi vektör yedeğini çizer (asla boş kalmaz).
+            // Harita araçla döner (ayar); CarPlay haritası akarken yön verilmez (iPhone zaten yönlendirir).
             com.bivaydi.premium.feature.launcher.BydClusterWindow(
                 clusterPalette, navSummary, mapSlot, Modifier.fillMaxSize(), speedKmh = s.displaySpeedKmh,
+                headingDeg = s.gps?.takeIf { it.hasBearing && !diplayStreaming }?.bearing,
             )
+        }
+        // Sinyal kamerası: kadranın üstünde sol/sağ kenarda yuvarlak pencere (yalnız gerçek göstergede; görüntü, komut yok).
+        if (com.bivaydi.premium.core.ui.LocalOnCluster.current) {
+            com.bivaydi.premium.feature.launcher.SignalCameraClusterLayer(s, container.settings, container.dashcam)
         }
     }
 
@@ -622,11 +670,25 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 val trusted = !state.isDemo && trip.energyKwh > 0.0
                 val cost = if (trusted) trip.energyKwh * elecPrice else null
                 val savings = cost?.let { trip.distanceKm * iceL100 / 100.0 * fuelPrice - it }
-                HomeHost(
-                    data = HomeData(
-                        state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint,
-                        personalRangeKm = personalRangeKm,
-                    ),
+                val homeData = HomeData(
+                    state, navSummary, trip.distanceKm, cost, savings, sentryArmed, sentryEvents.size, weather, paint,
+                    personalRangeKm = personalRangeKm,
+                )
+                val openNowPlaying = {
+                    com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.NOW); go("media")
+                }
+                // Widget düzeni (feature:launcher/widgets): kendi şeridi, ızgarası ve alt çubuğu; ayarları AppSettings'te JSON.
+                if (homeStyle == LauncherStyle.WIDGETS) com.bivaydi.premium.feature.launcher.widgets.WidgetHome(
+                    data = homeData, mode = mode, palette = palette, settings = container.settings, mapSlot = mapSlot,
+                    onOpen = { id -> if (id == "surround") com.bivaydi.premium.surround.SurroundViewActivity.start(context) else homeOpen(id) },
+                    onEditHome = { editing = true }, modifier = m,
+                    mediaPanel = { mod -> NowPlayingPanel(mod, onOpenMedia = openNowPlaying) },
+                    mediaStrip = { mod -> NowPlayingStrip(mod, onOpenMedia = openNowPlaying) },
+                    avgKwhPerKm = remember(trip) { container.vehicle.consumption.avgKwhPerKm() },
+                    dashcam = container.dashcam.state,
+                    networkLabel = networkLabel,
+                ) else HomeHost(
+                    data = homeData,
                     style = homeStyle,
                     mode = mode, palette = palette, mapSlot = mapSlot,
                     onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
@@ -673,6 +735,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 TelemetryScreen(
                     state, history, trip, container.vehicle.gpsSamples, container.settings,
                     onResetTrip = container.vehicle::resetTrip, modifier = sm,
+                    tripComputer = container.tripComputer, personalRangeKm = personalRangeKm,
+                    avgKwhPerKm = remember(trip) { container.vehicle.consumption.avgKwhPerKm() },
                 )
             }
             "sentry" -> subPage { sm -> SentryScreen(
@@ -683,6 +747,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     if (on) SentryForegroundService.start(context) else SentryForegroundService.stop(context)
                 },
                 modifier = sm,
+                coordinator = container.dashcamCoordinator,
             ) }
             // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
             "media" -> MediaScreen(state, m)
@@ -692,7 +757,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             // TV merkezi: Canlı TV (Orta görünüm) · Film & Dizi; tam ekran katmanlar aşağıda TvOverlays'te.
             "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
             "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
+            "automations" -> subPage { sm -> com.bivaydi.premium.automation.AutomationsScreen(container.automation, sm) }
             "memory" -> subPage { sm -> com.bivaydi.premium.memory.MemoryHubScreen(container.settings, sm) }
+            "scene" -> subPage { sm ->
+                com.bivaydi.premium.feature.navigation.assist.DriveSceneScreen(state, weather?.code, container.settings, palette.dark, sm)
+            }
             "bridge" -> subPage { sm ->
                 CarPlayBridgeScreen(
                     container.connectivity, container.mdns, container.settings, hevcAvailable,
@@ -729,6 +798,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             com.bivaydi.premium.core.ui.SplitPickerOption("cluster", "Kadran", Icons.Rounded.Speed, palette.indigo),
             com.bivaydi.premium.core.ui.SplitPickerOption("ar", "AR Nav", Icons.Rounded.Navigation, palette.blue),
             com.bivaydi.premium.core.ui.SplitPickerOption("navigation", "Harita", Icons.Rounded.Map, palette.teal),
+            com.bivaydi.premium.core.ui.SplitPickerOption("scene", "Sürüş sahnesi", Icons.Rounded.Navigation, palette.indigo),
             com.bivaydi.premium.core.ui.SplitPickerOption("carplay", "CarPlay", Icons.Rounded.CastConnected, palette.green),
             com.bivaydi.premium.core.ui.SplitPickerOption("media", "Medya", Icons.Rounded.PlayCircle, palette.pink),
             com.bivaydi.premium.core.ui.SplitPickerOption("live", "Canlı TV", Icons.Rounded.LiveTv, palette.indigo),
@@ -806,7 +876,18 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             com.bivaydi.premium.carlink.DevChatBanner(container.devChat) { openDevChat() }
             com.bivaydi.premium.carlink.CarLinkChip(container.carLink, devChatUnread, { openDevChat() }) { selected = "bridge" }
             LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopCenter)
+            com.bivaydi.premium.automation.AutomationBannerHost(container.automation)
             com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
+            // Nöbetçi uyarısı (Dashcam + Nöbetçi koordinatörü): üst ortada cam kart; "Olayı aç" → Nöbetçi › Olaylar.
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().padding(top = 20.dp),
+                contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+            ) {
+                com.bivaydi.premium.feature.sentry.SentryAlertBanner(container.dashcamCoordinator, onOpen = {
+                    com.bivaydi.premium.feature.sentry.SentryTabRequest.pending.value = 1
+                    selected = "sentry"
+                })
+            }
         }
     } else
     AdaptiveDiLinkScaffold(
@@ -870,6 +951,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         if (webFull) LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopStart)
         // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
+        // Nöbetçi uyarısı: üst ortada cam kart; "Olayı aç" → Nöbetçi › Olaylar.
+        Box(Modifier.fillMaxSize().padding(top = 20.dp), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+            com.bivaydi.premium.feature.sentry.SentryAlertBanner(container.dashcamCoordinator, onOpen = {
+                com.bivaydi.premium.feature.sentry.SentryTabRequest.pending.value = 1
+                selected = "sentry"
+            })
+        }
     }
     }
     // TV: Canlı TV tam ekran / VOD oynatıcı (sinematik, dock'un da üstünde) ve yüzen mini oynatıcı (tek paylaşılan oynatıcı).

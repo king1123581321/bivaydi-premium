@@ -29,6 +29,20 @@ class AppContainer(app: Application) {
     val cameras = CameraRepository(app)
     val dashcam = DashcamLoopController(app)
     val sentry = SentryRepository(app, scope, SentryImpactDetector(app), dashcam)
+    /** Dashcam + Nöbetçi: kayıt modu, klip uzunluğu, kota, sert fren koruması, kişi/hayvan/araç algısı (araca yazma yok). */
+    val dashcamSettings = com.bivaydi.premium.core.vehicle.dashcam.DashcamSettings(app)
+    val dashcamCoordinator by lazy {
+        com.bivaydi.premium.core.vehicle.dashcam.DashcamCoordinator(
+            app, scope, vehicle.state, settings, dashcamSettings,
+            com.bivaydi.premium.core.vehicle.dashcam.DashcamClipStore(app), dashcam, cameras, sentry,
+            detector = com.bivaydi.premium.feature.navigation.vision.SentryVision(app),
+            notifier = com.bivaydi.premium.dashcam.SentryEventNotifier(app) { carLink },
+            arCameraId = {
+                app.getSharedPreferences(com.bivaydi.premium.feature.navigation.ArAutoController.PREFS, android.content.Context.MODE_PRIVATE)
+                    .getString(com.bivaydi.premium.feature.navigation.ArAutoController.KEY_CAMERA, null)
+            },
+        )
+    }
     val decibel = DecibelMonitor(app)
     val connectivity = ConnectivityDiagnostics(app)
     val mdns = MdnsDiagnosticsScanner(app)
@@ -48,6 +62,8 @@ class AppContainer(app: Application) {
     val hazards = com.bivaydi.premium.core.vehicle.extras.RoadHazardRecorder(app, scope)
     /** Kendi rota geçmişimiz (rutin hedef önerisi; yalnız bu cihazda). */
     val routes = com.bivaydi.premium.core.vehicle.extras.RouteHistoryStore(app)
+    /** Otomasyonlar ve kısayollar (yalnız uygulama içi eylemler; araca yazma yok). */
+    val automation by lazy { com.bivaydi.premium.automation.AutomationRunner(app, this) }
 
     /** Uzaktan Tanılama Bağlantısı (varsayılan kapalı; yalnız sahibi açar, 3 sa sonra / Vale'de kapanır). */
     val carLink by lazy { com.bivaydi.premium.carlink.CarLinkManager(app, this) }
@@ -65,6 +81,10 @@ class AppContainer(app: Application) {
     val vod by lazy { com.bivaydi.premium.feature.media.vod.VodController(app, vodRepository, player) }
     /** "TV" merkezi: Canlı TV · Film & Dizi. */
     val tv by lazy { com.bivaydi.premium.feature.media.tv.TvHub(app, iptv, vod, player) }
+    /** Kabin ses paketleri (varsayılan kapalı; yalnız uygulamanın medya çıkışı, araca yazma yok). */
+    val cabinSound = com.bivaydi.premium.feature.media.sound.CabinSoundController(app, scope, vehicle.state)
+    /** Yol bilgisayarı: 0–100, sürüş puanı, eğim, yolculuk/şarj günlüğü, SIM verisi (salt okunur; widget'lar StateFlow'larını okur). */
+    val tripComputer = com.bivaydi.premium.core.vehicle.tripcomputer.TripComputer(app, scope, vehicle)
 
     fun start() {
         vehicle.start()
@@ -72,6 +92,10 @@ class AppContainer(app: Application) {
         carLink.start()
         devChat.start()
         iptvRepository.start()
+        automation.start()
+        cabinSound.start()
+        tripComputer.start()
+        dashcamCoordinator.start()
     }
 
     fun onPermissionsChanged() {

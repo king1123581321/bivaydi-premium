@@ -48,6 +48,8 @@ object DetectionDecoder {
         horizonFraction: Float,
         estimator: DistanceEstimator,
         maxResults: Int = 12,
+        /** Hayvanlar ([VehicleClass.ANIMAL]) dahil mi (yalnız Nöbetçi); kapalıyken "izlenmeyen sınıf" sayılır. */
+        includeAnimals: Boolean = false,
         onUnknownClass: ((Int) -> Unit)? = null,
     ): List<Detection> {
         val n = count.coerceIn(0, minOf(boxes.size, classes.size, scores.size))
@@ -56,7 +58,7 @@ object DetectionDecoder {
             val s = scores[i]
             if (s.isNaN() || s < minScore) continue
             val id = Math.round(classes[i])
-            val cls = VehicleClass.fromCocoId(id)
+            val cls = VehicleClass.fromCocoId(id)?.takeIf { includeAnimals || it != VehicleClass.ANIMAL }
             if (cls == null) { onUnknownClass?.invoke(id); continue }
             val bb = boxes[i]
             if (bb.size < 4) continue

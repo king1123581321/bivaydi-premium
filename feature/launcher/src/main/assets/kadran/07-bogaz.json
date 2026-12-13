@@ -1,0 +1,136 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Boğaz",
+  "description": "İki köprü ayağı gibi simetrik yaylar: hız ve güç; ortada yol bilgisi",
+  "author": "bivaydi",
+  "background": {
+    "day": "#F3F5F8",
+    "night": "#000000"
+  },
+  "elements": [
+    {
+      "type": "arc",
+      "x": 80,
+      "y": 60,
+      "w": 600,
+      "h": 600,
+      "bind": "speed",
+      "max": 200,
+      "start": 120,
+      "sweep": 300,
+      "thickness": 22,
+      "color": "@accent",
+      "track": "@fill",
+      "ticks": 10,
+      "glow": true
+    },
+    {
+      "type": "speed",
+      "x": 80,
+      "y": 230,
+      "w": 600,
+      "h": 260,
+      "size": 160
+    },
+    {
+      "type": "arc",
+      "x": 1240,
+      "y": 60,
+      "w": 600,
+      "h": 600,
+      "bind": "power",
+      "min": -100,
+      "max": 160,
+      "zero": 0,
+      "start": 120,
+      "sweep": 300,
+      "thickness": 22,
+      "color": "@purple",
+      "negativeColor": "@green",
+      "track": "@fill",
+      "ticks": 13,
+      "glow": true
+    },
+    {
+      "type": "text",
+      "x": 1240,
+      "y": 250,
+      "w": 600,
+      "h": 120,
+      "text": "{power}",
+      "size": 110,
+      "font": "display",
+      "align": "center"
+    },
+    {
+      "type": "text",
+      "x": 1240,
+      "y": 370,
+      "w": 600,
+      "h": 50,
+      "text": "kW",
+      "size": 26,
+      "font": "caps",
+      "align": "center",
+      "color": "@secondary"
+    },
+    {
+      "type": "battery",
+      "x": 1440,
+      "y": 450,
+      "w": 200,
+      "h": 30,
+      "style": "bar",
+      "thickness": 10,
+      "showText": false
+    },
+    {
+      "type": "range",
+      "x": 1340,
+      "y": 490,
+      "w": 400,
+      "h": 60,
+      "size": 30,
+      "color": "@secondary"
+    },
+    {
+      "type": "nav",
+      "x": 700,
+      "y": 120,
+      "w": 520,
+      "h": 320,
+      "style": "card",
+      "showThen": true,
+      "when": "nav"
+    },
+    {
+      "type": "text",
+      "x": 700,
+      "y": 230,
+      "w": 520,
+      "h": 120,
+      "text": "{heading.dir}\n{clock}",
+      "size": 48,
+      "align": "center",
+      "font": "display",
+      "maxLines": 2,
+      "when": "noNav"
+    },
+    {
+      "type": "gear",
+      "x": 760,
+      "y": 620,
+      "w": 400,
+      "h": 70,
+      "size": 34
+    },
+    {
+      "type": "alerts",
+      "x": 700,
+      "y": 470,
+      "w": 520,
+      "h": 70
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Kehribar",
+  "description": "Gece sürüşü için tek renk kehribar; gözü kamaştırmaz",
+  "author": "bivaydi",
+  "colors": {
+    "amber": "#FFB000",
+    "amberDim": "#40FFB000",
+    "amberDim2": "#B3FFB000"
+  },
+  "background": "#000000",
+  "elements": [
+    {
+      "type": "arc",
+      "x": 610,
+      "y": 60,
+      "w": 700,
+      "h": 660,
+      "bind": "speed",
+      "max": 200,
+      "start": 200,
+      "sweep": 140,
+      "thickness": 10,
+      "color": "@amber",
+      "track": "@amberDim",
+      "ticks": 14
+    },
+    {
+      "type": "speed",
+      "x": 660,
+      "y": 180,
+      "w": 600,
+      "h": 320,
+      "size": 230,
+      "weight": "light",
+      "color": "@amber",
+      "limitColor": "#FF5A2A"
+    },
+    {
+      "type": "range",
+      "x": 160,
+      "y": 300,
+      "w": 420,
+      "h": 90,
+      "size": 48,
+      "color": "@amber"
+    },
+    {
+      "type": "text",
+      "x": 160,
+      "y": 390,
+      "w": 420,
+      "h": 50,
+      "text": "%{soc} · {power} kW",
+      "size": 26,
+      "color": "@amberDim2",
+      "align": "center"
+    },
+    {
+      "type": "nav",
+      "x": 1340,
+      "y": 230,
+      "w": 460,
+      "h": 140,
+      "style": "minimal",
+      "color": "@amber",
+      "when": "nav"
+    },
+    {
+      "type": "clock",
+      "x": 1340,
+      "y": 260,
+      "w": 460,
+      "h": 80,
+      "size": 56,
+      "color": "@amber",
+      "align": "center",
+      "when": "noNav"
+    },
+    {
+      "type": "gear",
+      "x": 760,
+      "y": 600,
+      "w": 400,
+      "h": 70,
+      "size": 34,
+      "color": "@amber",
+      "dimColor": "@amberDim"
+    },
+    {
+      "type": "alerts",
+      "x": 660,
+      "y": 520,
+      "w": 600,
+      "h": 60
+    }
+  ]
+}

@@ -152,7 +152,8 @@ fun HomeHost(
             } else {
                 DesignCanvas(HW, HH, Modifier.fillMaxSize(), minTextSp = MinLabelSize.value) {
                     when (style) {
-                        LauncherStyle.STUDIO -> StudioHome(data, mode, p, mapSlot, onOpen, onEdit)
+                        // WIDGETS uygulama kökünde WidgetHome ile çizilir (ayarlara erişir); buraya düşerse Stüdyo.
+                        LauncherStyle.STUDIO, LauncherStyle.WIDGETS -> StudioHome(data, mode, p, mapSlot, onOpen, onEdit)
                         LauncherStyle.GRID -> GridHome(data, mode, p, mapSlot, onOpen, onEdit)
                         LauncherStyle.SPLIT, LauncherStyle.COCKPIT -> Unit
                     }

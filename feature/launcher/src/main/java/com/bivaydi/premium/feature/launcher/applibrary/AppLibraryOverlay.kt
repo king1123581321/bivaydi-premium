@@ -44,6 +44,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.runtime.rememberCoroutineScope
 import com.bivaydi.premium.core.ui.MinLabelSize
 import kotlinx.coroutines.launch
@@ -181,12 +183,20 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
     var menuApp by remember { mutableStateOf<AppEntry?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var designOpen by remember { mutableStateOf(false) }
+    // Gizli uygulamalar (yalnız bu başlatıcıda) ve AirPlay bilgi sayfası.
+    val hiddenStore = remember { HiddenAppsStore.get(ctx) }
+    val hiddenApps by hiddenStore.hidden.collectAsState()
+    var hiddenOpen by remember { mutableStateOf(false) }
+    var airplayInfo by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
     // Web kutucukları her zaman: kuruluysa gerçek uygulama, değilse uygulama içi web görünümü.
-    val tiles = remember(apps) { apps?.let { WebApps.tiles(it) }.orEmpty() }
+    // Gerçek uygulaması gizlenen web kutucuğu yeniden belirmez; sonda AirPlay kutucuğu (alıcı uygulamayı açar).
+    val tiles = remember(apps, hiddenApps) {
+        apps?.let { HiddenApps.visibleTiles(WebApps.tiles(it), hiddenApps) + AirPlayReceivers.tile() }.orEmpty()
+    }
     val groups = remember(apps, stats, hidden, tiles) {
         apps?.let { WebApps.decorate(AppLibraryBuilder.build(it, stats, hidden, System.currentTimeMillis()), tiles, hidden) }
     }
@@ -199,7 +209,14 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
     val launch: (AppEntry) -> Unit = { app ->
         keyboard?.hide()
         val web = app.webTarget
-        if (web != null) {
+        if (web == AirPlayReceivers.TARGET) {
+            // Kurulu bir AirPlay alıcısı varsa onu aç (gizlenmiş olsa bile kullanıcı açıkça istedi); yoksa bilgi sayfası.
+            val receiver = AirPlayReceivers.find(AppLibraryRepository.allApps.value.orEmpty())
+            if (receiver != null && AppLibraryRepository.launch(ctx, receiver)) {
+                store.recordLaunch(app.packageName)
+                onDismiss()
+            } else airplayInfo = true
+        } else if (web != null) {
             if (onOpenInternal != null) {
                 store.recordLaunch(app.packageName)
                 onOpenInternal(web)
@@ -222,6 +239,8 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
     BackHandler {
         when {
             designOpen -> designOpen = false
+            airplayInfo -> airplayInfo = false
+            hiddenOpen -> hiddenOpen = false
             menuOpen -> menuOpen = false
             folderOpen -> folderOpen = false
             searching -> exitSearch()
@@ -271,8 +290,10 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
             ) {
                 // Solda "⋯" (tasarım seçici), sağda kapat: iki eşit düğme → kapsül tam ortada. Kapsül sınırlı genişlikte
                 // (eskiden ekran boyu uzayıp boş bir cam şerit gibi duruyordu); arama açıkken genişler.
-                Box(Modifier.width(TouchTarget), contentAlignment = Alignment.Center) {
+                // Sol: "⋯" + (gizli uygulama varsa) kilit → gizli klasör. Sağ kutu aynı genişlikte: kapsül ortada kalır.
+                Row(Modifier.width(TouchTarget * 2 + 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RoundIconButton(Icons.Rounded.MoreHoriz, "Arşiv tasarımı", onClick = { designOpen = true }, size = TouchTarget)
+                    if (hiddenApps.isNotEmpty()) RoundIconButton(Icons.Rounded.Lock, "Gizli uygulamalar", onClick = { hiddenOpen = true }, size = TouchTarget)
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     val pillMax by androidx.compose.animation.core.animateDpAsState(
@@ -287,7 +308,7 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
                         modifier = Modifier.widthIn(max = pillMax).fillMaxWidth(),
                     )
                 }
-                Box(Modifier.width(TouchTarget), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(TouchTarget * 2 + 8.dp), contentAlignment = Alignment.CenterEnd) {
                     if (searching) {
                         RoundIconButton(Icons.Rounded.Close, "Aramayı kapat", onClick = exitSearch, size = TouchTarget)
                     } else {
@@ -347,9 +368,30 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
                         store.setHiddenFromSuggestions(app.packageName, hide)
                         menuOpen = false
                     },
+                    onHide = if (app.isWeb) null else ({
+                        hiddenStore.setHidden(app.packageName, true)
+                        menuOpen = false
+                        Toast.makeText(ctx, "${app.label} gizlendi · Ayarlar → Gizlilik ya da kilit simgesi", Toast.LENGTH_SHORT).show()
+                    }),
                     onClose = { menuOpen = false },
                 )
             }
+        }
+
+        // Gizli klasör (PIN'li olabilir) ve AirPlay bilgi sayfası.
+        AnimatedVisibility(
+            visible = hiddenOpen,
+            enter = fadeIn(appleSpring()) + scaleIn(appleSpring(), initialScale = Tk.OpenFromScale),
+            exit = fadeOut(appleSpring()) + scaleOut(appleSpring(), targetScale = Tk.OpenFromScale),
+        ) {
+            HiddenFolderSheet(p, onClose = { hiddenOpen = false }, onLaunch = { a -> hiddenOpen = false; launch(a) })
+        }
+        AnimatedVisibility(
+            visible = airplayInfo,
+            enter = fadeIn(appleSpring()) + scaleIn(appleSpring(), initialScale = Tk.OpenFromScale),
+            exit = fadeOut(appleSpring()) + scaleOut(appleSpring(), targetScale = Tk.OpenFromScale),
+        ) {
+            AirPlayInfoSheet(p, onClose = { airplayInfo = false })
         }
 
         // Tasarım seçici ("⋯"): 5 tasarım, seçili olanda onay işareti; seçim yayla çapraz geçer.
@@ -715,6 +757,8 @@ private fun AppMenu(
     onInfo: () -> Unit,
     onToggleSuggestion: (hide: Boolean) -> Unit,
     onClose: () -> Unit,
+    /** "Gizle" (yalnız bu başlatıcıda); web kutucuklarında null. */
+    onHide: (() -> Unit)? = null,
 ) {
     Box(
         Modifier.fillMaxSize().background(Tk.scrim(p))
@@ -749,6 +793,10 @@ private fun AppMenu(
                     MenuDivider(p)
                     MenuRow(p, "Önerilere geri al", Icons.Rounded.AddCircleOutline, p.blue) { onToggleSuggestion(false) }
                 }
+            }
+            if (onHide != null) {
+                MenuDivider(p)
+                MenuRow(p, "Gizle", Icons.Rounded.Lock, p.label, onHide)
             }
         }
     }
@@ -796,6 +844,7 @@ private fun WebGlyph(p: ApplePalette, app: AppEntry, modifier: Modifier) {
     val (icon, tint) = when (app.webTarget) {
         WebApps.YOUTUBE -> Icons.Rounded.PlayArrow to p.indigo
         WebApps.YOUTUBE_MUSIC -> Icons.Rounded.MusicNote to p.pink
+        AirPlayReceivers.TARGET -> Icons.Rounded.Cast to p.teal
         else -> Icons.Rounded.Public to p.blue
     }
     BoxWithConstraints(

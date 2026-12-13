@@ -49,6 +49,7 @@ import com.bivaydi.premium.core.vehicle.hud.AssistLive
 import com.bivaydi.premium.core.vehicle.hud.Maneuver
 import com.bivaydi.premium.core.vehicle.model.Gear
 import com.bivaydi.premium.core.vehicle.model.VehicleState
+import com.bivaydi.premium.feature.launcher.studio.WorkshopClusterDesign
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -90,6 +91,7 @@ fun ClusterDesignView(
                 ClusterDesign.HORIZON -> HorizonDesign(palette, state, nav, mapSlot)
                 ClusterDesign.FOCUS -> FocusDesign(palette, state, nav)
                 ClusterDesign.FULL_MAP -> FullMapDesign(palette, state, nav, mapSlot)
+                ClusterDesign.WORKSHOP -> WorkshopClusterDesign(palette, state, nav, mapSlot)
                 else -> CockpitClusterDesign(design, cockpit ?: CockpitTelemetry.Empty)
             }
         }

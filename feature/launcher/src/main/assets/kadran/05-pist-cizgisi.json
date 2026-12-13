@@ -1,0 +1,112 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Pist Çizgisi",
+  "description": "Üstte LED güç bloğu, dev hız ve iri vites",
+  "author": "bivaydi",
+  "colors": {
+    "yellowish": "#FFD60A"
+  },
+  "background": "#000000",
+  "elements": [
+    {
+      "type": "bar",
+      "x": 260,
+      "y": 40,
+      "w": 1400,
+      "h": 60,
+      "bind": "power",
+      "min": 0,
+      "max": 160,
+      "segments": 32,
+      "gradient": [
+        "@green",
+        "@yellowish",
+        "@red"
+      ],
+      "track": "@fill",
+      "corner": 6
+    },
+    {
+      "type": "text",
+      "x": 1680,
+      "y": 46,
+      "w": 200,
+      "h": 50,
+      "text": "{power} kW",
+      "size": 28,
+      "color": "@secondary"
+    },
+    {
+      "type": "speed",
+      "x": 560,
+      "y": 140,
+      "w": 800,
+      "h": 400,
+      "size": 320,
+      "weight": "heavy"
+    },
+    {
+      "type": "gear",
+      "x": 1460,
+      "y": 220,
+      "w": 300,
+      "h": 200,
+      "style": "single",
+      "size": 150,
+      "color": "@red"
+    },
+    {
+      "type": "range",
+      "x": 120,
+      "y": 260,
+      "w": 360,
+      "h": 90,
+      "size": 44,
+      "weight": "semibold",
+      "align": "left"
+    },
+    {
+      "type": "battery",
+      "x": 120,
+      "y": 360,
+      "w": 300,
+      "h": 30,
+      "style": "bar",
+      "thickness": 14,
+      "showText": false
+    },
+    {
+      "type": "nav",
+      "x": 120,
+      "y": 470,
+      "w": 520,
+      "h": 160,
+      "style": "pill",
+      "when": "nav"
+    },
+    {
+      "type": "limit",
+      "x": 1500,
+      "y": 470,
+      "w": 110,
+      "h": 110
+    },
+    {
+      "type": "clock",
+      "x": 1680,
+      "y": 640,
+      "w": 200,
+      "h": 50,
+      "size": 26,
+      "color": "@secondary"
+    },
+    {
+      "type": "alerts",
+      "x": 660,
+      "y": 590,
+      "w": 600,
+      "h": 60
+    }
+  ]
+}

@@ -60,9 +60,12 @@ data class DrawerApp(val packageName: String, val label: String, val icon: Image
 fun loadDrawerApps(context: Context, iconPx: Int = 128): List<DrawerApp> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    // Gizli uygulamalar (yalnız bu başlatıcıda) çekmecede de görünmez.
+    val hidden = com.bivaydi.premium.feature.launcher.applibrary.HiddenAppsStore.get(context).hidden.value
     return runCatching {
         pm.queryIntentActivities(intent, 0)
             .filter { it.activityInfo?.packageName != null && it.activityInfo.packageName != context.packageName }
+            .filter { it.activityInfo.packageName !in hidden }
             .distinctBy { it.activityInfo.packageName }
             .map { ri ->
                 DrawerApp(

@@ -1,0 +1,124 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Pusula",
+  "description": "Gidiş yönü, rakım ve hız; uzun yollar için",
+  "author": "bivaydi",
+  "background": {
+    "day": "#F4F1EA",
+    "night": "#0B0A08"
+  },
+  "elements": [
+    {
+      "type": "arc",
+      "x": 1300,
+      "y": 80,
+      "w": 520,
+      "h": 520,
+      "bind": "heading",
+      "min": 0,
+      "max": 360,
+      "start": -90,
+      "sweep": 360,
+      "thickness": 6,
+      "color": "@orange",
+      "track": "@fill",
+      "ticks": 36
+    },
+    {
+      "type": "text",
+      "x": 1300,
+      "y": 230,
+      "w": 520,
+      "h": 140,
+      "text": "{heading.dir}",
+      "size": 120,
+      "font": "display",
+      "align": "center",
+      "weight": "semibold"
+    },
+    {
+      "type": "text",
+      "x": 1300,
+      "y": 370,
+      "w": 520,
+      "h": 50,
+      "text": "{heading}°",
+      "size": 30,
+      "align": "center",
+      "color": "@secondary"
+    },
+    {
+      "type": "icon",
+      "x": 120,
+      "y": 520,
+      "w": 56,
+      "h": 56,
+      "icon": "mountain",
+      "color": "@secondary"
+    },
+    {
+      "type": "text",
+      "x": 190,
+      "y": 522,
+      "w": 500,
+      "h": 56,
+      "text": "{altitude} m rakım",
+      "size": 30,
+      "align": "left",
+      "color": "@secondary"
+    },
+    {
+      "type": "speed",
+      "x": 100,
+      "y": 100,
+      "w": 700,
+      "h": 380,
+      "size": 260,
+      "align": "left",
+      "weight": "regular"
+    },
+    {
+      "type": "range",
+      "x": 760,
+      "y": 520,
+      "w": 420,
+      "h": 70,
+      "size": 34
+    },
+    {
+      "type": "nav",
+      "x": 820,
+      "y": 100,
+      "w": 440,
+      "h": 300,
+      "style": "card",
+      "showThen": true,
+      "when": "nav"
+    },
+    {
+      "type": "gear",
+      "x": 760,
+      "y": 620,
+      "w": 400,
+      "h": 70,
+      "size": 32
+    },
+    {
+      "type": "clock",
+      "x": 120,
+      "y": 620,
+      "w": 200,
+      "h": 60,
+      "size": 28,
+      "color": "@secondary"
+    },
+    {
+      "type": "alerts",
+      "x": 820,
+      "y": 420,
+      "w": 440,
+      "h": 70
+    }
+  ]
+}

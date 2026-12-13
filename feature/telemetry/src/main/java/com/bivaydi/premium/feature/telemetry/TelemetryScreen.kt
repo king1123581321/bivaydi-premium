@@ -71,6 +71,10 @@ fun TelemetryScreen(
     settings: AppSettings,
     onResetTrip: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Yol bilgisayarı (0–100, puan, eğim, yolculuklar, şarj, SIM verisi); null ise eski 0–100 kartı. */
+    tripComputer: com.bivaydi.premium.core.vehicle.tripcomputer.TripComputer? = null,
+    personalRangeKm: Double? = null,
+    avgKwhPerKm: Double? = null,
 ) {
     val s = state.snapshot
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,7 +129,11 @@ fun TelemetryScreen(
         }
 
         TripCard(trip, settings, onResetTrip)
-        AccelerationCard(gpsSamples)
+        if (tripComputer != null) {
+            TripComputerSection(tripComputer, state, personalRangeKm, avgKwhPerKm, Modifier.fillMaxWidth())
+        } else {
+            AccelerationCard(gpsSamples)
+        }
     }
 }
 

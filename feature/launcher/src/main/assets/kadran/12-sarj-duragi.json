@@ -1,0 +1,116 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Şarj Durağı",
+  "description": "Şarjda dev batarya halkası ve giren güç; yolda sade hız",
+  "author": "bivaydi",
+  "background": {
+    "day": "#F3F6F4",
+    "night": "#020403"
+  },
+  "elements": [
+    {
+      "type": "battery",
+      "x": 1140,
+      "y": 60,
+      "w": 600,
+      "h": 600,
+      "style": "ring",
+      "thickness": 40,
+      "showText": false,
+      "when": "charging"
+    },
+    {
+      "type": "text",
+      "x": 1140,
+      "y": 230,
+      "w": 600,
+      "h": 150,
+      "text": "%{soc}",
+      "size": 150,
+      "font": "display",
+      "align": "center",
+      "when": "charging"
+    },
+    {
+      "type": "text",
+      "x": 1140,
+      "y": 390,
+      "w": 600,
+      "h": 60,
+      "text": "{power} kW · {range} km",
+      "size": 34,
+      "align": "center",
+      "color": "@green",
+      "when": "charging"
+    },
+    {
+      "type": "icon",
+      "x": 1410,
+      "y": 470,
+      "w": 60,
+      "h": 60,
+      "icon": "plug",
+      "color": "@green",
+      "when": "charging"
+    },
+    {
+      "type": "battery",
+      "x": 1240,
+      "y": 160,
+      "w": 400,
+      "h": 400,
+      "style": "ring",
+      "thickness": 24,
+      "showText": true,
+      "size": 72,
+      "when": [
+        "moving"
+      ]
+    },
+    {
+      "type": "speed",
+      "x": 160,
+      "y": 140,
+      "w": 760,
+      "h": 380,
+      "size": 270,
+      "weight": "light"
+    },
+    {
+      "type": "range",
+      "x": 260,
+      "y": 540,
+      "w": 560,
+      "h": 80,
+      "size": 40
+    },
+    {
+      "type": "nav",
+      "x": 1150,
+      "y": 120,
+      "w": 600,
+      "h": 300,
+      "style": "card",
+      "when": [
+        "nav",
+        "parked"
+      ]
+    },
+    {
+      "type": "gear",
+      "x": 1240,
+      "y": 620,
+      "w": 400,
+      "h": 70,
+      "size": 32
+    },
+    {
+      "type": "alerts",
+      "x": 160,
+      "y": 40,
+      "w": 760,
+      "h": 60
+    }
+  ]
+}

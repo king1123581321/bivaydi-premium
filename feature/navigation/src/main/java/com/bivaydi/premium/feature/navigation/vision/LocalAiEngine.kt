@@ -40,11 +40,15 @@ data class FrameOptions(
     val detectLanes: Boolean = true,
     /** Tek kamera mesafe TAHMİNİ hesaplansın mı (balık gözü/yan kameralarda anlamsız → false). */
     val estimateDistance: Boolean = true,
+    /** Hayvan tespitleri ([VehicleClass.ANIMAL]) yayınlansın mı (yalnız Nöbetçi; AR'de kapalı). */
+    val includeAnimals: Boolean = false,
 ) {
     companion object {
         val DEFAULT = FrameOptions()
         /** 360°/yan kameralar: yalnız kutular. */
         val SURROUND = FrameOptions(detectLanes = false, estimateDistance = false)
+        /** Nöbetçi (park): kutular + hayvanlar; şerit/mesafe yok. */
+        val SENTRY = FrameOptions(detectLanes = false, estimateDistance = false, includeAnimals = true)
     }
 }
 
@@ -557,7 +561,7 @@ class LocalAiEngine private constructor(context: Context) {
             var oom = false
             val raw: List<Detection>? = try {
                 bmp.setPixels(frame.pixels, 0, FRAME_W, 0, 0, FRAME_W, FRAME_H)
-                det.detect(bmp, opts.horizonFraction)
+                det.detect(bmp, opts.horizonFraction, includeAnimals = opts.includeAnimals)
             } catch (e: OutOfMemoryError) {
                 oom = true
                 if (!abandoned) fail(AiEventKind.MEMORY, "Çıkarımda bellek yetersiz (${det.accelerator.label}); yorumlayıcı kapatılıp duraklatıldı")

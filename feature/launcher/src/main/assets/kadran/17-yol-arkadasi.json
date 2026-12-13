@@ -1,0 +1,91 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Yol Arkadaşı",
+  "description": "Yönlendirme önde: ortada geniş dönüş kartı ve ardından gelen dönüş",
+  "author": "bivaydi",
+  "background": {
+    "day": "#F2F4F7",
+    "night": "#000000"
+  },
+  "elements": [
+    {
+      "type": "nav",
+      "x": 480,
+      "y": 60,
+      "w": 960,
+      "h": 470,
+      "style": "card",
+      "showThen": true,
+      "showEta": true,
+      "when": "nav"
+    },
+    {
+      "type": "map",
+      "x": 480,
+      "y": 60,
+      "w": 960,
+      "h": 470,
+      "corner": 48,
+      "when": "noNav"
+    },
+    {
+      "type": "speed",
+      "x": 60,
+      "y": 140,
+      "w": 380,
+      "h": 300,
+      "size": 170
+    },
+    {
+      "type": "limit",
+      "x": 190,
+      "y": 460,
+      "w": 120,
+      "h": 120
+    },
+    {
+      "type": "battery",
+      "x": 1540,
+      "y": 120,
+      "w": 300,
+      "h": 300,
+      "style": "ring",
+      "thickness": 20,
+      "showText": true,
+      "size": 60
+    },
+    {
+      "type": "range",
+      "x": 1480,
+      "y": 440,
+      "w": 420,
+      "h": 80,
+      "size": 40
+    },
+    {
+      "type": "gear",
+      "x": 760,
+      "y": 600,
+      "w": 400,
+      "h": 70,
+      "size": 34
+    },
+    {
+      "type": "clock",
+      "x": 60,
+      "y": 620,
+      "w": 200,
+      "h": 60,
+      "size": 28,
+      "color": "@secondary"
+    },
+    {
+      "type": "alerts",
+      "x": 1480,
+      "y": 560,
+      "w": 420,
+      "h": 70
+    }
+  ]
+}

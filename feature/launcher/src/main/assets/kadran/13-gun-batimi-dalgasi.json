@@ -1,0 +1,141 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Gün Batımı Dalgası",
+  "description": "Mor-pembe geçiş, segmentli hız ve güç blokları",
+  "author": "bivaydi",
+  "colors": {
+    "cyan": "#3DF5FF",
+    "magenta": "#FF3DCB",
+    "sun": "#FFB443"
+  },
+  "background": {
+    "gradient": [
+      "#1A0633",
+      "#3B0B4F",
+      "#08010F"
+    ],
+    "direction": "vertical"
+  },
+  "elements": [
+    {
+      "type": "bar",
+      "x": 200,
+      "y": 520,
+      "w": 1520,
+      "h": 50,
+      "bind": "speed",
+      "min": 0,
+      "max": 200,
+      "segments": 40,
+      "gradient": [
+        "@cyan",
+        "@magenta"
+      ],
+      "track": "#22FFFFFF",
+      "corner": 4
+    },
+    {
+      "type": "speed",
+      "x": 560,
+      "y": 90,
+      "w": 800,
+      "h": 380,
+      "size": 300,
+      "weight": "heavy",
+      "color": "@cyan"
+    },
+    {
+      "type": "bar",
+      "x": 1560,
+      "y": 120,
+      "w": 160,
+      "h": 300,
+      "bind": "power",
+      "min": 0,
+      "max": 160,
+      "segments": 12,
+      "direction": "vertical",
+      "gradient": [
+        "@magenta",
+        "@sun"
+      ],
+      "track": "#22FFFFFF",
+      "corner": 4
+    },
+    {
+      "type": "text",
+      "x": 1520,
+      "y": 430,
+      "w": 240,
+      "h": 50,
+      "text": "{power} kW",
+      "size": 26,
+      "align": "center",
+      "color": "@magenta"
+    },
+    {
+      "type": "bar",
+      "x": 200,
+      "y": 120,
+      "w": 160,
+      "h": 300,
+      "bind": "soc",
+      "min": 0,
+      "max": 100,
+      "segments": 10,
+      "direction": "vertical",
+      "color": "@cyan",
+      "track": "#22FFFFFF",
+      "corner": 4
+    },
+    {
+      "type": "text",
+      "x": 160,
+      "y": 430,
+      "w": 240,
+      "h": 50,
+      "text": "%{soc}",
+      "size": 26,
+      "align": "center",
+      "color": "@cyan"
+    },
+    {
+      "type": "range",
+      "x": 760,
+      "y": 600,
+      "w": 400,
+      "h": 70,
+      "size": 34,
+      "color": "@sun"
+    },
+    {
+      "type": "gear",
+      "x": 420,
+      "y": 600,
+      "w": 300,
+      "h": 70,
+      "size": 34,
+      "color": "@magenta",
+      "dimColor": "#55FFFFFF"
+    },
+    {
+      "type": "clock",
+      "x": 1200,
+      "y": 610,
+      "w": 300,
+      "h": 60,
+      "size": 30,
+      "color": "@cyan"
+    },
+    {
+      "type": "nav",
+      "x": 560,
+      "y": 30,
+      "w": 800,
+      "h": 80,
+      "style": "minimal",
+      "when": "nav"
+    }
+  ]
+}

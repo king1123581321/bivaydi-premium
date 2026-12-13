@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Camera
@@ -288,6 +289,7 @@ fun VehicleHubScreen(
         HubTile("edit", "Görünüm", "Düzen, renk, gece/gündüz", Icons.Rounded.Palette, p.pink),
         HubTile("extras", "Modlar ve ayarlar", "Vale, yıkama, mola, sesli komut", Icons.Rounded.Tune, p.gray),
         HubTile("memory", "Bellek temizle", ramText, Icons.Rounded.Memory, p.orange),
+        HubTile("automations", "Otomasyonlar", "Tetik, koşul, kısayol", Icons.Rounded.Bolt, p.purple),
         HubTile("devchat", "Geliştiriciye yaz", if (devChatUnread > 0) "$devChatUnread yeni yanıt" else "Sorun, istek, fikir", Icons.Rounded.ChatBubble, p.blue),
     )
     val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->

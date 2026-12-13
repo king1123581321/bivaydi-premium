@@ -130,6 +130,20 @@ fun ClusterDialScreen(
             title = { it.title }, subtitle = { it.subtitle }, onSelect = onDesign,
             previewAspect = 1920f / 720f,
         ) { d, m -> ClusterDesignView(d, p, state, nav, paintArgb, centerMap, PreviewMapSlot, m) }
+        // Kadran Atölyesi: JSON tasarım dili, yapay zekâ istem kiti, hazır galeri (studio/).
+        var studioOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ActionButton(p, "Kadran Atölyesi", p.indigo) { studioOpen = true }
+            Text(
+                "Kendi kadranını tarif et ya da JSON yapıştır; 30+ hazır tasarım, örnek sürüşle önizleme",
+                style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel), modifier = Modifier.weight(1f),
+            )
+        }
+        if (studioOpen) {
+            com.bivaydi.premium.feature.launcher.studio.KadranStudioDialog(
+                p, state, nav, paintArgb, centerMap, design, onUse = onDesign, onDismiss = { studioOpen = false },
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Görünüm", style = textStyle(17.sp, FontWeight.SemiBold, p.label))
             Segmented(p, listOf("Otomatik", "Gece", "Gündüz"), appearance, onAppearance)
@@ -142,6 +156,11 @@ fun ClusterDialScreen(
             ToggleRow(p, "Kadran rengi duvar kâğıdını izlesin", followWallpaper, onFollowWallpaper)
         }
         ToggleRow(p, "CarPlay (DiPlay) bağlanınca göstergeyi ona bırak", yieldToCarPlay, onYieldToCarPlay)
+        // Gösterge harita penceresi: araçla dönen harita (varsayılan) ya da kuzey yukarı. Yalnız görünüm.
+        val navCtx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.remember { ClusterNavPrefs.ensure(navCtx) }
+        val headingUp by ClusterNavPrefs.headingUp.collectAsState()
+        ToggleRow(p, "Gösterge haritası araçla dönsün (kapalı: kuzey yukarı)", headingUp) { ClusterNavPrefs.setHeadingUp(navCtx, it) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton(p, "Göstergeye yansıt", p.blue, onMirror)
             ActionButton(p, "Göstergeyi CarPlay'e bırak", null, onHandToCarPlay)

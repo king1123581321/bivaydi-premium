@@ -1,0 +1,137 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Okyanus",
+  "description": "Turkuaz ışıltılı zemin, iç içe hız/güç/batarya halkaları",
+  "author": "bivaydi",
+  "colors": {
+    "deep": "#0A84FF",
+    "foam": "#64D2FF"
+  },
+  "background": {
+    "gradient": [
+      {
+        "day": "#E9F7FB",
+        "night": "#032A3A"
+      },
+      {
+        "day": "#F7FBFD",
+        "night": "#000000"
+      }
+    ],
+    "direction": "radial"
+  },
+  "elements": [
+    {
+      "type": "arc",
+      "x": 610,
+      "y": 10,
+      "w": 700,
+      "h": 700,
+      "bind": "speed",
+      "max": 200,
+      "thickness": 26,
+      "gradient": [
+        "@deep",
+        "@foam"
+      ],
+      "track": "@fill",
+      "glow": true
+    },
+    {
+      "type": "arc",
+      "x": 680,
+      "y": 80,
+      "w": 560,
+      "h": 560,
+      "bind": "power",
+      "min": -100,
+      "max": 160,
+      "zero": 0,
+      "thickness": 14,
+      "color": "@foam",
+      "negativeColor": "@green",
+      "track": "@fill"
+    },
+    {
+      "type": "arc",
+      "x": 740,
+      "y": 140,
+      "w": 440,
+      "h": 440,
+      "bind": "soc",
+      "min": 0,
+      "max": 100,
+      "start": -90,
+      "sweep": 360,
+      "thickness": 10,
+      "color": "@green",
+      "track": "@fill"
+    },
+    {
+      "type": "speed",
+      "x": 760,
+      "y": 230,
+      "w": 400,
+      "h": 260,
+      "size": 170,
+      "weight": "light"
+    },
+    {
+      "type": "range",
+      "x": 120,
+      "y": 300,
+      "w": 420,
+      "h": 90,
+      "size": 46,
+      "align": "left"
+    },
+    {
+      "type": "text",
+      "x": 120,
+      "y": 390,
+      "w": 420,
+      "h": 50,
+      "text": "%{soc} batarya · {power} kW",
+      "size": 26,
+      "align": "left",
+      "color": "@secondary"
+    },
+    {
+      "type": "nav",
+      "x": 1380,
+      "y": 160,
+      "w": 460,
+      "h": 320,
+      "style": "card",
+      "showThen": true,
+      "color": "@deep",
+      "when": "nav"
+    },
+    {
+      "type": "clock",
+      "x": 1380,
+      "y": 280,
+      "w": 460,
+      "h": 80,
+      "size": 56,
+      "align": "center",
+      "when": "noNav"
+    },
+    {
+      "type": "gear",
+      "x": 120,
+      "y": 600,
+      "w": 400,
+      "h": 70,
+      "size": 34
+    },
+    {
+      "type": "alerts",
+      "x": 1380,
+      "y": 520,
+      "w": 460,
+      "h": 70
+    }
+  ]
+}

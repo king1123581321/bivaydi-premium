@@ -141,6 +141,42 @@ class AppSettings(context: Context) {
     val assistLeadDeparted: StateFlow<Boolean> = _assistLeadDeparted.asStateFlow()
     fun setAssistLeadDeparted(v: Boolean) { prefs.edit().putBoolean("assist_lead_departed", v).apply(); _assistLeadDeparted.value = v }
 
+    // ---- Sürüş sahnesi (vites D; yalnız görsel, araca komut yok) ----
+    /** Vites D'ye geçince orta ekran Sürüş sahnesine otomatik geçsin. Varsayılan KAPALI. */
+    private val _driveSceneAutoD = boolFlow("drive_scene_auto_d", false)
+    val driveSceneAutoD: StateFlow<Boolean> = _driveSceneAutoD.asStateFlow()
+    fun setDriveSceneAutoD(v: Boolean) { prefs.edit().putBoolean("drive_scene_auto_d", v).apply(); _driveSceneAutoD.value = v }
+
+    /** Sahne göstergede de (kadran katman yuvası) gösterilsin. Varsayılan KAPALI. */
+    private val _driveSceneOnCluster = boolFlow("drive_scene_on_cluster", false)
+    val driveSceneOnCluster: StateFlow<Boolean> = _driveSceneOnCluster.asStateFlow()
+    fun setDriveSceneOnCluster(v: Boolean) { prefs.edit().putBoolean("drive_scene_on_cluster", v).apply(); _driveSceneOnCluster.value = v }
+
+    /** Sahnede öndeki araç vurgusu (≈ zaman aralığı). */
+    private val _driveSceneLead = boolFlow("drive_scene_lead", true)
+    val driveSceneLead: StateFlow<Boolean> = _driveSceneLead.asStateFlow()
+    fun setDriveSceneLead(v: Boolean) { prefs.edit().putBoolean("drive_scene_lead", v).apply(); _driveSceneLead.value = v }
+
+    /** Sahnede önde yaya/bisikletli vurgusu. */
+    private val _driveScenePedestrian = boolFlow("drive_scene_pedestrian", true)
+    val driveScenePedestrian: StateFlow<Boolean> = _driveScenePedestrian.asStateFlow()
+    fun setDriveScenePedestrian(v: Boolean) { prefs.edit().putBoolean("drive_scene_pedestrian", v).apply(); _driveScenePedestrian.value = v }
+
+    /** Sahnede şerit çizgisine yaklaşma vurgusu. Varsayılan kapalı (sinyal bilgisi her araçta gelmiyor). */
+    private val _driveSceneLane = boolFlow("drive_scene_lane", false)
+    val driveSceneLane: StateFlow<Boolean> = _driveSceneLane.asStateFlow()
+    fun setDriveSceneLane(v: Boolean) { prefs.edit().putBoolean("drive_scene_lane", v).apply(); _driveSceneLane.value = v }
+
+    /** Sahnede kör nokta kırmızısı (yalnız araçtan veri geliyorsa). */
+    private val _driveSceneBlindSpot = boolFlow("drive_scene_blind_spot", true)
+    val driveSceneBlindSpot: StateFlow<Boolean> = _driveSceneBlindSpot.asStateFlow()
+    fun setDriveSceneBlindSpot(v: Boolean) { prefs.edit().putBoolean("drive_scene_blind_spot", v).apply(); _driveSceneBlindSpot.value = v }
+
+    /** Sahnede yağmur/kar efekti ve "kaygan yol olabilir" notu. */
+    private val _driveSceneWeather = boolFlow("drive_scene_weather", true)
+    val driveSceneWeather: StateFlow<Boolean> = _driveSceneWeather.asStateFlow()
+    fun setDriveSceneWeather(v: Boolean) { prefs.edit().putBoolean("drive_scene_weather", v).apply(); _driveSceneWeather.value = v }
+
     // ---- Kör nokta kamerası (aracın kendi radarı uyarınca; yalnız görüntü, araca komut yok) ----
     private fun stringFlow(key: String, def: String) = MutableStateFlow(prefs.getString(key, def) ?: def)
 
@@ -244,4 +280,18 @@ class AppSettings(context: Context) {
     private val _homeButtonRedirect = boolFlow("home_button_redirect", false)
     val homeButtonRedirect: StateFlow<Boolean> = _homeButtonRedirect.asStateFlow()
     fun setHomeButtonRedirect(v: Boolean) { prefs.edit().putBoolean("home_button_redirect", v).apply(); _homeButtonRedirect.value = v }
+
+    // ---- Widget ana ekranı (feature:launcher/widgets; LauncherStyle.WIDGETS) ----
+    /** Widget düzeni JSON'u (P/Sürüş/Şarj sayfaları, üst şerit, alt çubuk); biçim `WidgetJson`. "" = varsayılan. */
+    private val _widgetLayout = stringFlow("widget_layout", "")
+    val widgetLayout: StateFlow<String> = _widgetLayout.asStateFlow()
+    fun setWidgetLayout(v: String) {
+        if (v == _widgetLayout.value) return
+        prefs.edit().putString("widget_layout", v).apply(); _widgetLayout.value = v
+    }
+
+    /** Birim tercihleri ("km,c,kw,bar,24"); biçim [UnitPrefs]. "" = varsayılan (metrik, 24 saat). */
+    private val _units = stringFlow("units", "")
+    val units: StateFlow<String> = _units.asStateFlow()
+    fun setUnits(v: String) { prefs.edit().putString("units", v).apply(); _units.value = v }
 }

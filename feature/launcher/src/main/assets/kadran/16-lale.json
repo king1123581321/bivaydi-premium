@@ -1,0 +1,139 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Lale",
+  "description": "Lale kırmızısı vurgular, yumuşak köşeli kartlar",
+  "author": "bivaydi",
+  "colors": {
+    "tulip": "#E0245E",
+    "rose": "#FF8FB1"
+  },
+  "background": {
+    "gradient": [
+      {
+        "day": "#FFF4F6",
+        "night": "#16060B"
+      },
+      {
+        "day": "#F4E4E8",
+        "night": "#000000"
+      }
+    ],
+    "direction": "vertical"
+  },
+  "elements": [
+    {
+      "type": "panel",
+      "x": 60,
+      "y": 60,
+      "w": 560,
+      "h": 600,
+      "material": true,
+      "corner": 60
+    },
+    {
+      "type": "arc",
+      "x": 100,
+      "y": 110,
+      "w": 480,
+      "h": 480,
+      "bind": "speed",
+      "max": 180,
+      "thickness": 18,
+      "gradient": [
+        "@rose",
+        "@tulip"
+      ],
+      "track": "@fill",
+      "ticks": 9
+    },
+    {
+      "type": "speed",
+      "x": 100,
+      "y": 240,
+      "w": 480,
+      "h": 220,
+      "size": 150
+    },
+    {
+      "type": "panel",
+      "x": 1300,
+      "y": 60,
+      "w": 560,
+      "h": 600,
+      "material": true,
+      "corner": 60
+    },
+    {
+      "type": "battery",
+      "x": 1430,
+      "y": 110,
+      "w": 300,
+      "h": 300,
+      "style": "ring",
+      "thickness": 22,
+      "color": "@tulip",
+      "showText": true,
+      "size": 60
+    },
+    {
+      "type": "range",
+      "x": 1300,
+      "y": 440,
+      "w": 560,
+      "h": 80,
+      "size": 42
+    },
+    {
+      "type": "gear",
+      "x": 1380,
+      "y": 560,
+      "w": 400,
+      "h": 70,
+      "size": 32,
+      "color": "@tulip"
+    },
+    {
+      "type": "nav",
+      "x": 680,
+      "y": 120,
+      "w": 560,
+      "h": 340,
+      "style": "card",
+      "showThen": true,
+      "color": "@tulip",
+      "when": "nav"
+    },
+    {
+      "type": "text",
+      "x": 680,
+      "y": 230,
+      "w": 560,
+      "h": 120,
+      "text": "{clock}",
+      "size": 110,
+      "font": "display",
+      "align": "center",
+      "when": "noNav"
+    },
+    {
+      "type": "text",
+      "x": 680,
+      "y": 350,
+      "w": 560,
+      "h": 50,
+      "text": "{date}",
+      "size": 28,
+      "align": "center",
+      "color": "@secondary",
+      "when": "noNav"
+    },
+    {
+      "type": "alerts",
+      "x": 680,
+      "y": 520,
+      "w": 560,
+      "h": 70
+    }
+  ]
+}

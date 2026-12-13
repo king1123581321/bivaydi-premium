@@ -30,6 +30,8 @@ data class NavSummary(
     val source: String? = null,
     /** Kaynağın okunur talimatı (manevra/mesafe tam ayrıştırılamadığında gösterilir); yoksa null. */
     val sourceText: String? = null,
+    /** "Ardından": sıradaki dönüşten sonraki dönüş; mesafe ilk dönüşten itibaren (OSRM adım uzunluğu). Yoksa null. */
+    val then: HudInstruction? = null,
 ) {
     val fromCarPlay: Boolean get() = source == SOURCE_CARPLAY
 
@@ -54,13 +56,16 @@ enum class ClusterDesign(val title: String, val subtitle: String, val cockpit: B
     NAV_CENTRIC("Nav-Centric", "Ortada geniş dönüş kartı, yanlarda hız ve batarya", true),
     RETRO_DIGITAL("Retro Digital", "80'ler neon, segmentli güç blokları", true),
     OVERLAND("Overland", "Hız, GPS pusulası ve rakım", true),
+    /** Kadran Atölyesi'nde seçilen JSON tasarımı (studio/KadranStudio.active). */
+    WORKSHOP("Kadran Atölyesi", "Atölyede seçtiğiniz ya da yazdığınız JSON tasarım"),
 }
 
 /**
  * Ana ekran düzenleri. Sıra (ordinal) AppSettings'te saklanır: yeni düzenler yalnız SONA eklenir.
  * [COCKPIT] = Tesla tarzı kokpit (cockpit/CockpitHome.kt); yalnız yatayda, dock'u kendisindedir (tam ekran).
  */
-enum class LauncherStyle(val title: String) { STUDIO("Stüdyo"), SPLIT("Bölünmüş"), GRID("Izgara"), COCKPIT("Kokpit") }
+/** [WIDGETS] = sürüklenip boyutlandırılan widget ızgarası (widgets/WidgetHome.kt); ayarları AppSettings `widget_layout`. */
+enum class LauncherStyle(val title: String) { STUDIO("Stüdyo"), SPLIT("Bölünmüş"), GRID("Izgara"), COCKPIT("Kokpit"), WIDGETS("Widget") }
 
 enum class DriveMode(val title: String) { PARK("Park"), DRIVE("Sürüş"), CHARGE("Şarj") }
 

@@ -475,6 +475,19 @@ class CarLinkManager(private val app: Application, private val c: AppContainer) 
                 ack(cmd, true, if (fg) "Sekme açıldı: ${cmd.tab}" else "Sekme isteği kaydedildi (uygulama ön planda değil): ${cmd.tab}")
             }
         }
+        is CarLinkCommand.ClusterDesignImport -> {
+            // Yalnız tasarım verisi: kaydedilir; hareket hâlindeyken göstergede seçilmez (uzaktan ekran değişikliği yok).
+            val activate = cmd.activate && !moving()
+            val (ok, msg, _) = withContext(Dispatchers.Main) {
+                val r = com.bivaydi.premium.feature.launcher.studio.KadranStudio.receiveFromPhone(app, cmd.json, cmd.name, activate)
+                if (r.first && activate) {
+                    c.settings.setClusterDesign(com.bivaydi.premium.feature.launcher.ClusterDesign.WORKSHOP.ordinal)
+                    c.settings.setClusterShowDesign(true)
+                }
+                r
+            }
+            ack(cmd, ok, if (ok && cmd.activate && !activate) "$msg (araç hareket hâlinde: göstergede seçilmedi)" else msg)
+        }
         is CarLinkCommand.UiOverride -> when {
             moving() -> ack(cmd, false, "Araç hareket hâlinde: uzaktan görünüm değişikliği yapılmaz")
             else -> {

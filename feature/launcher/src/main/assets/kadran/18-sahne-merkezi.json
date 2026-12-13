@@ -1,0 +1,80 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Sahne Merkezi",
+  "description": "Ortada sürüş sahnesi katmanı (çevredeki araçlar), yanlarda hız ve menzil",
+  "author": "bivaydi",
+  "background": {
+    "day": "#EEF1F5",
+    "night": "#000000"
+  },
+  "elements": [
+    {
+      "type": "layer",
+      "x": 560,
+      "y": 40,
+      "w": 800,
+      "h": 560,
+      "layer": "scene"
+    },
+    {
+      "type": "speed",
+      "x": 60,
+      "y": 140,
+      "w": 460,
+      "h": 300,
+      "size": 200,
+      "weight": "light"
+    },
+    {
+      "type": "limit",
+      "x": 230,
+      "y": 460,
+      "w": 110,
+      "h": 110
+    },
+    {
+      "type": "range",
+      "x": 1400,
+      "y": 200,
+      "w": 460,
+      "h": 100,
+      "size": 56
+    },
+    {
+      "type": "battery",
+      "x": 1480,
+      "y": 320,
+      "w": 300,
+      "h": 26,
+      "style": "bar",
+      "thickness": 12,
+      "showText": true,
+      "size": 24
+    },
+    {
+      "type": "nav",
+      "x": 1400,
+      "y": 420,
+      "w": 460,
+      "h": 200,
+      "style": "pill",
+      "when": "nav"
+    },
+    {
+      "type": "gear",
+      "x": 760,
+      "y": 620,
+      "w": 400,
+      "h": 70,
+      "size": 34
+    },
+    {
+      "type": "alerts",
+      "x": 60,
+      "y": 600,
+      "w": 460,
+      "h": 70
+    }
+  ]
+}

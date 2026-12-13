@@ -41,6 +41,13 @@ go --es dock left --es tab home
 sleep 2
 go --ei layout_park 2 --es tab home
 shot 04-ana-ekran-izgara 8
+# Widget düzeni (LauncherStyle.WIDGETS = 4): üst şerit, 6×3 widget ızgarası, kendi alt çubuğu; gece ve gündüz
+go --ei layout_park 4 --es tab home
+shot 04e-ana-ekran-widget 10
+go --ei appearance 2 --es tab home
+shot 04f-ana-ekran-widget-gunduz 6
+go --ei appearance 1 --es tab home
+sleep 2
 # Kokpit (Tesla tarzı, tam ekran; rota yukarıda açıldı): 16:9 ve 8:3 (1920×720)
 go --ei layout_park 3 --es tab home
 shot 04a-ana-ekran-kokpit 12
@@ -162,6 +169,10 @@ sleep 2
 adb shell wm size 1080x1920
 go --ei appearance 1 --ei layout_park 0 --es tab home
 shot 19-dikey-ana-ekran 12
+go --ei layout_park 4 --es tab home
+shot 19b-dikey-widget 10
+go --ei layout_park 0 --es tab home
+sleep 2
 go --es tab carplay
 shot 20-dikey-carplay 10
 go --es tab ar

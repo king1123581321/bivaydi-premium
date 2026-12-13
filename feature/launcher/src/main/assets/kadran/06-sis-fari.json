@@ -1,0 +1,60 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Sis Farı",
+  "description": "En sade: yalnız hız, menzil ve saat; gece göz yormaz",
+  "author": "bivaydi",
+  "background": {
+    "day": "#F2F2F2",
+    "night": "#000000"
+  },
+  "elements": [
+    {
+      "type": "speed",
+      "x": 560,
+      "y": 150,
+      "w": 800,
+      "h": 360,
+      "size": 260,
+      "weight": "thin",
+      "color": {
+        "day": "#1C1C1E",
+        "night": "#D0D3D8"
+      }
+    },
+    {
+      "type": "range",
+      "x": 760,
+      "y": 520,
+      "w": 400,
+      "h": 70,
+      "size": 32,
+      "color": "@secondary"
+    },
+    {
+      "type": "clock",
+      "x": 860,
+      "y": 40,
+      "w": 200,
+      "h": 50,
+      "size": 26,
+      "color": "@tertiary"
+    },
+    {
+      "type": "nav",
+      "x": 1380,
+      "y": 260,
+      "w": 460,
+      "h": 120,
+      "style": "minimal",
+      "when": "nav"
+    },
+    {
+      "type": "alerts",
+      "x": 660,
+      "y": 610,
+      "w": 600,
+      "h": 60
+    }
+  ]
+}

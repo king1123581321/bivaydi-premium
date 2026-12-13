@@ -11,7 +11,7 @@ import java.util.TimeZone
 /*
  * Uzaktan Tanılama Bağlantısı (CarLink) — saf (Android'siz) kurallar. Birim testleri doğrudan bunları sınar.
  *
- * Güvenlik özeti: yalnız beyaz listedeki komutlar (status, screenshot, camera, logcat, ui_override, open_screen)
+ * Güvenlik özeti: yalnız beyaz listedeki komutlar (status, screenshot, camera, logcat, ui_override, open_screen, cluster_design)
  * çalışır. Hiçbiri araca yazmaz, APK kurmaz, başka uygulamanın verisini okumaz, uygulama dışındaki dosyalara erişmez.
  */
 
@@ -78,6 +78,10 @@ sealed interface CarLinkCommand {
     data class Logcat(override val id: String) : CarLinkCommand { override val type = "logcat" }
     data class UiOverride(override val id: String, val override: ValidatedUiOverride) : CarLinkCommand { override val type = "ui_override" }
     data class OpenScreen(override val id: String, val tab: String) : CarLinkCommand { override val type = "open_screen" }
+    /** Telefondan Kadran Atölyesi tasarımı (yalnız tasarım verisi; doğrulanmış JSON metni). */
+    data class ClusterDesignImport(override val id: String, val json: String, val name: String?, val activate: Boolean) : CarLinkCommand {
+        override val type = "cluster_design"
+    }
 }
 
 data class RejectedCommand(val id: String?, val type: String?, val reason: String)
@@ -92,7 +96,8 @@ data class CommandParseResult(val commands: List<CarLinkCommand>, val rejected: 
  *   {"id":"c3","type":"camera","args":{"target":"front"}},        // front | surround
  *   {"id":"c4","type":"logcat"},
  *   {"id":"c5","type":"ui_override","args":{"theme":{"cornerRadius":20},"settings":{"clusterDesign":2}}},
- *   {"id":"c6","type":"open_screen","args":{"tab":"cluster"}}
+ *   {"id":"c6","type":"open_screen","args":{"tab":"cluster"}},
+ *   {"id":"c7","type":"cluster_design","args":{"design":{…kadran JSON…},"name":"Akşam","activate":false}}
  * ]}
  * ```
  * Kök doğrudan dizi de olabilir. Kimlik: [A-Za-z0-9_.-]{1,64}; en çok [MAX_COMMANDS] komut.
@@ -161,6 +166,7 @@ object CommandParser {
                 if (t != null && t in OPEN_SCREEN_TABS) CarLinkCommand.OpenScreen(id, t)
                 else RejectedCommand(id, type, "bilinmeyen sekme")
             }
+            "cluster_design" -> ClusterDesignArgs.parse(id, args)
             "ui_override" -> when (val v = UiOverrideValidator.validate(args, limits)) {
                 is UiOverrideValidation.Ok -> CarLinkCommand.UiOverride(id, v.value)
                 is UiOverrideValidation.Invalid -> RejectedCommand(id, type, v.errors.joinToString("; "))
@@ -173,6 +179,35 @@ object CommandParser {
         null, JSONObject.NULL -> default
         is String -> v
         else -> null
+    }
+}
+
+/**
+ * `cluster_design` argümanları: `design` (zorunlu, Kadran Atölyesi JSON nesnesi), `name` (isteğe bağlı, ≤ 40),
+ * `activate` (isteğe bağlı boolean). Başka anahtar yok. Tasarım burada tam doğrulanır; geçersizse komut reddedilir.
+ * Yalnız tasarım verisidir: kaydedilir, istenirse araç dururken göstergede seçilir.
+ */
+object ClusterDesignArgs {
+    private val KEYS = setOf("design", "name", "activate")
+
+    fun parse(id: String, args: JSONObject): Any {
+        val type = "cluster_design"
+        for (k in args.keys()) if (k !in KEYS) return RejectedCommand(id, type, "bilinmeyen anahtar: ${k.take(32)}")
+        val design = args.opt("design") as? JSONObject ?: return RejectedCommand(id, type, "design nesne olmalı")
+        val name = when (val n = args.opt("name")) {
+            null, JSONObject.NULL -> null
+            is String -> n.trim().takeIf { it.length in 1..40 } ?: return RejectedCommand(id, type, "name 1-40 karakter olmalı")
+            else -> return RejectedCommand(id, type, "name metin olmalı")
+        }
+        val activate = when (val a = args.opt("activate")) {
+            null, JSONObject.NULL -> false
+            is Boolean -> a
+            else -> return RejectedCommand(id, type, "activate boolean olmalı")
+        }
+        val json = design.toString()
+        val r = com.bivaydi.premium.feature.launcher.studio.KadranValidator.parse(json)
+        if (!r.ok) return RejectedCommand(id, type, "tasarım geçersiz: " + r.errors.take(3).joinToString("; ") { it.text() }.take(300))
+        return CarLinkCommand.ClusterDesignImport(id, json, name, activate)
     }
 }
 

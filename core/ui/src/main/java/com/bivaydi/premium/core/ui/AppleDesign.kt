@@ -682,3 +682,57 @@ object CarBarTokens {
 
     fun sheetBackground(p: ApplePalette): Color = if (p.dark) CarTokens.SurfaceCard else p.background
 }
+
+/**
+ * Widget ana ekranı (feature:launcher/widgets): ızgara, widget kartı, üst şerit, alt çubuk, düzenleme modu ve sayfalar.
+ * Yazı kademeleri widget başına en çok 3: dev değer ([valueSize]) · küçük büyük-harf etiket · ikincil metin.
+ */
+object WidgetTokens {
+    /** Izgara aralığı ve kart köşeleri (tek satırlık widget 28dp, iki satırlık 36dp; sürekli köşe). */
+    val Gap: Dp = 16.dp
+    val Corner: Dp = 28.dp
+    val CornerLarge: Dp = 36.dp
+    val Padding: Dp = 16.dp
+    val PaddingLarge: Dp = 24.dp
+    /** Dikeyde hücre yüksekliği / genişliği. */
+    const val PortraitCellAspect = 0.9f
+    /** Yazı kademeleri. */
+    val EyebrowText: TextUnit = MinLabelSize
+    val BodyText: TextUnit = 16.sp
+    fun valueSize(w: Int, h: Int): TextUnit = when {
+        h >= 2 && w >= 4 -> 88.sp
+        h >= 2 -> 64.sp
+        w >= 2 -> 44.sp
+        else -> 34.sp
+    }
+    /** Değer bir sözcükse (ör. "İzliyor", "Nereye?") [valueSize] yerine bu kullanılır (tek kademe; taşmaz). */
+    fun titleSize(w: Int, h: Int): TextUnit = when {
+        h >= 2 -> 40.sp
+        w >= 2 -> 30.sp
+        else -> 24.sp
+    }
+    /** Üst şerit: tek satır, dokunma hedefi yüksekliğinde. */
+    val StripHeight: Dp = TouchTarget
+    val StripText: TextUnit = 17.sp
+    val StripGap: Dp = 24.dp
+    val StripGlyph: Dp = 20.dp
+    /** Alt çubuk (kullanıcının kısayolları): yüzen cam kapsül, her öğe ≥64dp. */
+    val BarItem: Dp = TouchTarget
+    val BarIcon: Dp = 44.dp
+    val BarCorner: Dp = 32.dp
+    val BarPadding: Dp = 8.dp
+    /** Düzenleme modu: iOS sallanması (sürüşte kapalı), "–" rozeti ve köşe boyutlandırma tutamağı. */
+    const val JiggleDegrees = 1.1f
+    const val JiggleMs = 260
+    val RemoveBadge: Dp = 32.dp
+    val ResizeHandle: Dp = 28.dp
+    const val DragScale = 1.04f
+    /** Galeri / ayarlar sayfası ve son kullanılanlar paneli. */
+    val SheetMaxWidth: Dp = 1120.dp
+    val SheetCorner: Dp = 36.dp
+    val SheetPadding: Dp = 32.dp
+    val GalleryTileWidth: Dp = 232.dp
+    val GalleryTileHeight: Dp = 120.dp
+    val RecentIcon: Dp = 64.dp
+    val RecentCell: Dp = 112.dp
+}

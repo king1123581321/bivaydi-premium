@@ -1,0 +1,92 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Gün Rotası",
+  "description": "Gece Rotası'nın açık kartlı gündüz varyantı",
+  "author": "bivaydi",
+  "background": "#FFFFFF",
+  "elements": [
+    {
+      "type": "map",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 720
+    },
+    {
+      "type": "panel",
+      "x": 40,
+      "y": 40,
+      "w": 330,
+      "h": 210,
+      "color": "#EBFFFFFF",
+      "corner": 48,
+      "border": "#14000000"
+    },
+    {
+      "type": "speed",
+      "x": 40,
+      "y": 50,
+      "w": 330,
+      "h": 190,
+      "size": 124,
+      "color": "#111111"
+    },
+    {
+      "type": "limit",
+      "x": 390,
+      "y": 60,
+      "w": 100,
+      "h": 100
+    },
+    {
+      "type": "panel",
+      "x": 1550,
+      "y": 40,
+      "w": 330,
+      "h": 150,
+      "color": "#EBFFFFFF",
+      "corner": 48,
+      "border": "#14000000"
+    },
+    {
+      "type": "range",
+      "x": 1550,
+      "y": 55,
+      "w": 330,
+      "h": 120,
+      "size": 56,
+      "label": true,
+      "color": "#111111"
+    },
+    {
+      "type": "battery",
+      "x": 1610,
+      "y": 200,
+      "w": 210,
+      "h": 16,
+      "style": "bar",
+      "thickness": 10,
+      "showText": false,
+      "track": "#22000000"
+    },
+    {
+      "type": "nav",
+      "x": 560,
+      "y": 520,
+      "w": 800,
+      "h": 170,
+      "style": "pill",
+      "showEta": true,
+      "showThen": true,
+      "when": "nav"
+    },
+    {
+      "type": "alerts",
+      "x": 560,
+      "y": 40,
+      "w": 800,
+      "h": 70
+    }
+  ]
+}

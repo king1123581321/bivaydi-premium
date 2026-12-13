@@ -1,0 +1,113 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Kutup Gündüzü",
+  "description": "Kutup Gecesi'nin her zaman açık zeminli varyantı",
+  "author": "bivaydi",
+  "background": {
+    "gradient": [
+      "#F7FAFD",
+      "#DCE6F2"
+    ],
+    "direction": "vertical"
+  },
+  "elements": [
+    {
+      "type": "arc",
+      "x": 90,
+      "y": 60,
+      "w": 600,
+      "h": 600,
+      "bind": "speed",
+      "max": 200,
+      "thickness": 16,
+      "gradient": [
+        "#5AC8FA",
+        "#007AFF"
+      ],
+      "track": "#14000000",
+      "ticks": 20
+    },
+    {
+      "type": "speed",
+      "x": 90,
+      "y": 230,
+      "w": 600,
+      "h": 260,
+      "size": 170,
+      "weight": "light",
+      "color": "#0B1220"
+    },
+    {
+      "type": "battery",
+      "x": 1330,
+      "y": 120,
+      "w": 360,
+      "h": 360,
+      "style": "ring",
+      "thickness": 18,
+      "showText": true,
+      "size": 64,
+      "track": "#14000000"
+    },
+    {
+      "type": "range",
+      "x": 1260,
+      "y": 490,
+      "w": 500,
+      "h": 90,
+      "size": 40,
+      "label": true,
+      "color": "#0B1220"
+    },
+    {
+      "type": "nav",
+      "x": 720,
+      "y": 150,
+      "w": 480,
+      "h": 300,
+      "style": "card",
+      "showThen": true,
+      "when": "nav"
+    },
+    {
+      "type": "text",
+      "x": 720,
+      "y": 280,
+      "w": 480,
+      "h": 60,
+      "text": "Rota yok · hedefi haritadan seçin",
+      "size": 24,
+      "color": "#66000000",
+      "align": "center",
+      "when": "noNav"
+    },
+    {
+      "type": "gear",
+      "x": 760,
+      "y": 620,
+      "w": 400,
+      "h": 70,
+      "size": 36,
+      "color": "#0B1220",
+      "dimColor": "#4D000000"
+    },
+    {
+      "type": "clock",
+      "x": 110,
+      "y": 640,
+      "w": 200,
+      "h": 50,
+      "size": 28,
+      "color": "#99000000"
+    },
+    {
+      "type": "alerts",
+      "x": 720,
+      "y": 50,
+      "w": 480,
+      "h": 70,
+      "size": 22
+    }
+  ]
+}

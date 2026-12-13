@@ -58,7 +58,7 @@ class VehicleDetector private constructor(
      * [frame] kamera karesi (ör. 480×270, ARGB_8888). Kutu koordinatları kareye göre normalizedir
      * (girdi kareye gerilerek ölçeklendiği için doğrudan geri eşlenir).
      */
-    fun detect(frame: Bitmap, horizonFraction: Float, minScore: Float = MIN_SCORE): List<Detection> {
+    fun detect(frame: Bitmap, horizonFraction: Float, minScore: Float = MIN_SCORE, includeAnimals: Boolean = false): List<Detection> {
         scaleCanvas.drawBitmap(frame, null, dst, scalePaint)
         scaled.getPixels(pixels, 0, inW, 0, 0, inW, inH)
         fillInput()
@@ -83,6 +83,7 @@ class VehicleDetector private constructor(
             boxes = outBoxes[0], classes = classes, scores = scores, count = count, minScore = minScore,
             imageWidthPx = frame.width, imageHeightPx = frame.height, horizonFraction = horizonFraction,
             estimator = estimator,
+            includeAnimals = includeAnimals,
             onUnknownClass = { id ->
                 if (loggedUnknown.size < 32 && loggedUnknown.add(id)) Log.d(TAG, "İzlenmeyen sınıf kimliği: $id")
             },

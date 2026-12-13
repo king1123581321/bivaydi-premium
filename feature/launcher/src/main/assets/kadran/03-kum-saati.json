@@ -1,0 +1,138 @@
+{
+  "format": "bivaydi-kadran",
+  "version": 1,
+  "name": "Kum Saati",
+  "description": "İki dikey bar: solda güç/rejen, sağda batarya; ortada iri hız",
+  "author": "bivaydi",
+  "colors": {
+    "sand": {
+      "day": "#B07A3A",
+      "night": "#E2B676"
+    },
+    "ink": {
+      "day": "#2B1D10",
+      "night": "#FFF6E8"
+    }
+  },
+  "background": {
+    "gradient": [
+      {
+        "day": "#FBF3E6",
+        "night": "#1A120A"
+      },
+      {
+        "day": "#EBDDC6",
+        "night": "#050302"
+      }
+    ],
+    "direction": "vertical"
+  },
+  "elements": [
+    {
+      "type": "bar",
+      "x": 120,
+      "y": 80,
+      "w": 60,
+      "h": 560,
+      "bind": "power",
+      "min": -100,
+      "max": 160,
+      "zero": 0,
+      "direction": "vertical",
+      "color": "@sand",
+      "negativeColor": "@green",
+      "track": "@fill",
+      "corner": 30
+    },
+    {
+      "type": "text",
+      "x": 60,
+      "y": 650,
+      "w": 180,
+      "h": 40,
+      "text": "{power} kW",
+      "size": 24,
+      "align": "center",
+      "color": "@secondary"
+    },
+    {
+      "type": "bar",
+      "x": 1740,
+      "y": 80,
+      "w": 60,
+      "h": 560,
+      "bind": "soc",
+      "min": 0,
+      "max": 100,
+      "direction": "vertical",
+      "color": "@sand",
+      "track": "@fill",
+      "corner": 30
+    },
+    {
+      "type": "text",
+      "x": 1680,
+      "y": 650,
+      "w": 180,
+      "h": 40,
+      "text": "%{soc}",
+      "size": 24,
+      "align": "center",
+      "color": "@secondary"
+    },
+    {
+      "type": "speed",
+      "x": 560,
+      "y": 120,
+      "w": 800,
+      "h": 380,
+      "size": 280,
+      "weight": "thin",
+      "color": "@ink"
+    },
+    {
+      "type": "range",
+      "x": 760,
+      "y": 500,
+      "w": 400,
+      "h": 80,
+      "size": 36,
+      "color": "@sand"
+    },
+    {
+      "type": "nav",
+      "x": 300,
+      "y": 90,
+      "w": 420,
+      "h": 120,
+      "style": "minimal",
+      "when": "nav"
+    },
+    {
+      "type": "gear",
+      "x": 1260,
+      "y": 110,
+      "w": 300,
+      "h": 90,
+      "style": "single",
+      "size": 72,
+      "color": "@sand"
+    },
+    {
+      "type": "clock",
+      "x": 860,
+      "y": 620,
+      "w": 200,
+      "h": 60,
+      "size": 30,
+      "color": "@secondary"
+    },
+    {
+      "type": "alerts",
+      "x": 660,
+      "y": 30,
+      "w": 600,
+      "h": 60
+    }
+  ]
+}

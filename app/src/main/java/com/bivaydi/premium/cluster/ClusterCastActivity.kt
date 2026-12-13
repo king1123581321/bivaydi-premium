@@ -152,11 +152,31 @@ class ClusterCastActivity : ComponentActivity() {
         ) {
             if (showDesign) {
                 LaunchedEffect(Unit) { ClusterDiagnostics.content(ClusterContentMode.DESIGN, mapReady = false) }
-                ClusterDesignView(design, palette, s, nav, paint, centerMap, mapSlot, Modifier.fillMaxSize())
+                // Kadran katmanı yuvası: Atölye tasarımlarındaki "scene" öğesine sürüş sahnesi (ayar açıksa).
+                val sceneOnCluster by st.driveSceneOnCluster.collectAsStateWithLifecycle()
+                val sceneSlot: @Composable (Modifier, Boolean) -> Unit = remember {
+                    { m, night ->
+                        val ss by container.vehicle.state.collectAsStateWithLifecycle()
+                        com.bivaydi.premium.feature.navigation.assist.DriveSceneClusterLayer(ss, null, st, night, m, showSpeed = false)
+                    }
+                }
+                val layers = remember(sceneOnCluster) {
+                    com.bivaydi.premium.feature.launcher.ClusterLayerSlots(scene = sceneSlot.takeIf { sceneOnCluster })
+                }
+                CompositionLocalProvider(com.bivaydi.premium.feature.launcher.LocalClusterLayers provides layers) {
+                    ClusterDesignView(design, palette, s, nav, paint, centerMap, mapSlot, Modifier.fillMaxSize())
+                }
             } else {
                 // Harita kare üretmezse pencere kendi vektör yedeğini çizer (asla boş kalmaz); hız her zaman görünür.
-                BydClusterWindow(palette, nav, mapSlot, Modifier.fillMaxSize(), speedKmh = s.displaySpeedKmh)
+                // Harita araçla döner (ayar); CarPlay haritası akarken yön verilmez.
+                val diplayLive by com.bivaydi.premium.feature.navigation.DiPlayStream.active.collectAsStateWithLifecycle()
+                BydClusterWindow(
+                    palette, nav, mapSlot, Modifier.fillMaxSize(), speedKmh = s.displaySpeedKmh,
+                    headingDeg = s.gps?.takeIf { it.hasBearing && !diplayLive }?.bearing,
+                )
             }
+            // Sinyal kamerası: kadranın üstünde sol/sağ kenarda yuvarlak pencere (yalnız görüntü; araca komut yok).
+            com.bivaydi.premium.feature.launcher.SignalCameraClusterLayer(s, st, container.dashcam)
             ClusterTestPatternOverlay("bivaydi Gösterge · ekran #${currentDisplayId()}")
             AnimatedVisibility(hint != null, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), enter = fadeIn(), exit = fadeOut()) {
                 Text(

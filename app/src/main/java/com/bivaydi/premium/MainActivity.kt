@@ -86,6 +86,10 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) applyFullScreen()
     }
 
+    /** Otomasyonlar: direksiyon medya tuşu (yalnız bu tuşu dinleyen etkin akış varsa tüketilir). */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        container.automation.onKeyEvent(event) || super.dispatchKeyEvent(event)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -99,6 +103,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        // Başlatıcı kısayolu (uzun bas menüsü): otomasyon akışını çalıştır.
+        intent?.getStringExtra(com.bivaydi.premium.automation.AutomationRunner.EXTRA_RUN)?.let { id ->
+            intent.removeExtra(com.bivaydi.premium.automation.AutomationRunner.EXTRA_RUN)
+            container.automation.press(id)
+        }
         if (intent?.action == "android.hardware.usb.action.USB_DEVICE_ATTACHED") {
             TabRequests.pending.value = "bridge"
             return

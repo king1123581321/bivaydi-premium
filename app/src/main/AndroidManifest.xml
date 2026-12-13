@@ -178,8 +178,11 @@
             android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|density" />
 
+        <!-- Nöbetçi: park hâlinde kamera + ivmeölçer. Android 11+ ön plan serviste kamera için tür bildirimi gerekir
+             (API 29 özniteliği; Android 14'e özel FOREGROUND_SERVICE_CAMERA izni EKLENMEZ, targetSdk 31). -->
         <service
             android:name=".SentryForegroundService"
+            android:foregroundServiceType="camera"
             android:exported="false" />
 
         <!-- Ana ekran tuşu yönlendirmesi (isteğe bağlı). targetSdk 31: foregroundServiceType gerekmez. -->
@@ -208,5 +211,14 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- Otomasyon "araç açılınca" tetiği: varsayılan KAPALI; yalnız böyle etkin bir akış varken AutomationRunner açar. -->
+        <receiver
+            android:name=".automation.AutomationBootReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

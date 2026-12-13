@@ -30,10 +30,15 @@ import java.util.Locale
 
 sealed interface DashcamState {
     data object Idle : DashcamState
-    data class Previewing(val cameraId: String, val size: Size) : DashcamState
-    data class Recording(val cameraId: String, val size: Size, val currentFile: String, val segments: Int, val hevc: Boolean) : DashcamState
+    /** [background]: ekransız (başsız) oturum — dashcam/nöbetçi koordinatörü; ekrandaki görünümler devralabilir. */
+    data class Previewing(val cameraId: String, val size: Size, val background: Boolean = false) : DashcamState
+    data class Recording(val cameraId: String, val size: Size, val currentFile: String, val segments: Int, val hevc: Boolean, val background: Boolean = false) : DashcamState
     data class Error(val message: String) : DashcamState
 }
+
+/** Kamera ekransız arka plan oturumunda mı (dashcam/nöbetçi); ekrandaki görünüm kamerayı alabilir. */
+val DashcamState.isBackground: Boolean
+    get() = (this as? DashcamState.Recording)?.background == true || (this as? DashcamState.Previewing)?.background == true
 
 /**
  * Gerçek `Camera2` + `MediaRecorder` döngüsel kayıt.
@@ -73,7 +78,136 @@ class DashcamLoopController(
     }.getOrDefault(false)
 
     fun protectCurrentSegment() {
-        handler.post { currentFile?.name?.let { protected += it } }
+        handler.post {
+            currentFile?.name?.let { protected += it }
+            currentTarget?.let { t -> clipSink?.protect(t) }
+        }
+    }
+
+    // ---- Dashcam/Nöbetçi koordinatörü bağlantı noktaları (2026-12-07) ----
+
+    /** Kayıt hedefi (MediaStore `Movies/bivaydi`); null → eski uygulama klasörü davranışı. */
+    @Volatile var clipSink: ClipSink? = null
+
+    /**
+     * Dashcam kayıt kuralı: true dönerse bu kameradaki HER oturum (AR, Kokpit, nöbetçi) kayıt da yapar; böylece ekran
+     * kamerayı devralınca döngüsel kayıt kesilmez. Yalnız [start]/[startHeadless] anında okunur.
+     */
+    @Volatile var forceRecord: ((cameraId: String) -> Boolean)? = null
+
+    @Volatile private var currentTarget: ClipTarget? = null
+    private var pendingTarget: ClipTarget? = null
+    private var analysisReader: ImageReader? = null
+    private val analysisThread by lazy { HandlerThread("dashcam-analysis").apply { start() } }
+    private val analysisHandler by lazy { Handler(analysisThread.looper) }
+
+    /** Şu an yazılan klibin kimliği ve başlangıcı (yoksa null). */
+    fun currentClip(): ClipTarget? = currentTarget
+
+    /**
+     * Ekransız oturum: kayıt (MediaRecorder yüzeyi) ve/veya [analyzer] için küçük YUV akışı; önizleme yüzeyi yok.
+     * Ekrandaki bir görünüm [start] çağırınca bu oturum kapanır (koordinatör kamera boşalınca yeniden açar).
+     */
+    @SuppressLint("MissingPermission")
+    fun startHeadless(cameraId: String, record: Boolean, preferHevc: Boolean, by: Any?, analyzer: FrameAnalyzer?) {
+        handler.post {
+            closeInternal()
+            owner = by
+            lastStart = null
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                _state.value = DashcamState.Error("Kamera izni yok"); return@post
+            }
+            val m = manager ?: run { _state.value = DashcamState.Error("CameraManager yok"); return@post }
+            val rec = record || forceRecord?.invoke(cameraId) == true
+            if (!rec && analyzer == null) { _state.value = DashcamState.Idle; return@post }
+            val size = runCatching { chooseSize(m, cameraId, rec) }.getOrNull()
+                ?: run { _state.value = DashcamState.Error("Kamera $cameraId boyut listesi okunamadı"); return@post }
+            val aSize = analyzer?.let { a ->
+                runCatching {
+                    val yuv = m.getCameraCharacteristics(cameraId).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                        ?.getOutputSizes(ImageFormat.YUV_420_888)?.toList().orEmpty()
+                    val aspect = size.width.toFloat() / size.height
+                    yuv.filter { it.width <= a.maxWidth && kotlin.math.abs(it.width.toFloat() / it.height - aspect) < 0.05f }
+                        .maxByOrNull { it.width * it.height }
+                        ?: yuv.filter { it.width <= a.maxWidth }.maxByOrNull { it.width * it.height }
+                        ?: yuv.minByOrNull { it.width * it.height }
+                }.getOrNull()
+            }
+            try {
+                m.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                    override fun onOpened(camera: CameraDevice) {
+                        device = camera
+                        createHeadlessSession(camera, cameraId, size, rec, preferHevc, analyzer, aSize)
+                    }
+                    override fun onDisconnected(camera: CameraDevice) {
+                        camera.close(); if (device === camera) device = null
+                        _state.value = DashcamState.Error("Kamera bağlantısı koptu (başka uygulama almış olabilir)")
+                    }
+                    override fun onError(camera: CameraDevice, error: Int) {
+                        camera.close(); if (device === camera) device = null
+                        _state.value = DashcamState.Error("Kamera hatası: $error")
+                    }
+                }, handler)
+            } catch (e: Exception) {
+                _state.value = DashcamState.Error("Kamera açılamadı: ${e.message}")
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun createHeadlessSession(
+        camera: CameraDevice, cameraId: String, size: Size, record: Boolean, preferHevc: Boolean,
+        analyzer: FrameAnalyzer?, aSize: Size?,
+    ) {
+        try {
+            val surfaces = mutableListOf<Surface>()
+            val hevc = preferHevc && isHevcEncoderAvailable()
+            if (record) {
+                outputDir.mkdirs()
+                val r = buildRecorder(size, hevc, cameraId)
+                recorder = r
+                surfaces += r.surface
+            }
+            if (analyzer != null && aSize != null) {
+                val reader = ImageReader.newInstance(aSize.width, aSize.height, ImageFormat.YUV_420_888, 3)
+                reader.setOnImageAvailableListener({ r ->
+                    val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                    try { analyzer.onImage(img, cameraId) } catch (_: Throwable) { } finally { runCatching { img.close() } }
+                }, analysisHandler)
+                analysisReader = reader
+                surfaces += reader.surface
+            }
+            if (surfaces.isEmpty()) { _state.value = DashcamState.Error("Kayıt/analiz yüzeyi yok"); return }
+            camera.createCaptureSession(surfaces, object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(s: CameraCaptureSession) {
+                    session = s
+                    try {
+                        val req = camera.createCaptureRequest(if (record) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW)
+                            .apply { surfaces.forEach { addTarget(it) } }
+                        s.setRepeatingRequest(req.build(), null, handler)
+                        activeCameraId = cameraId
+                        activeSize = PxSize(size.width, size.height)
+                        if (record) {
+                            recorder?.start()
+                            segmentCount = 1
+                            currentTarget?.let { clipSink?.segmentStarted(it) }
+                            _state.value = DashcamState.Recording(cameraId, size, currentTarget?.name ?: currentFile?.name ?: "", segmentCount, hevc, background = true)
+                        } else {
+                            _state.value = DashcamState.Previewing(cameraId, aSize ?: size, background = true)
+                        }
+                    } catch (e: Exception) {
+                        _state.value = DashcamState.Error("Oturum başlatılamadı: ${e.message}")
+                    }
+                }
+                override fun onConfigureFailed(s: CameraCaptureSession) {
+                    _state.value = DashcamState.Error(
+                        if (record && analyzer != null) "Kamera kayıt + analiz akışını birlikte açamadı" else "Kamera oturumu yapılandırılamadı",
+                    )
+                }
+            }, handler)
+        } catch (e: Exception) {
+            _state.value = DashcamState.Error("Kayıt hazırlanamadı: ${e.message}")
+        }
     }
 
     fun segments(): List<File> =
@@ -134,18 +268,20 @@ class DashcamLoopController(
         handler.post {
             closeInternal()
             owner = by
-            lastStart = StartArgs(cameraId, texture, record, preferHevc, by)
+            // Dashcam kuralı kayıt istiyorsa ekrandaki oturum da kaydeder (döngü kesilmesin).
+            val rec = record || forceRecord?.invoke(cameraId) == true
+            lastStart = StartArgs(cameraId, texture, rec, preferHevc, by)
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 _state.value = DashcamState.Error("Kamera izni yok"); return@post
             }
             val m = manager ?: run { _state.value = DashcamState.Error("CameraManager yok"); return@post }
-            val size = runCatching { chooseSize(m, cameraId, record) }.getOrNull()
+            val size = runCatching { chooseSize(m, cameraId, rec) }.getOrNull()
                 ?: run { _state.value = DashcamState.Error("Kamera $cameraId boyut listesi okunamadı"); return@post }
             try {
                 m.openCamera(cameraId, object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
                         device = camera
-                        createSession(camera, cameraId, texture, size, record, preferHevc)
+                        createSession(camera, cameraId, texture, size, rec, preferHevc)
                     }
                     override fun onDisconnected(camera: CameraDevice) {
                         camera.close(); device = null
@@ -354,7 +490,8 @@ class DashcamLoopController(
                         if (record) {
                             recorder?.start()
                             segmentCount = 1
-                            _state.value = DashcamState.Recording(cameraId, size, currentFile?.name ?: "", segmentCount, hevc)
+                            currentTarget?.let { clipSink?.segmentStarted(it) }
+                            _state.value = DashcamState.Recording(cameraId, size, currentTarget?.name ?: currentFile?.name ?: "", segmentCount, hevc)
                         } else {
                             _state.value = DashcamState.Previewing(cameraId, size)
                         }
@@ -379,14 +516,22 @@ class DashcamLoopController(
     @Suppress("DEPRECATION")
     private fun buildRecorder(size: Size, hevc: Boolean, cameraId: String): MediaRecorder {
         val rec = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
-        val first = newFile()
-        currentFile = first
+        val sink = clipSink
+        val firstTarget = sink?.open(cameraId)?.takeIf { it.fd != null || it.file != null }
+        val first = if (firstTarget == null) newFile() else null
+        currentFile = first ?: firstTarget?.file
+        currentTarget = firstTarget
+        pendingTarget = null
         val orientation = orientationOverride ?: runCatching {
             manager?.getCameraCharacteristics(cameraId)?.get(CameraCharacteristics.SENSOR_ORIENTATION)
         }.getOrNull() ?: 0
         rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
         rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        rec.setOutputFile(first)
+        when {
+            firstTarget?.fd != null -> rec.setOutputFile(firstTarget.fd)
+            firstTarget?.file != null -> rec.setOutputFile(firstTarget.file)
+            else -> rec.setOutputFile(requireNotNull(first))
+        }
         rec.setVideoEncodingBitRate(bitRate)
         rec.setVideoFrameRate(30)
         rec.setVideoSize(size.width, size.height)
@@ -396,18 +541,32 @@ class DashcamLoopController(
         rec.setOnInfoListener { r, what, _ ->
             when (what) {
                 MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING -> runCatching {
-                    val next = newFile()
-                    pendingFile = next
-                    r.setNextOutputFile(next)
+                    val s = clipSink
+                    if (s != null && currentTarget != null) {
+                        val t = s.open(cameraId) ?: return@runCatching
+                        pendingTarget = t
+                        if (t.fd != null) r.setNextOutputFile(t.fd) else r.setNextOutputFile(t.file ?: return@runCatching)
+                    } else {
+                        val next = newFile()
+                        pendingFile = next
+                        r.setNextOutputFile(next)
+                    }
                 }
                 MediaRecorder.MEDIA_RECORDER_INFO_NEXT_OUTPUT_FILE_STARTED -> {
+                    pendingTarget?.let { next ->
+                        currentTarget?.let { prev -> clipSink?.closed(prev, started = true) }
+                        currentTarget = next
+                        currentFile = next.file
+                        pendingTarget = null
+                        clipSink?.segmentStarted(next)
+                    }
                     pendingFile?.let { currentFile = it }
                     pendingFile = null
                     segmentCount++
-                    prune()
+                    if (currentTarget == null) prune()
                     val s = _state.value
                     if (s is DashcamState.Recording) {
-                        _state.value = s.copy(currentFile = currentFile?.name ?: "", segments = segmentCount)
+                        _state.value = s.copy(currentFile = currentTarget?.name ?: currentFile?.name ?: "", segments = segmentCount)
                     }
                 }
             }
@@ -434,12 +593,22 @@ class DashcamLoopController(
         runCatching { session?.stopRepeating() }
         runCatching { session?.close() }
         session = null
+        val hadRecorder = recorder != null
+        var stopped = false
         recorder?.let { r ->
-            runCatching { r.stop() }
+            stopped = runCatching { r.stop() }.isSuccess
             runCatching { r.reset() }
             runCatching { r.release() }
         }
         recorder = null
+        // Kayıt hedefleri: yazılan klip yayınlanır (stop başarısızsa dosya bozuk/boştur → sink siler), bekleyen atılır.
+        currentTarget?.let { t -> clipSink?.closed(t, started = hadRecorder && stopped) }
+        pendingTarget?.let { t -> clipSink?.closed(t, started = false) }
+        currentTarget = null
+        pendingTarget = null
+        runCatching { analysisReader?.setOnImageAvailableListener(null, null) }
+        runCatching { analysisReader?.close() }
+        analysisReader = null
         runCatching { device?.close() }
         device = null
         runCatching { previewSurface?.release() }

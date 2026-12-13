@@ -80,6 +80,15 @@ fun BlindSpotCameraOverlay(
     /** Verilirse: AR/dashcam/Nöbetçi bir kamerayı tutarken açmayı denemeyiz (onların kaydını düşürmemek için). */
     dashcam: DashcamLoopController? = null,
 ) {
+    // Sinyal kamerası açıksa bu köşe penceresinin yerini o alır (radar uyarısını da o gösterir; aynı kamera
+    // iki pencerede ayrı ayrı açılmaz). Bkz. SignalCameraWindow.kt.
+    val signalCamCtx = LocalContext.current
+    val signalCamOn by remember { com.bivaydi.premium.core.vehicle.settings.SignalCameraSettings.get(signalCamCtx.applicationContext) }
+        .enabled.collectAsState()
+    if (signalCamOn) {
+        SignalCameraCenterOverlay(state, settings, dashcam)
+        return
+    }
     val dashState = dashcam?.state?.collectAsState()?.value
     val dashBusy = dashState is DashcamState.Previewing || dashState is DashcamState.Recording
     val enabled by settings.blindSpotCameraEnabled.collectAsState()

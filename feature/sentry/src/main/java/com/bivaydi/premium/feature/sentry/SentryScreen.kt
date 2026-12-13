@@ -58,6 +58,8 @@ import com.bivaydi.premium.core.vehicle.camera.DashcamState
 import com.bivaydi.premium.core.vehicle.model.TurnSignal
 import com.bivaydi.premium.core.vehicle.model.VehicleState
 import com.bivaydi.premium.core.vehicle.sentry.SentryRepository
+import com.bivaydi.premium.core.vehicle.dashcam.DashcamCoordinator
+import com.bivaydi.premium.core.ui.CupertinoSegmented
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -74,6 +76,8 @@ fun SentryScreen(
     onSimulateTurnSignal: (TurnSignal) -> Unit,
     onArmedChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** Dashcam + Nöbetçi koordinatörü (null → yalnız eski canlı görünüm). */
+    coordinator: DashcamCoordinator? = null,
 ) {
     val armed by sentry.armed.collectAsState()
     val events by sentry.events.collectAsState()
@@ -92,11 +96,25 @@ fun SentryScreen(
         if (micOn) decibel.levels().collect { dbfs = it } else dbfs = null
     }
 
+    val screenOwner = remember { Any() }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val requested by SentryTabRequest.pending.collectAsState()
+    LaunchedEffect(requested) { requested?.let { tab = it; SentryTabRequest.pending.value = null } }
+
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (coordinator != null) {
+            CupertinoSegmented(listOf("Canlı", "Olaylar", "Ayarlar"), tab, { tab = it }, large = true)
+            when (tab) {
+                1 -> SentryEventsPane(coordinator, state)
+                2 -> DashcamSettingsPane(coordinator, cameras)
+                else -> SentryStatusCard(coordinator)
+            }
+        }
+        if (coordinator == null || tab == 0) {
         GlassCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    SectionTitle("Park darbe algılama")
+                    SectionTitle("Nöbetçi (darbe + kamera)")
                     Caption(
                         if (!sentry.detector.hasSensor) "Bu cihazda ivmeölçer yok"
                         else "Uyarlanır taban + başlangıç hızı · canlı %.2f m/s² · taban %.2f".format(live, sentry.detector.algorithm.floor),
@@ -136,9 +154,9 @@ fun SentryScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = texture != null && cameraId != null, onClick = {
                         val t = texture; val id = cameraId
-                        if (t != null && id != null) dashcam.start(id, t, record, preferHevc)
+                        if (t != null && id != null) dashcam.start(id, t, record, preferHevc, by = screenOwner)
                     }) { Text(if (record) "Kaydı başlat" else "Önizlemeyi başlat") }
-                    OutlinedButton(onClick = dashcam::stop) { Text("Durdur") }
+                    OutlinedButton(onClick = { dashcam.stopIfOwner(screenOwner) }) { Text("Durdur") }
                 }
                 Caption(
                     when (val s = camState) {
@@ -178,7 +196,8 @@ fun SentryScreen(
                                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
                                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                                         texture = null
-                                        dashcam.stop()
+                                        // Yalnız bu ekranın oturumu: ekransız dashcam/nöbetçi oturumu kapanmasın.
+                                        dashcam.stopIfOwner(screenOwner)
                                         return true
                                     }
                                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
@@ -212,6 +231,7 @@ fun SentryScreen(
                 color = if ((v ?: -90.0) > -12) DiLinkColors.Red else DiLinkColors.Green,
             )
             if (micOn && !decibel.hasPermission()) Caption("Mikrofon izni verilmemiş", color = DiLinkColors.Orange)
+        }
         }
     }
 }

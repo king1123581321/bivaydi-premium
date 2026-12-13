@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Refresh
@@ -173,11 +175,23 @@ internal fun WebPage(
             state.webView = null
         }
     }
+    var mobileUa by remember { mutableStateOf("") }
+    // "Masaüstü / Mobil" değişince kimliği değiştir ve sayfayı yeniden yükle.
+    val desktop = WebDesktop.enabled
+    LaunchedEffect(desktop) {
+        val wv = state.webView ?: return@LaunchedEffect
+        if (mobileUa.isEmpty()) return@LaunchedEffect
+        val want = if (desktop) WebDesktop.desktopUserAgent(mobileUa) else mobileUa
+        if (wv.settings.userAgentString != want) { wv.settings.userAgentString = want; wv.reload() }
+    }
     Box(modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
+                    WebDesktop.ensureLoaded(ctx)
+                    mobileUa = settings.userAgentString
+                    if (WebDesktop.enabled) settings.userAgentString = WebDesktop.desktopUserAgent(mobileUa)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = true
@@ -277,10 +291,36 @@ internal fun WebTopBar(
         }
         center()
         trailing()
+        if (webControls) DesktopToggle(compact)
         if (webControls) {
             if (compact) RoundIconButton(Icons.Rounded.Fullscreen, "Tam ekran", onFullScreen, size = WebPageTokens.ButtonSize)
             else FullScreenButton(onFullScreen)
         }
+    }
+}
+
+/** "Masaüstü / Mobil" sayfa düğmesi: seçim kalıcı; açıkken sayfalar otomatik masaüstü sürümüyle açılır. */
+@Composable
+private fun DesktopToggle(compact: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    WebDesktop.ensureLoaded(ctx)
+    val on = WebDesktop.enabled
+    val label = if (on) "Masaüstü" else "Mobil"
+    val icon = if (on) Icons.Rounded.Computer else Icons.Rounded.PhoneAndroid
+    if (compact) {
+        RoundIconButton(icon, "Sayfa görünümü: $label (değiştir)", { WebDesktop.set(ctx, !on) }, size = WebPageTokens.ButtonSize)
+        return
+    }
+    val t = rememberButtonTokens(if (on) ButtonRole.Primary else ButtonRole.Secondary)
+    Row(
+        Modifier.height(WebPageTokens.ButtonSize)
+            .styledButton(if (on) ButtonRole.Primary else ButtonRole.Secondary, RoundedCornerShape(50)) { WebDesktop.set(ctx, !on) }
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = t.content, modifier = Modifier.size(24.dp))
+        Text(label, style = textStyle(WebPageTokens.TitleText, FontWeight.SemiBold, t.content), maxLines = 1)
     }
 }
 

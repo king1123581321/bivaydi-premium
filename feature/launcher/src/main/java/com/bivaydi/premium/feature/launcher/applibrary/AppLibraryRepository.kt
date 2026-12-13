@@ -32,15 +32,28 @@ import kotlinx.coroutines.withContext
  * Son liste bellekte tutulur: arşiv anında açılır, arka planda tazelenir. Bu uygulama listelenmez.
  */
 object AppLibraryRepository {
+    /** Görünür uygulamalar: gizlenenler ([HiddenAppsStore]) çıkarılmış. Arşiv, arama, widget'lar bunu kullanır. */
     private val _apps = MutableStateFlow<List<AppEntry>?>(null)
     val apps: StateFlow<List<AppEntry>?> = _apps.asStateFlow()
+    /** Tüm başlatılabilir uygulamalar (gizliler dahil): yalnız gizli klasör ve Gizlilik ayarları içindir. */
+    private val _all = MutableStateFlow<List<AppEntry>?>(null)
+    val allApps: StateFlow<List<AppEntry>?> = _all.asStateFlow()
+    @Volatile private var hiddenPkgs: Set<String> = emptySet()
     private val refreshLock = Mutex()
+
+    /** Gizli küme değişince görünür liste anında yenilenir (yeniden sorgu yok). */
+    fun applyHidden(hidden: Set<String>) {
+        hiddenPkgs = hidden
+        _apps.value = _all.value?.let { HiddenApps.visible(it, hidden) }
+    }
 
     suspend fun refresh(context: Context) {
         refreshLock.withLock {
             val list = withContext(Dispatchers.IO) { runCatching { query(context) }.getOrNull() }
             if (list != null) {
-                _apps.value = list
+                hiddenPkgs = HiddenAppsStore.get(context).hidden.value
+                _all.value = list
+                _apps.value = HiddenApps.visible(list, hiddenPkgs)
                 AppIconCache.retainOnly(list.mapTo(HashSet()) { it.packageName })
             }
         }

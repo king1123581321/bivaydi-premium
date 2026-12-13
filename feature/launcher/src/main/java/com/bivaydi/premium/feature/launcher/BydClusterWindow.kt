@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +70,15 @@ fun BydClusterWindow(
     modifier: Modifier = Modifier,
     /** Yalnız yedek çizimde gösterilir (GPS hızı; BYD'nin kendi hız alanı ayrıca görünür). null = gösterme. */
     speedKmh: Float? = null,
+    /**
+     * Gidiş yönü (GPS, derece). Verilirse ve "harita araçla dönsün" açıksa harita araç-yukarı döner.
+     * CarPlay (DiPlay) akışı haritayı zaten yönlendirdiği için çağıran o sırada null vermeli.
+     */
+    headingDeg: Float? = null,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    remember { ClusterNavPrefs.ensure(ctx) }
+    val headingUp by ClusterNavPrefs.headingUp.collectAsState()
     val onCluster = LocalOnCluster.current
     // Kaynak başına "kare üretiyor mu" (Leaflet karo + çizim, DiPlay akışı).
     val readySources = remember { mutableStateMapOf<String, Boolean>() }
@@ -95,7 +104,7 @@ fun BydClusterWindow(
         val w = maxWidth
         val h = maxHeight
         CompositionLocalProvider(LocalMapFrameReporter provides reporter) {
-            mapSlot(Modifier.fillMaxSize(), !p.dark)
+            HeadingMap(headingUp, headingDeg, speedKmh ?: 0f, Modifier.fillMaxSize()) { m -> mapSlot(m, !p.dark) }
         }
         if (fallback) ClusterVectorMap(p, nav.instruction?.maneuver, nav.instruction?.distanceMeters, Modifier.fillMaxSize())
         // Okunurluk için kenarlara doğru kararan örtü (BYD okumaları kenarlarda)
@@ -116,27 +125,12 @@ fun BydClusterWindow(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            val limitState = ClusterNavModel.limitState(nav.speedLimit, speedKmh)
             if (ins != null) {
-                // Manevra kapsülü: kart + 1dp kenar, vurgu renginde manevra kutusu, tabular rakam
-                Row(
-                    Modifier.clusterPill(p, 18.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(p.blue),
-                        contentAlignment = Alignment.Center,
-                    ) { TurnGlyph(ins.maneuver, Color.White, Modifier.size(28.dp)) }
-                    Column {
-                        if (nav.fromCarPlay) SourceTag(p)
-                        Text(distanceText(ins.distanceMeters), style = textStyle(22.sp, FontWeight.SemiBold, p.label), maxLines = 1)
-                        if (ins.street.isNotBlank()) {
-                            Text(
-                                ins.street, style = textStyle(MinLabelSize, FontWeight.Medium, p.secondaryLabel),
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                // Sıradaki dönüş kartı (+ "ardından") ve sağında hız sınırı rozeti
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ClusterTurnCard(p, ins, nav.then, nav.fromCarPlay, Modifier.weight(1f, fill = false))
+                    if (limitState > 0) ClusterLimitBadge(nav.speedLimit!!, limitState == 2)
                 }
             } else if (nav.fromCarPlay && !nav.sourceText.isNullOrBlank()) {
                 // CarPlay talimatı manevra/mesafe olarak ayrıştırılamadı: metni olduğu gibi göster (ok uydurulmaz).
@@ -151,6 +145,7 @@ fun BydClusterWindow(
                     )
                 }
             }
+            if (ins == null && limitState > 0) ClusterLimitBadge(nav.speedLimit!!, limitState == 2)
             nav.cameraAheadM?.let {
                 // Dikkat: hız kamerası (turuncu)
                 Text(
@@ -162,21 +157,10 @@ fun BydClusterWindow(
             }
             if (fallback) FallbackCard(p, nav, speedKmh)
         }
-        // Alt: varış · kalan km · süre (yalnız rota varken; yedek çizimde kartın içinde)
-        val etaLine = etaParts(nav)
-        if (!fallback && etaLine.isNotEmpty()) {
-            Row(
-                Modifier.offset(x = left, y = h * 0.66f).width(safeW).height(28.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    etaLine,
-                    style = textStyle(MinLabelSize, FontWeight.SemiBold, p.label),
-                    modifier = Modifier.clusterPill(p, 14.dp).padding(horizontal = 12.dp, vertical = 4.dp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+        // Alt: varış kartı (VARIŞ | KALAN | SÜRE), yalnız rota varken; yedek çizimde kartın içinde
+        val cells = ClusterNavModel.etaCells(nav.eta, nav.remainingKm, nav.remainingMin)
+        if (!fallback && cells.isNotEmpty()) {
+            ClusterEtaCard(p, cells, Modifier.offset(x = left, y = h * 0.66f).width(safeW))
         }
     }
 }

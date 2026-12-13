@@ -14,11 +14,17 @@ enum class VehicleClass(val cocoId: Int, val label: String, val realWidthM: Doub
     CAR(2, "araç", 1.8),
     MOTORCYCLE(3, "motosiklet", 0.8),
     BUS(5, "otobüs", 2.5),
-    TRUCK(7, "kamyon", 2.5);
+    TRUCK(7, "kamyon", 2.5),
+    /**
+     * COCO hayvan sınıfları (14 kuş … 23 zürafa) tek sınıfta toplanır. Yalnız [FrameOptions.includeAnimals] açık
+     * kaynaklarda (Nöbetçi) yayınlanır; AR/sürüş yardımı bunları görmez (davranış değişmez).
+     */
+    ANIMAL(16, "hayvan", 0.6);
 
     companion object {
         private val byId = entries.associateBy { it.cocoId }
-        fun fromCocoId(id: Int): VehicleClass? = byId[id]
+        val ANIMAL_COCO_IDS = 14..23
+        fun fromCocoId(id: Int): VehicleClass? = byId[id] ?: if (id in ANIMAL_COCO_IDS) ANIMAL else null
     }
 }
 
