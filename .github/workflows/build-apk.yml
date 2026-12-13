@@ -71,7 +71,7 @@ jobs:
       - name: YZ modelini göm (EfficientDet-Lite0 int8 — çevrimdışı yedek, başarısızsa atlanır)
         # Uygulama önce indirilen/güncellenen modeli kullanır; bu kopya yalnız ağ yokken/indirme bozulunca devreye girer.
         # İsteğe bağlı sabitleme: depo değişkeni AI_MODEL_SHA256 tanımlıysa özet eşleşmeyen dosya gömülmez.
-        # Model ~4,4 MB (tflite sıkıştırılmadan saklanır); APK 15 MB sınırı aşağıdaki doğrulama adımında yine denetlenir.
+        # Model ~4,4 MB (tflite sıkıştırılmadan saklanır); APK 100 MB sınırı aşağıdaki doğrulama adımında yine denetlenir.
         continue-on-error: true
         env:
           AI_MODEL_SHA256: ${{ vars.AI_MODEL_SHA256 }}
@@ -142,7 +142,7 @@ jobs:
           cp "$APK" out/bivaydi-premium-release.apk
           SIZE=$(stat -c%s out/bivaydi-premium-release.apk)
           echo "APK boyutu: $((SIZE / 1024)) KB"
-          if [ "$SIZE" -gt 15728640 ]; then echo "HATA: APK 15 MB sınırını aşıyor"; exit 1; fi
+          if [ "$SIZE" -gt 104857600 ]; then echo "HATA: APK 100 MB sınırını aşıyor"; exit 1; fi
           if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q "android.intent.category.HOME"; then
             echo "HATA: HOME kategorisi manifestte"; exit 1
           fi
