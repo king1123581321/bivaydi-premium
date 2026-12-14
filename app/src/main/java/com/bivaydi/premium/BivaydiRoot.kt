@@ -279,7 +279,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         com.bivaydi.premium.feature.navigation.HomeMap(
             source = homeMapSource, modifier = mod,
             ownMap = { m -> MapPanel(s.gps, nav.route?.coordinates, day, m, hazards = extras.mapHazards) },
-            card = { m, reason -> com.bivaydi.premium.mapsource.DiPlayMapCard(palette, reason, m) },
+            card = { m, reason -> com.bivaydi.premium.mapsource.DiPlayMapCard(palette, reason, m) { container.settings.setHomeMapSource("auto") } },
         )
     }
     // Kokpit'in sağ harita alanı: manevraya yaklaşınca küçük canlı AR kamera görünümüne geçer (tek kamera sahibi:
@@ -678,7 +678,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 com.bivaydi.premium.feature.navigation.HomeMap(
                     source = com.bivaydi.premium.feature.navigation.HomeMapSource.DIPLAY, modifier = mod,
                     ownMap = { m -> com.bivaydi.premium.feature.launcher.cockpit.CockpitDiPlayCard(palette, m) },
-                    card = { m, reason -> com.bivaydi.premium.mapsource.DiPlayMapCard(palette, reason, m) },
+                    card = { m, reason -> com.bivaydi.premium.mapsource.DiPlayMapCard(palette, reason, m) { container.settings.setHomeMapSource("auto") } },
                 )
             com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.IPTV ->
                 com.bivaydi.premium.feature.media.tv.TvSlotView(container.tv, state, onOpenTv = { selected = "iptv" }, modifier = mod)

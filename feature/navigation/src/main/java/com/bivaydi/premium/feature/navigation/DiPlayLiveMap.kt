@@ -115,7 +115,7 @@ fun HomeMap(
         return
     }
     val ctx = LocalContext.current
-    val available = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && DiPlayLauncher.servicePackage(ctx) != null }
+    val available = rememberDiPlayEmbedAvailable()
     if (!HomeMapPolicy.wantsSurface(source, available)) {
         val d = HomeMapPolicy.decide(source, available, holdsSurface = false, streaming = false, streamingElsewhere = false)
         if (d.shown == HomeMapShown.CARD) card(modifier, d.reason ?: DiPlayCardReason.NOT_AVAILABLE) else ownMap(modifier)
@@ -153,8 +153,41 @@ fun HomeMap(
     }
 }
 
+/** Gömülü harita servisi var mı; uygulama her öne geldiğinde yeniden sorulur (DiPlay güncellenince yeniden başlatma gerekmez). */
+@Composable
+fun rememberDiPlayEmbedAvailable(): Boolean {
+    val ctx = LocalContext.current
+    var available by remember { mutableStateOf(DiPlayLauncher.embedAvailable(ctx)) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) available = DiPlayLauncher.embedAvailable(ctx)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    return available
+}
+
+/** Kurulu DiPlay'in kimliği (tanılama ve kart metni için). */
+data class DiPlayInstall(val packageName: String, val versionName: String?, val hasEmbedService: Boolean)
+
 /** DiPlay'i (gömülü harita servisini sunan paketi) tam ekran açar. Paket adı sabitlenmez: servis sorgusundan bulunur. */
 object DiPlayLauncher {
+    fun embedAvailable(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && servicePackage(ctx) != null
+
+    /** Servisi sunan paket; yoksa bilinen paket adı ya da adında "diplay" geçen başlatıcı (eski sürümler). */
+    fun install(ctx: Context): DiPlayInstall? = runCatching {
+        val pm = ctx.packageManager
+        val svc = servicePackage(ctx)
+        val pkg = svc ?: listOf("com.shihab.diplay").firstOrNull { p ->
+            runCatching { pm.getPackageInfo(p, 0); true }.getOrDefault(false)
+        } ?: pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .firstOrNull { it.activityInfo.packageName.contains("diplay", ignoreCase = true) }?.activityInfo?.packageName
+        pkg?.let { p -> DiPlayInstall(p, runCatching { pm.getPackageInfo(p, 0).versionName }.getOrNull(), svc != null) }
+    }.getOrNull()
+
     fun servicePackage(ctx: Context): String? = runCatching {
         ctx.packageManager.queryIntentServices(Intent(DIPLAY_EMBED_ACTION), 0).firstOrNull()?.serviceInfo?.packageName
     }.getOrNull()
@@ -198,6 +231,7 @@ internal class DiPlayEmbed(private val ctx: Context, private val onStreaming: (B
         Handler(Looper.getMainLooper()) { m ->
             when (m.what) {
                 ATTACHED -> {
+                    DiPlayStream.reportError(null)
                     @Suppress("DEPRECATION")
                     val pkg = m.data.getParcelable<SurfaceControlViewHost.SurfacePackage>("surfacePackage")
                     if (pkg != null) view?.setChildSurfacePackage(pkg)
@@ -205,7 +239,9 @@ internal class DiPlayEmbed(private val ctx: Context, private val onStreaming: (B
                 }
                 STREAM_STATE -> onStreaming(m.data.getBoolean("streamActive", false))
                 ERROR -> {
-                    Log.i(TAG, "DiPlay haritası yok: ${m.data.getString("error")}")
+                    val err = m.data.getString("error")
+                    Log.i(TAG, "DiPlay haritası yok: $err")
+                    DiPlayStream.reportError(err)
                     onStreaming(false)
                 }
             }
@@ -288,5 +324,13 @@ object DiPlayStream {
 
     internal fun report(streaming: Boolean) {
         _active.value = streaming
+    }
+
+    /** DiPlay'in son ERROR yanıtı: "disabled" (paylaşım kapalı), "unsupported", "bad_request"; ATTACHED gelince null. */
+    private val _lastError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val lastError: kotlinx.coroutines.flow.StateFlow<String?> = _lastError
+
+    internal fun reportError(e: String?) {
+        _lastError.value = e
     }
 }
