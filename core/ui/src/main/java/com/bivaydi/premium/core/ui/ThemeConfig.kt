@@ -74,13 +74,13 @@ object ThemeConfigParser {
         }.getOrDefault(d.widgets)
 
         return ThemeConfig(
-            backgroundArgb = parseHexColor(root.optString("background", null), d.backgroundArgb),
-            cardArgb = parseHexColor(root.optString("card", null), d.cardArgb),
+            backgroundArgb = parseHexColor(root.optString("background", "").ifEmpty { null }, d.backgroundArgb),
+            cardArgb = parseHexColor(root.optString("card", "").ifEmpty { null }, d.cardArgb),
             cardAlpha = root.optDouble("cardAlpha", d.cardAlpha.toDouble()).toFloat()
                 .let { if (it.isNaN()) d.cardAlpha else it.coerceIn(0f, 1f) },
             cornerRadiusDp = root.optInt("cornerRadius", d.cornerRadiusDp).coerceIn(0, 64),
-            accentArgb = parseHexColor(root.optString("accent", null), d.accentArgb),
-            successArgb = parseHexColor(root.optString("success", null), d.successArgb),
+            accentArgb = parseHexColor(root.optString("accent", "").ifEmpty { null }, d.accentArgb),
+            successArgb = parseHexColor(root.optString("success", "").ifEmpty { null }, d.successArgb),
             widgets = widgets,
         )
     }

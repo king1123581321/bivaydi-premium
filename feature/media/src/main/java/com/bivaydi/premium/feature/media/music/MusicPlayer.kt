@@ -55,15 +55,15 @@ object MusicPlayer {
     }
 
     /** Servise bağlan (zaten bağlıysa bir şey yapmaz). Bağlanınca kayıtlı kuyruk duraklatılmış hâlde görünür. */
-    fun connect(ctx: Context) = onMain {
+    fun connect(ctx: Context): Unit = onMain {
         val a = ctx.applicationContext
         app = a
         NowPlaying.attach(a)
         if (future != null) return@onMain
         val token = SessionToken(a, ComponentName(a, MusicService::class.java))
-        val f = MediaController.Builder(a, token)
+        val f: ListenableFuture<MediaController> = MediaController.Builder(a, token)
             .setListener(object : MediaController.Listener {
-                override fun onDisconnected(controller: MediaController) = onDisconnectedInternal()
+                override fun onDisconnected(controller: MediaController) { onDisconnectedInternal() }
             })
             .buildAsync()
         future = f
