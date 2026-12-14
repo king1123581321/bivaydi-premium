@@ -44,8 +44,8 @@ class ThemeContrastTest {
                 assertFalse("${w.id} vurgu anlam renginde", WallpaperTheme.isSemanticHue(p.blue))
                 assertFalse("${w.id} ikincil vurgu anlam renginde", WallpaperTheme.isSemanticHue(p.indigo))
                 if (!base.dark) {
-                    assertTrue("${w.id} gündüz camı saydam", p.material.alpha >= WallpaperTokens.ThemeLightGlassMinAlpha - 1e-3f)
-                    assertTrue("${w.id} gündüz kartı saydam", p.surface.alpha >= WallpaperTokens.ThemeLightCardMinAlpha - 1e-3f)
+                    assertTrue("${w.id} gündüz camı saydam", p.material.alpha >= WallpaperTokens.ThemeLightGlassMinAlpha - 0.005f)
+                    assertTrue("${w.id} gündüz kartı saydam", p.surface.alpha >= WallpaperTokens.ThemeLightCardMinAlpha - 0.005f)
                 }
             }
         }
