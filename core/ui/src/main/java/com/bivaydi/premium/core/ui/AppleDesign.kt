@@ -1,8 +1,12 @@
 package com.bivaydi.premium.core.ui
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -411,6 +415,31 @@ object Motion {
     /** Sürüşte: zıplamasız, hızlı oturan yay. */
     fun <T> drive(): SpringSpec<T> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
     fun <T> standard(reduce: Boolean = false): SpringSpec<T> = if (reduce) drive() else appleSpring()
+
+    // ---- Tema geçişi (HMI Kit `transition`: 1200 ms, cubic-bezier(0.22, 1, 0.36, 1)) ----
+    /** Duvar kâğıdı teması / gece↔gündüz renk geçişi süresi. */
+    const val ThemeTransitionMs = 1200
+    /** CSS cubic-bezier(0.22, 1, 0.36, 1) eşdeğeri ("easeOutQuint" benzeri: hızlı başlar, yumuşak oturur). */
+    val ThemeEasing: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    fun <T> theme(): TweenSpec<T> = tween(ThemeTransitionMs, easing = ThemeEasing)
+
+    // ---- Ekran geçişi yayı (HMI Kit spring-physics.js: response 0.42 s, damping 0.82) ----
+    const val ScreenResponseSec = 0.42f
+    const val ScreenDamping = 0.82f
+    /** Giren ekran 0.94 → 1 ölçek + saydamlık (çıkan ekran Compose'da anında kalkar). Sürüşte yalnız kısa soluklaşma. */
+    const val ScreenEnterScale = 0.94f
+
+    /**
+     * Yanıt süresinden (SwiftUI/CSS `response`, saniye) Compose yay sertliği: ω = 2π / response, k = ω² (birim kütle).
+     * 0.42 s → ≈ 223.8.
+     */
+    fun stiffnessForResponse(responseSec: Float): Float {
+        val omega = (2.0 * Math.PI / responseSec).toFloat()
+        return omega * omega
+    }
+
+    /** Ekran (sekme / alt sayfa) giriş yayı; sürüşte [drive] (zıplamasız) kullanılır, bkz. `Modifier.screenEnter`. */
+    fun <T> screen(): SpringSpec<T> = spring(dampingRatio = ScreenDamping, stiffness = stiffnessForResponse(ScreenResponseSec))
 }
 
 /**
@@ -888,6 +917,14 @@ object WallpaperTokens {
     /** Tema kontrast ayarı aralığı (ikincil yazı saydamlığına eklenir). */
     const val ThemeContrastMin = -0.10f
     const val ThemeContrastMax = 0.20f
+    /** Tema ince ayraç saydamlığı aralığı (`hairline`). */
+    const val ThemeHairlineMin = 0.06f
+    const val ThemeHairlineMax = 0.20f
+    /** Gündüz temalarında kart ve cam en az bu kadar opak (güneşte okunurluk). */
+    const val ThemeLightCardMinAlpha = 0.94f
+    const val ThemeLightGlassMinAlpha = 0.86f
+    /** Sürüşte yazı / kart kontrastı alt sınırı (WCAG AAA); bkz. [ThemeContrast]. */
+    const val DriveTextContrast = 7f
 
     /** Duvar kâğıdının üstündeki okunurluk perdesi. */
     fun scrim(p: ApplePalette, wallpaperDark: Boolean, surface: WallpaperSurface, drive: Boolean): Color {

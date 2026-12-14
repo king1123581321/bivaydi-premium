@@ -19,7 +19,8 @@
     "glassTintAmount": 0.1,
     "contrast": 0.04,
     "buttonStyle": "liquid"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp02",
@@ -37,7 +38,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.06,
     "buttonStyle": "frosted"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp03",
@@ -55,7 +57,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.08,
     "buttonStyle": "graphite"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp04",
@@ -73,7 +76,8 @@
     "glassTintAmount": 0.1,
     "contrast": 0.04,
     "buttonStyle": "liquid"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp05",
@@ -91,7 +95,8 @@
     "glassTintAmount": 0.1,
     "contrast": 0.05,
     "buttonStyle": "frosted"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp06",
@@ -109,7 +114,8 @@
     "glassTintAmount": 0.12,
     "contrast": 0.05,
     "buttonStyle": "aurora"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp07",
@@ -127,7 +133,8 @@
     "glassTintAmount": 0.1,
     "contrast": 0.05,
     "buttonStyle": "liquid"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp08",
@@ -145,7 +152,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.08,
     "buttonStyle": "soft"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp09",
@@ -163,7 +171,8 @@
     "glassTintAmount": 0.06,
     "contrast": 0.06,
     "buttonStyle": "mono"
-   }
+   },
+   "style": "tech"
   },
   {
    "id": "wp10",
@@ -181,7 +190,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.08,
     "buttonStyle": "halo"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp11",
@@ -199,7 +209,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.06,
     "buttonStyle": "frosted"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp12",
@@ -217,7 +228,8 @@
     "glassTintAmount": 0.12,
     "contrast": 0.05,
     "buttonStyle": "aurora"
-   }
+   },
+   "style": "space"
   },
   {
    "id": "wp13",
@@ -235,7 +247,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.04,
     "buttonStyle": "liquid"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp14",
@@ -253,7 +266,8 @@
     "glassTintAmount": 0.1,
     "contrast": 0.05,
     "buttonStyle": "vibrant"
-   }
+   },
+   "style": "tech"
   },
   {
    "id": "wp15",
@@ -271,7 +285,8 @@
     "glassTintAmount": 0.08,
     "contrast": 0.04,
     "buttonStyle": "frosted"
-   }
+   },
+   "style": "space"
   },
   {
    "id": "wp16",
@@ -289,7 +304,8 @@
     "glassTintAmount": 0.14,
     "contrast": 0.1,
     "buttonStyle": "soft"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp17",
@@ -307,7 +323,8 @@
     "glassTintAmount": 0.14,
     "contrast": 0.08,
     "buttonStyle": "frosted"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp18",
@@ -325,7 +342,8 @@
     "glassTintAmount": 0.12,
     "contrast": 0.06,
     "buttonStyle": "liquid"
-   }
+   },
+   "style": "abstract"
   },
   {
    "id": "wp19",
@@ -343,7 +361,8 @@
     "glassTintAmount": 0.14,
     "contrast": 0.08,
     "buttonStyle": "halo"
-   }
+   },
+   "style": "nature"
   },
   {
    "id": "wp20",
@@ -361,6 +380,1057 @@
     "glassTintAmount": 0.12,
     "contrast": 0.06,
     "buttonStyle": "frosted"
+   },
+   "style": "nature"
+  },
+  {
+   "id": "hmi01d",
+   "name": "Satürn Halkaları · Gündüz",
+   "dark": false,
+   "pair": "hmi01n",
+   "accent": "#5A8FFF",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#5A8FFF",
+    "accent2": "#E081B0",
+    "cardTint": "#F1F5FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#DEE8FD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi01n",
+   "name": "Satürn Halkaları · Gece",
+   "dark": true,
+   "pair": "hmi01d",
+   "accent": "#4490ED",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#4490ED",
+    "accent2": "#E181B0",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#4490ED",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi02d",
+   "name": "Mars Kanyonu · Gündüz",
+   "dark": false,
+   "pair": "hmi02n",
+   "accent": "#F16C00",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#3FB1EA",
+    "accent2": "#EB5FA3",
+    "cardTint": "#FDF3ED",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#FCE2D2",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi02n",
+   "name": "Mars Kanyonu · Gece",
+   "dark": true,
+   "pair": "hmi02d",
+   "accent": "#BC60E1",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#BC60E1",
+    "accent2": "#8D9DF5",
+    "cardTint": "#150F17",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#BC60E1",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi03d",
+   "name": "Yaratılış Sütunları · Gündüz",
+   "dark": false,
+   "pair": "hmi03n",
+   "accent": "#00AED3",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#00AED3",
+    "accent2": "#E081B0",
+    "cardTint": "#E8F9FD",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CEEFF7",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi03n",
+   "name": "Yaratılış Sütunları · Gece",
+   "dark": true,
+   "pair": "hmi03d",
+   "accent": "#8776FF",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#8776FF",
+    "accent2": "#56ACF0",
+    "cardTint": "#111119",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#8776FF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi04d",
+   "name": "Dünya Doğuşu · Gündüz",
+   "dark": false,
+   "pair": "hmi04n",
+   "accent": "#589AED",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#589AED",
+    "accent2": "#E181B0",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#DAE9FD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi04n",
+   "name": "Dünya Doğuşu · Gece",
+   "dark": true,
+   "pair": "hmi04d",
+   "accent": "#3E90F2",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#3E90F2",
+    "accent2": "#E181B0",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#3E90F2",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi05d",
+   "name": "Samanyolu Kemeri · Gündüz",
+   "dark": false,
+   "pair": "hmi05n",
+   "accent": "#519AF4",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#519AF4",
+    "accent2": "#E081B0",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#DAE9FD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi05n",
+   "name": "Samanyolu Kemeri · Gece",
+   "dark": true,
+   "pair": "hmi05d",
+   "accent": "#5988F9",
+   "collection": "HMI Kit",
+   "style": "space",
+   "theme": {
+    "accent": "#5988F9",
+    "accent2": "#E181B0",
+    "cardTint": "#0E121A",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#5988F9",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "liquid"
+   }
+  },
+  {
+   "id": "hmi06d",
+   "name": "Dolomit Akşamı · Gündüz",
+   "dark": false,
+   "pair": "hmi06n",
+   "accent": "#C072E1",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#C072E1",
+    "accent2": "#E181B0",
+    "cardTint": "#FAF2FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#F1E1F9",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi06n",
+   "name": "Dolomit Akşamı · Gece",
+   "dark": true,
+   "pair": "hmi06d",
+   "accent": "#5285FF",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#5285FF",
+    "accent2": "#E081B0",
+    "cardTint": "#0E121A",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#5285FF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi07d",
+   "name": "Kuzey Fiyordu · Gündüz",
+   "dark": false,
+   "pair": "hmi07n",
+   "accent": "#00ABE8",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#00ABE8",
+    "accent2": "#E081B0",
+    "cardTint": "#E9F8FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CFEEFA",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi07n",
+   "name": "Kuzey Fiyordu · Gece",
+   "dark": true,
+   "pair": "hmi07d",
+   "accent": "#0095FF",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#0095FF",
+    "accent2": "#00BEAF",
+    "cardTint": "#0B1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#0095FF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi08d",
+   "name": "Serengeti · Gündüz",
+   "dark": false,
+   "pair": "hmi08n",
+   "accent": "#E87600",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#E766A1",
+    "accent2": "#D185CB",
+    "cardTint": "#FEF3E9",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#F9E4CF",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi08n",
+   "name": "Serengeti · Gece",
+   "dark": true,
+   "pair": "hmi08d",
+   "accent": "#5285FF",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#5285FF",
+    "accent2": "#E081B0",
+    "cardTint": "#0E121A",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#5285FF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi09d",
+   "name": "Pasifik Kayalıkları · Gündüz",
+   "dark": false,
+   "pair": "hmi09n",
+   "accent": "#00B1DD",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#00B1DD",
+    "accent2": "#E181B0",
+    "cardTint": "#E8F9FD",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CEEFF7",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi09n",
+   "name": "Pasifik Kayalıkları · Gece",
+   "dark": true,
+   "pair": "hmi09d",
+   "accent": "#1F8DFF",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#1F8DFF",
+    "accent2": "#E181B0",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#1F8DFF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi10d",
+   "name": "Kyoto Bambu · Gündüz",
+   "dark": false,
+   "pair": "hmi10n",
+   "accent": "#00B382",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#DE82B7",
+    "accent2": "#1CAEA8",
+    "cardTint": "#EBF9F2",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#D3F0E2",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi10n",
+   "name": "Kyoto Bambu · Gece",
+   "dark": true,
+   "pair": "hmi10d",
+   "accent": "#00A7D4",
+   "collection": "HMI Kit",
+   "style": "nature",
+   "theme": {
+    "accent": "#00A7D4",
+    "accent2": "#E181B0",
+    "cardTint": "#081417",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#00A7D4",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "frosted"
+   }
+  },
+  {
+   "id": "hmi11d",
+   "name": "Otopilot Izgarası · Gündüz",
+   "dark": false,
+   "pair": "hmi11n",
+   "accent": "#409BF9",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#409BF9",
+    "accent2": "#18BAC8",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#D9EAFD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi11n",
+   "name": "Otopilot Izgarası · Gece",
+   "dark": true,
+   "pair": "hmi11d",
+   "accent": "#4892E1",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#4892E1",
+    "accent2": "#18BAC8",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#4892E1",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi12d",
+   "name": "Mat Karbon · Gündüz",
+   "dark": false,
+   "pair": "hmi12n",
+   "accent": "#519CEC",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#519CEC",
+    "accent2": "#18BAC8",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#D9EAFD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi12n",
+   "name": "Mat Karbon · Gece",
+   "dark": true,
+   "pair": "hmi12d",
+   "accent": "#1F8DFF",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#1F8DFF",
+    "accent2": "#E181B0",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#1F8DFF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi13d",
+   "name": "LiDAR Bulutu · Gündüz",
+   "dark": false,
+   "pair": "hmi13n",
+   "accent": "#3D9BFB",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#3D9BFB",
+    "accent2": "#18BAC8",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#D9EAFD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi13n",
+   "name": "LiDAR Bulutu · Gece",
+   "dark": true,
+   "pair": "hmi13d",
+   "accent": "#4892E1",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#4892E1",
+    "accent2": "#18BAC8",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#4892E1",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi14d",
+   "name": "Nöbetçi Halesi · Gündüz",
+   "dark": false,
+   "pair": "hmi14n",
+   "accent": "#519CEC",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#519CEC",
+    "accent2": "#18BAC8",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#D9EAFD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi14n",
+   "name": "Nöbetçi Halesi · Gece",
+   "dark": true,
+   "pair": "hmi14d",
+   "accent": "#4892E1",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#4892E1",
+    "accent2": "#18BAC8",
+    "cardTint": "#0C1219",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#4892E1",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi15d",
+   "name": "Gece Otoyolu · Gündüz",
+   "dark": false,
+   "pair": "hmi15n",
+   "accent": "#519CEC",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#519CEC",
+    "accent2": "#18BAC8",
+    "cardTint": "#EFF6FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#D9EAFD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi15n",
+   "name": "Gece Otoyolu · Gece",
+   "dark": true,
+   "pair": "hmi15d",
+   "accent": "#5486FF",
+   "collection": "HMI Kit",
+   "style": "tech",
+   "theme": {
+    "accent": "#5486FF",
+    "accent2": "#22B5E1",
+    "cardTint": "#0E121A",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#5486FF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "graphite"
+   }
+  },
+  {
+   "id": "hmi16d",
+   "name": "Güneş Küresi · Gündüz",
+   "dark": false,
+   "pair": "hmi16n",
+   "accent": "#D868C3",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#D868C3",
+    "accent2": "#1EBCB5",
+    "cardTint": "#FDF1FA",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#F8DFF2",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi16n",
+   "name": "Güneş Küresi · Gece",
+   "dark": true,
+   "pair": "hmi16d",
+   "accent": "#CF5CBA",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#CF5CBA",
+    "accent2": "#0FBEB0",
+    "cardTint": "#170F15",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#CF5CBA",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi17d",
+   "name": "Yanardöner Cıva · Gündüz",
+   "dark": false,
+   "pair": "hmi17n",
+   "accent": "#BE75DD",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#BE75DD",
+    "accent2": "#22B5E1",
+    "cardTint": "#FAF2FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#F1E1F9",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi17n",
+   "name": "Yanardöner Cıva · Gece",
+   "dark": true,
+   "pair": "hmi17d",
+   "accent": "#A96DE5",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#A96DE5",
+    "accent2": "#56ACF0",
+    "cardTint": "#131018",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#A96DE5",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi18d",
+   "name": "Obsidyen İpek · Gündüz",
+   "dark": false,
+   "pair": "hmi18n",
+   "accent": "#9083FF",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#9083FF",
+    "accent2": "#0FBEAF",
+    "cardTint": "#F4F4FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#E5E5FC",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi18n",
+   "name": "Obsidyen İpek · Gece",
+   "dark": true,
+   "pair": "hmi18d",
+   "accent": "#8779FA",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#8779FA",
+    "accent2": "#0FBEAF",
+    "cardTint": "#111119",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#8779FA",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi19d",
+   "name": "Titanyum Kıvrım · Gündüz",
+   "dark": false,
+   "pair": "hmi19n",
+   "accent": "#6893F9",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#6893F9",
+    "accent2": "#E081B0",
+    "cardTint": "#F1F5FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#DEE8FD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi19n",
+   "name": "Titanyum Kıvrım · Gece",
+   "dark": true,
+   "pair": "hmi19d",
+   "accent": "#5A88F9",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#5A88F9",
+    "accent2": "#E081B0",
+    "cardTint": "#0E121A",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#5A88F9",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi20d",
+   "name": "Zümrüt Kadife · Gündüz",
+   "dark": false,
+   "pair": "hmi20n",
+   "accent": "#00BABE",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00BABE",
+    "accent2": "#E181B0",
+    "cardTint": "#E8F9F9",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CDF0EF",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi20n",
+   "name": "Zümrüt Kadife · Gece",
+   "dark": true,
+   "pair": "hmi20d",
+   "accent": "#00ACC5",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00ACC5",
+    "accent2": "#E181B0",
+    "cardTint": "#081415",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#00ACC5",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi21d",
+   "name": "Turkuaz Kumsal · Gündüz",
+   "dark": false,
+   "pair": "hmi21n",
+   "accent": "#00B6CF",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00B6CF",
+    "accent2": "#E181B0",
+    "cardTint": "#E8F9FB",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CDEFF3",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi21n",
+   "name": "Turkuaz Kumsal · Gece",
+   "dark": true,
+   "pair": "hmi21d",
+   "accent": "#00A8D7",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00A8D7",
+    "accent2": "#E181B0",
+    "cardTint": "#081417",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#00A8D7",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi22d",
+   "name": "Buzul Erimesi · Gündüz",
+   "dark": false,
+   "pair": "hmi22n",
+   "accent": "#00AED1",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00AED1",
+    "accent2": "#E181B0",
+    "cardTint": "#E8F9FD",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CEEFF7",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi22n",
+   "name": "Buzul Erimesi · Gece",
+   "dark": true,
+   "pair": "hmi22d",
+   "accent": "#00A6CE",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00A6CE",
+    "accent2": "#E181B0",
+    "cardTint": "#081417",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#00A6CE",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi23d",
+   "name": "Volkanik Kum · Gündüz",
+   "dark": false,
+   "pair": "hmi23n",
+   "accent": "#00AAE0",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00AAE0",
+    "accent2": "#E081B0",
+    "cardTint": "#E9F8FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#CFEEFA",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi23n",
+   "name": "Volkanik Kum · Gece",
+   "dark": true,
+   "pair": "hmi23d",
+   "accent": "#00A1D7",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#00A1D7",
+    "accent2": "#E081B0",
+    "cardTint": "#091318",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#00A1D7",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi24d",
+   "name": "Prizma Kırılması · Gündüz",
+   "dark": false,
+   "pair": "hmi24n",
+   "accent": "#7B8BFF",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#7B8BFF",
+    "accent2": "#1CBCB5",
+    "cardTint": "#F2F5FE",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#E1E7FD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi24n",
+   "name": "Prizma Kırılması · Gece",
+   "dark": true,
+   "pair": "hmi24d",
+   "accent": "#8776FF",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#8776FF",
+    "accent2": "#0FBEAF",
+    "cardTint": "#111119",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#8776FF",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi25d",
+   "name": "Nebula Altın · Gündüz",
+   "dark": false,
+   "pair": "hmi25n",
+   "accent": "#B59600",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#6AA7F4",
+    "accent2": "#17AFA7",
+    "cardTint": "#F9F5E8",
+    "cardTintAmount": 0.12,
+    "cardOpacity": 0.97,
+    "glassTint": "#EFE8CD",
+    "glassTintAmount": 0.09,
+    "contrast": 0.15,
+    "hairline": 0.12,
+    "buttonStyle": "aurora"
+   }
+  },
+  {
+   "id": "hmi25n",
+   "name": "Nebula Altın · Gece",
+   "dark": true,
+   "pair": "hmi25d",
+   "accent": "#628BE9",
+   "collection": "HMI Kit",
+   "style": "abstract",
+   "theme": {
+    "accent": "#628BE9",
+    "accent2": "#1CBCB5",
+    "cardTint": "#0E121A",
+    "cardTintAmount": 0.22,
+    "cardOpacity": 0.94,
+    "glassTint": "#628BE9",
+    "glassTintAmount": 0.11,
+    "contrast": 0.08,
+    "hairline": 0.1,
+    "buttonStyle": "aurora"
    }
   }
  ]

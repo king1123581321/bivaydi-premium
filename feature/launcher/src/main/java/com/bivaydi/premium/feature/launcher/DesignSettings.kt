@@ -100,13 +100,17 @@ fun ClusterDialScreen(
     /** Aracın göstergesinde seçili tasarım mı (true) yoksa yalnız harita mı (false) çizilir. */
     showDesignOnCar: Boolean = false,
     onShowDesignOnCar: (Boolean) -> Unit = {},
-    /** "Kadran rengi duvar kâğıdını izlesin" (null → satır gösterilmez). */
+    /** "Kadran temayı izlesin" (null → satır gösterilmez). */
     followWallpaper: Boolean = true,
     onFollowWallpaper: ((Boolean) -> Unit)? = null,
+    /** Önizlemelerin paleti: göstergeye giden temalı palet (ClusterTheme.palette); null → [p]. */
+    clusterPalette: ApplePalette? = null,
     /** "Göstergeye test görüntüsü gönder": sonucu metin olarak döner (null → düğme gösterilmez). */
     onTestPattern: (() -> String)? = null,
 ) {
     var testStatus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Önizleme göstergede görüneceği gibi: "Kadran temayı izlesin" açıkken temanın renkleriyle.
+    val cp = clusterPalette ?: p
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         clusterStatus?.let { (ok, text) ->
             Row(
@@ -120,7 +124,7 @@ fun ClusterDialScreen(
         }
         // Önizleme (gerçek 1920×720 oranı)
         ClusterDesignView(
-            design, p, state, nav, paintArgb, centerMap, mapSlot,
+            design, cp, state, nav, paintArgb, centerMap, mapSlot,
             Modifier.fillMaxWidth().aspectRatio(1920f / 720f).clip(RoundedCornerShape(28.dp)).border(1.dp, p.separator, RoundedCornerShape(28.dp)),
         )
         Text("GÖSTERGE TASARIMI · ${ClusterDesign.entries.size}", style = eyebrow(14.sp, p.secondaryLabel))
@@ -129,7 +133,7 @@ fun ClusterDialScreen(
             p = p, items = ClusterDesign.entries, selected = design,
             title = { it.title }, subtitle = { it.subtitle }, onSelect = onDesign,
             previewAspect = 1920f / 720f,
-        ) { d, m -> ClusterDesignView(d, p, state, nav, paintArgb, centerMap, PreviewMapSlot, m) }
+        ) { d, m -> ClusterDesignView(d, cp, state, nav, paintArgb, centerMap, PreviewMapSlot, m) }
         // Kadran Atölyesi: JSON tasarım dili, yapay zekâ istem kiti, hazır galeri (studio/).
         var studioOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -153,7 +157,9 @@ fun ClusterDialScreen(
         }
         ToggleRow(p, "Aracın göstergesinde seçili tasarımı göster (kapalı: yalnız harita)", showDesignOnCar, onShowDesignOnCar)
         if (onFollowWallpaper != null) {
-            ToggleRow(p, "Kadran rengi duvar kâğıdını izlesin", followWallpaper, onFollowWallpaper)
+            ToggleRow(p, "Kadran temayı izlesin", followWallpaper, onFollowWallpaper)
+            // Tema kategorisine uygun kadran önerisi (yalnız öneri; "Uygula" ile seçilir).
+            ClusterSuggestionRow(p, com.bivaydi.premium.core.ui.rememberWallpaper(p), design, followWallpaper, onDesign)
         }
         ToggleRow(p, "CarPlay (DiPlay) bağlanınca göstergeyi ona bırak", yieldToCarPlay, onYieldToCarPlay)
         // Gösterge harita penceresi: araçla dönen harita (varsayılan) ya da kuzey yukarı. Yalnız görünüm.
@@ -236,6 +242,10 @@ fun LayoutEditorDialog(
     /** Klasik dock'un yeri (DockPosition.index: 0 Sol, 1 Alt, 2 Üst, 3 Sağ). [onDockPosition] null ise satır gösterilmez. */
     dockPosition: Int = 0,
     onDockPosition: ((Int) -> Unit)? = null,
+    /** Seçili kadran + seçici: tema seçilince "Önerilen kadran: X — Uygula" (null → öneri gösterilmez). */
+    clusterDesign: ClusterDesign? = null,
+    clusterFollowTheme: Boolean = true,
+    onClusterDesign: ((ClusterDesign) -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints {
@@ -262,7 +272,11 @@ fun LayoutEditorDialog(
                     Text("Görünüm", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
                     Segmented(p, listOf("Otomatik", "Gece", "Gündüz"), appearance, onAppearance)
                 }
-                com.bivaydi.premium.core.ui.WallpaperPicker(p, Modifier.fillMaxWidth())
+                com.bivaydi.premium.core.ui.WallpaperPicker(p, Modifier.fillMaxWidth()) { shown ->
+                    if (clusterDesign != null && onClusterDesign != null) {
+                        ClusterSuggestionRow(p, shown, clusterDesign, clusterFollowTheme, onClusterDesign)
+                    }
+                }
                 // Tuş stili: 8 özgün stil; seçim tüm kontrol tuşlarına anında yansır (bu diyalog dahil).
                 com.bivaydi.premium.core.ui.ButtonStylePicker(p, Modifier.fillMaxWidth())
                 MediaSlotRow(p)

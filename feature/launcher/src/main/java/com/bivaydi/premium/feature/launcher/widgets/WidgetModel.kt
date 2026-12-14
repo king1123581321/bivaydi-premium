@@ -54,6 +54,12 @@ enum class WidgetKind(
     TRIP("trip", "Yol bilgisayarı", "Bugünkü mesafe, enerji, maliyet", listOf(WidgetSpan.S2x1, WidgetSpan.S2x2)),
     SENTRY("sentry", "Nöbetçi ve dashcam", "İzleme ve kayıt durumu", listOf(WidgetSpan.S1x1, WidgetSpan.S2x1)),
     RECENTS("recents", "Son kullanılanlar", "Son açılan uygulamalar", listOf(WidgetSpan.S2x1, WidgetSpan.S4x1), unique = true),
+    // Hava ailesi (2026-12): Open-Meteo, 30 dk önbellek; salt okunur, dokununca tam ekran Hava sayfası.
+    WX_SKY("wx_sky", "Gökyüzü", "Sıcaklık, canlı gökyüzü, güneş/ay yayı", listOf(WidgetSpan.S2x2)),
+    WX_HOURLY("wx_hourly", "Saatlik hava", "12 saat sıcaklık eğrisi ve yağış", listOf(WidgetSpan.S4x1)),
+    WX_WEEKLY("wx_weekly", "Haftalık hava", "7 gün en düşük / en yüksek", listOf(WidgetSpan.S4x2)),
+    WX_RAIN("wx_rain", "Yağış özeti", "Önümüzdeki 2 saat, 15 dakikalık", listOf(WidgetSpan.S2x1)),
+    WX_ROAD("wx_road", "Yol koşulları", "Buzlanma, sis, rüzgâr, UV, hava kalitesi", listOf(WidgetSpan.S2x2)),
     ;
 
     val defaultSpan: WidgetSpan get() = spans.first()

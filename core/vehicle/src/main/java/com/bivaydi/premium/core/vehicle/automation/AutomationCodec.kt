@@ -13,6 +13,8 @@ import com.bivaydi.premium.core.vehicle.model.Gear
 object AutomationCodec {
     const val SCHEMA = "bivaydi.automation"
     const val VERSION = 1
+    /** Süreli eşik üst sınırı (1 saat). */
+    const val MAX_HOLD_SEC = 3_600
 
     data class Issue(val path: String, val message: String, val forbidden: Boolean = false) {
         override fun toString() = if (path.isEmpty()) message else "$path: $message"
@@ -183,6 +185,9 @@ object AutomationCodec {
                 "range", "menzil" -> Signal.RANGE_KM
                 "power", "guc" -> Signal.POWER_KW
                 "outside_temp", "temp", "sicaklik" -> Signal.OUTSIDE_TEMP_C
+                "rain", "precip", "yagis", "yagmur" -> Signal.PRECIP_MMH
+                "drive_time", "driving_min", "surus_suresi" -> Signal.DRIVE_MIN
+                "sun", "sun_elevation", "gunes" -> Signal.SUN_ELEV_DEG
                 else -> Signal.of(v)
             }
             if (s == null) err(p, "Bilinmeyen sinyal \"$v\" (${Signal.entries.joinToString { it.id }})")
@@ -219,8 +224,10 @@ object AutomationCodec {
                 "threshold" -> {
                     val s = signal("$p.signal", str(m, "signal")); val v = dbl(m, "value")
                     if (v == null) err("$p.value", "Eşik değeri gerekli")
-                    if (s != null && v != null && v !in s.min..s.max) { err("$p.value", "${s.label} için ${AutomationText.num(s.min)}–${AutomationText.num(s.max)}"); null }
-                    else if (s == null || v == null) null else dir(p, m)?.let { Trigger.Threshold(s, v, it) }
+                    val hold = int(m, "holdSec") ?: 0
+                    if (hold !in 0..MAX_HOLD_SEC) { err("$p.holdSec", "Süre 0–$MAX_HOLD_SEC sn"); null }
+                    else if (s != null && v != null && v !in s.min..s.max) { err("$p.value", "${s.label} için ${AutomationText.num(s.min)}–${AutomationText.num(s.max)}"); null }
+                    else if (s == null || v == null) null else dir(p, m)?.let { Trigger.Threshold(s, v, it, hold) }
                 }
                 "media_key" -> {
                     val k = MediaKey.of(str(m, "key")?.lowercase())
@@ -229,9 +236,28 @@ object AutomationCodec {
                     else if (pr == null) { err("$p.press", "press: short ya da long"); null }
                     else Trigger.MediaKeyPress(k, pr)
                 }
+                "bluetooth" -> {
+                    val ev = connEvent(p, m) ?: return null
+                    val dev = str(m, "device")?.takeIf { it.isNotBlank() }
+                    if (dev != null && dev.length > 64) { err("$p.device", "Cihaz adı en çok 64 karakter"); null }
+                    else Trigger.Bluetooth(ev, dev)
+                }
+                "wifi" -> {
+                    val ev = connEvent(p, m) ?: return null
+                    val ssid = str(m, "ssid")?.takeIf { it.isNotBlank() }
+                    if (ssid != null && ssid.length > 32) { err("$p.ssid", "SSID en çok 32 karakter"); null }
+                    else Trigger.Wifi(ev, ssid)
+                }
                 null -> { err("$p.type", "Tetik türü gerekli"); null }
                 else -> { err("$p.type", "Bilinmeyen tetik \"$type\""); null }
             }
+        }
+
+        /** "event": connected | disconnected (varsayılan connected). */
+        fun connEvent(p: String, m: Map<*, *>): Boolean? = when (str(m, "event")?.lowercase() ?: "connected") {
+            "connected", "connect", "baglandi" -> true
+            "disconnected", "disconnect", "ayrildi" -> false
+            else -> { err("$p.event", "event: connected ya da disconnected"); null }
         }
 
         fun range(p: String, m: Map<*, *>, s: Signal): Condition? {
@@ -249,8 +275,8 @@ object AutomationCodec {
                 "outside_temp" -> range(p, m, Signal.OUTSIDE_TEMP_C)
                 "speed" -> range(p, m, Signal.SPEED_KMH)
                 "time_range" -> {
-                    val f = hm("$p.from", m["from"]); val t = hm("$p.to", m["to"])
-                    if (f == null || t == null) null else Condition.TimeRange(f, t)
+                    val f = hm("$p.from", m["from"]); val t = hm("$p.to", m["to"]); val d = days("$p.days", m["days"])
+                    if (f == null || t == null || d == null) null else Condition.TimeRange(f, t, d)
                 }
                 "location" -> place("$p.place", m["place"])?.let { Condition.Location(it, bool(m, "inside", true)) }
                 "gear" -> {
@@ -345,6 +371,17 @@ object AutomationCodec {
                     if (!e.matches(Regex("^[a-z0-9_\\-]{1,40}$"))) { err("$p.event", "Olay adı: küçük harf, rakam, _ ya da - (en çok 40)"); null }
                     else Action.CarLinkEvent(e, str(m, "message")?.take(200))
                 }
+                "speak" -> {
+                    val t = str(m, "text").orEmpty()
+                    if (t.isBlank()) { err("$p.text", "Okunacak metin gerekli"); null } else Action.Speak(t.take(200))
+                }
+                "sentry" -> Action.Sentry(bool(m, "on", true))
+                "navigate_charger" -> {
+                    val r = int(m, "radiusKm") ?: 15
+                    if (r !in 1..50) { err("$p.radiusKm", "Arama yarıçapı 1–50 km"); null } else Action.NavigateCharger(r)
+                }
+                "app_theme" -> ThemeChoice.of(str(m, "theme")?.lowercase())?.let { Action.AppTheme(it) }
+                    ?: run { err("$p.theme", "theme: ${ThemeChoice.entries.joinToString { it.id }}"); null }
                 else -> { err("$p.type", "Bilinmeyen eylem \"$type\" (izinli: ${AutomationSafety.ALLOWED_ACTIONS.joinToString()})"); null }
             }
         }
@@ -376,15 +413,21 @@ object AutomationCodec {
         is Trigger.Time -> linkedMapOf("type" to "time", "at" to AutomationText.hm(t.minuteOfDay), "days" to t.days.sorted())
         is Trigger.Geofence -> linkedMapOf("type" to "geofence", "place" to placeMap(t.place), "event" to if (t.enter) "enter" else "exit")
         is Trigger.GearChange -> linkedMapOf("type" to "gear", "to" to t.to.name)
-        is Trigger.Threshold -> linkedMapOf("type" to "threshold", "signal" to t.signal.id, "value" to t.value, "direction" to t.direction.id)
+        is Trigger.Threshold -> linkedMapOf<String, Any?>("type" to "threshold", "signal" to t.signal.id, "value" to t.value, "direction" to t.direction.id)
+            .apply { if (t.holdSec > 0) put("holdSec", t.holdSec) }
         is Trigger.MediaKeyPress -> linkedMapOf("type" to "media_key", "key" to t.key.id, "press" to t.press.id)
+        is Trigger.Bluetooth -> linkedMapOf<String, Any?>("type" to "bluetooth", "event" to if (t.connected) "connected" else "disconnected")
+            .apply { t.device?.let { put("device", it) } }
+        is Trigger.Wifi -> linkedMapOf<String, Any?>("type" to "wifi", "event" to if (t.connected) "connected" else "disconnected")
+            .apply { t.ssid?.let { put("ssid", it) } }
     }
 
     fun conditionMap(c: Condition): Map<String, Any?> = when (c) {
         is Condition.Range -> linkedMapOf<String, Any?>("type" to "range", "signal" to c.signal.id).apply {
             c.min?.let { put("min", it) }; c.max?.let { put("max", it) }
         }
-        is Condition.TimeRange -> linkedMapOf("type" to "time_range", "from" to AutomationText.hm(c.fromMin), "to" to AutomationText.hm(c.toMin))
+        is Condition.TimeRange -> linkedMapOf<String, Any?>("type" to "time_range", "from" to AutomationText.hm(c.fromMin), "to" to AutomationText.hm(c.toMin))
+            .apply { if (c.days.isNotEmpty()) put("days", c.days.sorted()) }
         is Condition.Location -> linkedMapOf("type" to "location", "place" to placeMap(c.place), "inside" to c.inside)
         is Condition.GearIn -> linkedMapOf("type" to "gear", "in" to c.gears.map { it.name }.sorted())
     }
@@ -405,5 +448,9 @@ object AutomationCodec {
         is Action.Dashcam -> linkedMapOf("type" to "dashcam", "command" to a.command.id)
         is Action.LaunchApp -> linkedMapOf("type" to "launch_app", "package" to a.packageName)
         is Action.CarLinkEvent -> linkedMapOf<String, Any?>("type" to "carlink_event", "event" to a.event).apply { a.message?.let { put("message", it) } }
+        is Action.Speak -> linkedMapOf("type" to "speak", "text" to a.text)
+        is Action.Sentry -> linkedMapOf("type" to "sentry", "on" to a.on)
+        is Action.NavigateCharger -> linkedMapOf("type" to "navigate_charger", "radiusKm" to a.radiusKm)
+        is Action.AppTheme -> linkedMapOf("type" to "app_theme", "theme" to a.theme.id)
     }
 }

@@ -82,6 +82,9 @@ fun kadranDataFrom(state: VehicleState, nav: NavSummary, clock: String, date: St
         state, nav.instruction, nav.then, nav.eta, nav.remainingKm, nav.remainingMin, nav.speedLimit, nav.cameraAheadM, clock, date,
     )
 
+/** `@glow`: tema vurgusunun parıltı saydamlığı (HMI Kit `--glow-tint` ≈ 0.28). */
+private const val KADRAN_GLOW_ALPHA = 0.28f
+
 /** Bağımsız 1920×720 tuval (Atölye önizlemesi ve galeri kartları). */
 @Composable
 fun KadranView(
@@ -106,6 +109,10 @@ private class Ctx(val spec: KadranSpec, val p: ApplePalette, val data: KadranDat
 
     fun builtin(name: String): Long? = when (name) {
         "accent", "blue" -> p.blue
+        "accent2" -> p.indigo
+        "glow" -> p.blue.copy(alpha = KADRAN_GLOW_ALPHA)
+        "canvas" -> p.background
+        "material" -> p.material
         "label" -> p.label
         "secondary" -> p.secondaryLabel
         "tertiary" -> p.tertiaryLabel

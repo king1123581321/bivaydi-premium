@@ -1,5 +1,6 @@
 package com.bivaydi.premium.split
 
+import com.bivaydi.premium.core.ui.screenEnter
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.border
@@ -248,7 +249,8 @@ fun SplitScreenHost(
                         PaneFrame(
                             id = id, pane = pane, controller = controller, catalog = catalog, axis = axis,
                             landscape = landscape, reveal = reveal.value, content = content,
-                            modifier = Modifier.layoutId(SplitSlot.Pane),
+                            // Yeni ekran: HMI Kit yayıyla (0.94 → 1 + soluklaşma); sürüşte yalnız kısa soluklaşma.
+                            modifier = Modifier.layoutId(SplitSlot.Pane).screenEnter(),
                         )
                     }
                 }

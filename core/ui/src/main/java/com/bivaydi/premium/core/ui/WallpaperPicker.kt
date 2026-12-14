@@ -34,7 +34,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,44 +54,74 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * "Duvar kâğıdı" seçici (Ana ekranı düzenle → Görünüm): 16:9 büyük küçük resimler (yatay kaydırma, adı altında,
- * seçilide mavi halka + onay), basınca yayla küçülme; altında "Otomatik gece/gündüz" anahtarı.
+ * "Duvar kâğıdı" seçici (Ana ekranı düzenle → Görünüm): koleksiyon seçimi ("Özgün" · "HMI Kit"), 16:9 büyük küçük
+ * resimler (yatay kaydırma, adı altında, seçilide mavi halka + onay), basınca yayla küçülme; altında "Otomatik
+ * gece/gündüz" anahtarı ve tema satırı. HMI Kit gündüz/gece çiftleri tek küçük resimdir: arayüzün tonuna uyan üye
+ * gösterilir, otomatik eş seçimi öbürünü getirir. [footer] = ekrandaki duvar kâğıdına bağlı ek satır (ör. önerilen kadran).
  * Yazılar: 17sp satır başlığı, 14sp ad/açıklama (diyalogla aynı kademeler).
  */
 @Composable
-fun WallpaperPicker(p: ApplePalette, modifier: Modifier = Modifier) {
+fun WallpaperPicker(
+    p: ApplePalette,
+    modifier: Modifier = Modifier,
+    footer: @Composable (shown: WallpaperInfo?) -> Unit = {},
+) {
     val store = rememberWallpaperStore()
     val selected by store.selected.collectAsState()
     val auto by store.autoDayNight.collectAsState()
     val catalog = store.catalog
-    val entries: List<WallpaperInfo?> = remember(catalog) { listOf<WallpaperInfo?>(null) + catalog.items }
     val widthPx = with(LocalDensity.current) { WallpaperTokens.ThumbWidth.roundToPx() }
     DisposableEffect(Unit) { onDispose { store.releaseThumbnails() } }
     val shown = catalog.effective(selected, auto, p.dark)
+    val collections = catalog.collections
+    var collection by rememberSaveable {
+        mutableStateOf(catalog.info(selected)?.collection ?: collections.firstOrNull() ?: WallpaperInfo.ORIGINAL)
+    }
+    val entries: List<WallpaperInfo?> = remember(catalog, collection, p.dark) {
+        val items = catalog.pickerItems(collection, p.dark)
+        if (collection == WallpaperInfo.ORIGINAL) listOf<WallpaperInfo?>(null) + items else items
+    }
 
     CompositionLocalProvider(LocalApplePalette provides p) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Duvar kâğıdı", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.weight(1f))
                 // Otomatik eş devredeyse ekranda olan açıkça yazılır (seçilen küçük resim ile ekran farklı olabilir).
-                if (shown != null && shown.id != selected) {
+                if (shown != null && shown.id != selected && shown.collection == WallpaperInfo.ORIGINAL) {
                     Text(
                         (if (p.dark) "Gece eşi: " else "Gündüz eşi: ") + shown.name,
                         style = textStyle(WallpaperTokens.LabelText, FontWeight.Medium, p.secondaryLabel), maxLines = 1,
                     )
                 }
             }
-            val start = entries.indexOfFirst { (it?.id ?: WallpaperStore.NONE) == selected }.coerceAtLeast(0)
-            val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0))
-            LazyRow(
-                state = listState,
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(WallpaperTokens.ThumbGap),
-            ) {
-                items(entries, key = { it?.id ?: WallpaperStore.NONE }) { w ->
-                    val id = w?.id ?: WallpaperStore.NONE
-                    WallpaperThumb(p, w, selected == id, widthPx, store) { store.select(id) }
+            if (collections.size > 1) {
+                CupertinoSegmented(
+                    options = collections,
+                    selected = collections.indexOf(collection).coerceAtLeast(0),
+                    onSelect = { i -> collections.getOrNull(i)?.let { collection = it } },
+                )
+            }
+            key(collection) {
+                val start = entries.indexOfFirst { w -> if (w == null) selected == WallpaperStore.NONE else catalog.isSelected(w, selected) }
+                    .coerceAtLeast(0)
+                val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0))
+                LazyRow(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(WallpaperTokens.ThumbGap),
+                ) {
+                    items(entries, key = { it?.id ?: WallpaperStore.NONE }) { w ->
+                        val id = w?.id ?: WallpaperStore.NONE
+                        val isSel = if (w == null) selected == WallpaperStore.NONE else catalog.isSelected(w, selected)
+                        WallpaperThumb(p, w, isSel, widthPx, store) { store.select(id) }
+                    }
                 }
+            }
+            if (collection != WallpaperInfo.ORIGINAL) {
+                Text(
+                    "Her tema bir gündüz ve gece çiftidir; görünüm değişince eşine yumuşakça geçer.",
+                    style = textStyle(WallpaperTokens.LabelText, FontWeight.Medium, p.secondaryLabel), maxLines = 2,
+                )
             }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = TouchTarget).appleMaterial(p, 22.dp)
@@ -106,6 +140,7 @@ fun WallpaperPicker(p: ApplePalette, modifier: Modifier = Modifier) {
                 CupertinoSwitch(auto, store::setAutoDayNight)
             }
             ThemeFollowRow(p, store, shown)
+            footer(shown)
         }
     }
 }
@@ -188,7 +223,8 @@ private fun WallpaperThumb(
             }
         }
         Text(
-            info?.name ?: "Düz",
+            // Çiftli koleksiyonda ad eksiz ("Satürn Halkaları"): küçük resim çiftin tamamını temsil eder.
+            (if (info != null && info.collection != WallpaperInfo.ORIGINAL) info.baseName else info?.name) ?: "Düz",
             style = textStyle(
                 WallpaperTokens.LabelText,
                 if (selected) FontWeight.SemiBold else FontWeight.Medium,

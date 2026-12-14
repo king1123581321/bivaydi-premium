@@ -12,8 +12,8 @@ import kotlin.math.pow
 val LocalMapFrameReporter = staticCompositionLocalOf<((source: String, ready: Boolean) -> Unit)?> { null }
 
 /**
- * "Kadran rengi duvar kâğıdını izlesin": gösterge paleti (projeksiyon tasarımları + BYD penceresi kapsülleri)
- * seçili duvar kâğıdının koyu/açık tonunu ve `wallpapers.json` vurgu rengini ([WallpaperInfo.accent]) alır.
+ * "Kadran temayı izlesin": gösterge paleti (projeksiyon tasarımları, Kadran Atölyesi, BYD penceresi kapsülleri)
+ * seçili duvar kâğıdının koyu/açık tonunu ve temasını ([WallpaperTheme]) alır.
  * Yalnız arayüz; araca (ortam ışığı dahil) hiçbir komut gönderilmez. Saf fonksiyonlar, birim testli.
  */
 object ClusterTheme {
@@ -58,9 +58,10 @@ object ClusterTheme {
     }
 
     /**
-     * Gösterge paleti. [follow] kapalıysa ya da duvar kâğıdı yoksa ("Düz") [base] aynen döner.
-     * Açıksa koyu/açık duvar kâğıdından, birincil vurgu ([ApplePalette.blue]) duvar kâğıdının vurgusundan gelir;
-     * anlam renkleri (yeşil/turuncu/kırmızı) değişmez.
+     * Gösterge paleti ("Kadran temayı izlesin"). [follow] kapalıysa ya da duvar kâğıdı yoksa ("Düz") [base] aynen döner.
+     * Açıksa ton (koyu/açık) duvar kâğıdından; vurgu, ikincil vurgu, kart/cam tonu, ince ayraç ve ikincil yazı kontrastı
+     * seçili temadan ([WallpaperTheme.themedPalette], ≥ 7:1 yazı). Anlam renkleri (yeşil/turuncu/kırmızı) değişmez.
+     * Hazır tasarımlar ve Kadran Atölyesi'nin `@accent`, `@accent2`, `@surface`… adlı renkleri bu paletten çözülür.
      */
     fun palette(base: ApplePalette, wallpaper: WallpaperInfo?, follow: Boolean): ApplePalette {
         if (!follow || wallpaper == null) return base
@@ -69,6 +70,12 @@ object ClusterTheme {
             wallpaper.dark -> ApplePalette.Dark
             else -> ApplePalette.Light
         }
-        return tone.copy(blue = readableAccent(wallpaper.accent, wallpaper.dark))
+        return WallpaperTheme.themedPalette(tone, wallpaper, follow = true)
     }
+
+    /** Palet bir tema vurgusu taşıyor mu (varsayılan sistem mavisi değil): sabit renkli kadranlar buna göre boyanır. */
+    fun hasThemeAccent(p: ApplePalette): Boolean = p.blue != ApplePalette.Dark.blue && p.blue != ApplePalette.Light.blue
+
+    /** İkincil vurgu temadan mı geliyor (varsayılan indigo değil). */
+    fun hasThemeAccent2(p: ApplePalette): Boolean = p.indigo != ApplePalette.Dark.indigo && p.indigo != ApplePalette.Light.indigo
 }

@@ -1,10 +1,18 @@
 package com.bivaydi.premium.automation
 
 import android.app.Application
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
@@ -21,6 +29,7 @@ import com.bivaydi.premium.core.vehicle.automation.AutomationSignals
 import com.bivaydi.premium.core.vehicle.automation.AutomationStore
 import com.bivaydi.premium.core.vehicle.automation.AutomationText
 import com.bivaydi.premium.core.vehicle.automation.DecelEstimator
+import com.bivaydi.premium.core.vehicle.automation.DriveTimer
 import com.bivaydi.premium.core.vehicle.automation.GradeEstimator
 import com.bivaydi.premium.core.vehicle.automation.MediaKey
 import com.bivaydi.premium.core.vehicle.automation.MediaKeyClassifier
@@ -59,6 +68,9 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
     private val decel = DecelEstimator()
     private val grade = GradeEstimator()
     private val keys = MediaKeyClassifier()
+    private val driveTimer = DriveTimer()
+    /** Kesintisiz sürüş süresi (dk); sinyal döngüsü günceller. */
+    @Volatile private var driveMinutes: Double? = null
     private val actions by lazy { AutomationActions(app, c, this) }
 
     /** Dış sıcaklık (°C): kökteki hava durumu (Open-Meteo) günceller; yoksa koşul sağlanmaz. */
@@ -86,6 +98,8 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
                 lock.withLock { engine.retain(flows) }
                 syncBootReceiver(flows)
                 syncLauncherShortcuts(flows)
+                syncBluetooth(engine.listensBluetooth(flows))
+                syncWifi(engine.listensWifi(flows))
             }
         }
         c.scope.launch { signalLoop() }
@@ -126,6 +140,7 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
                 decelV = decel.onSample(g.timeMs, g.speedKmh.toDouble())
                 grade.onSample(g.latitude, g.longitude, g.altitudeM, g.speedKmh, g.accuracyM)
             } else if (g == null) decel.reset()
+            driveMinutes = driveTimer.onSample(now, g?.takeIf { (st.gpsFixAgeMs ?: Long.MAX_VALUE) < 5_000 }?.speedKmh?.toDouble())
             val s = signalsOf(st, now, decelV)
             lastSignals = s
             // Araç açılışı: doğrulanmış kaynaktan ACC kapalı → açık geçişi.
@@ -150,6 +165,9 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
         return AutomationSignals.fromVehicle(
             st, now, t.toLocalDate().toEpochDay(), t.dayOfWeek.value, t.hour * 60 + t.minute,
             outsideTempC = outsideTempC, gradePct = grade.grade, decelMs2 = decelV,
+            // Yağış: hava durumu önbelleğinden (15 dk dilim); veri 2 saatten eskiyse yok → tetik çalışmaz.
+            precipMmH = runCatching { com.bivaydi.premium.feature.launcher.weather.WeatherRepository.precipNowMmH(now) }.getOrNull(),
+            driveMin = driveMinutes,
         )
     }
 
@@ -236,6 +254,91 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
         MediaKey.NEXT -> com.bivaydi.premium.feature.media.NowPlaying.next()
         MediaKey.PREVIOUS -> com.bivaydi.premium.feature.media.NowPlaying.previous()
         MediaKey.PLAY_PAUSE -> com.bivaydi.premium.feature.media.NowPlaying.playPause()
+    }
+
+    // ---- Bluetooth / Wi-Fi (yalnız OKUMA: sistem yayınları; yalnız dinleyen etkin akış varken kayıtlı)
+
+    private var btReceiver: BroadcastReceiver? = null
+
+    private fun syncBluetooth(need: Boolean) {
+        val cur = btReceiver
+        if (need && cur == null) {
+            val r = object : BroadcastReceiver() {
+                @android.annotation.SuppressLint("MissingPermission")
+                override fun onReceive(context: Context, intent: Intent) {
+                    val connected = when (intent.action) {
+                        BluetoothDevice.ACTION_ACL_CONNECTED -> true
+                        BluetoothDevice.ACTION_ACL_DISCONNECTED -> false
+                        else -> return
+                    }
+                    @Suppress("DEPRECATION")
+                    val dev: BluetoothDevice? = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    // API 31: ad/adres BLUETOOTH_CONNECT ister; izin yoksa null (süzgeçsiz akışlar yine çalışır).
+                    val name = runCatching { dev?.name }.getOrNull()
+                    val address = runCatching { dev?.address }.getOrNull()
+                    c.scope.launch { dispatch(AutomationEvent.BluetoothChanged(connected, name, address)) }
+                }
+            }
+            val ok = runCatching {
+                app.registerReceiver(r, IntentFilter().apply {
+                    addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                    addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                })
+            }.isSuccess
+            if (ok) btReceiver = r else Log.w(TAG, "Bluetooth alıcısı kaydedilemedi")
+        } else if (!need && cur != null) {
+            runCatching { app.unregisterReceiver(cur) }
+            btReceiver = null
+        }
+    }
+
+    private var wifiCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var wifiSsid: String? = null
+    @Volatile private var wifiUp: Boolean? = null
+
+    @Suppress("DEPRECATION")
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun currentSsid(): String? = runCatching {
+        // targetSdk 31: WifiManager.connectionInfo konum izni + açık konumla SSID verir; yoksa "<unknown ssid>".
+        AutomationEngine.cleanSsid(app.applicationContext.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid)
+    }.getOrNull()
+
+    private fun syncWifi(need: Boolean) {
+        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return
+        val cur = wifiCallback
+        if (need && cur == null) {
+            // Taban çizgisi: kayıt anındaki durum olay sayılmaz (açılışta zaten bağlıyken "bağlanınca" çalışmasın).
+            wifiUp = runCatching { cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }.getOrDefault(false)
+            if (wifiUp == true) wifiSsid = currentSsid()
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    c.scope.launch {
+                        delay(1_500)  // SSID otursun
+                        val ssid = currentSsid()
+                        val was = wifiUp
+                        wifiUp = true
+                        if (ssid != null) wifiSsid = ssid
+                        if (was == false) dispatch(AutomationEvent.WifiChanged(true, ssid))
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    c.scope.launch {
+                        val was = wifiUp
+                        wifiUp = false
+                        if (was == true) dispatch(AutomationEvent.WifiChanged(false, wifiSsid))
+                    }
+                }
+            }
+            val ok = runCatching {
+                cm.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), cb)
+            }.isSuccess
+            if (ok) wifiCallback = cb else Log.w(TAG, "Wi-Fi geri çağrısı kaydedilemedi")
+        } else if (!need && cur != null) {
+            runCatching { cm.unregisterNetworkCallback(cur) }
+            wifiCallback = null
+            wifiUp = null
+        }
     }
 
     // ---- açılış alıcısı ve başlatıcı kısayolları

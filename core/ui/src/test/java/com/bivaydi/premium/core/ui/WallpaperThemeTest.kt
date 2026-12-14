@@ -52,12 +52,13 @@ class WallpaperThemeTest {
         assertEquals(ApplePalette.Dark.blue, WallpaperTheme.safeAccent(Color(0xFF30D158), true, ApplePalette.Dark.blue))
     }
 
-    /** Gerçek katalog: 20 duvar kâğıdının hepsinde tema var, vurgular anlam renklerinden ayrık. */
+    /** Gerçek katalog: 70 duvar kâğıdının hepsinde tema ve kategori var, vurgular anlam renklerinden ayrık. */
     @Test fun bundledThemesAreComplete() {
         val dir = listOf(File("src/main/assets/wallpapers"), File("core/ui/src/main/assets/wallpapers")).firstOrNull { it.isDirectory }
         assertNotNull(dir)
         val cat = WallpaperCatalog.parse(File(dir, "wallpapers.json").readText())
-        assertEquals(20, cat.items.size)
+        assertEquals(70, cat.items.size)
+        cat.items.forEach { w -> assertTrue("${w.id} kategorisi (${w.style}) bilinmiyor", w.style in WallpaperInfo.STYLES) }
         cat.items.forEach { w ->
             assertNotNull("${w.id} teması yok", w.theme)
             val t = w.theme!!

@@ -235,7 +235,7 @@ fun ClusterHudControlScreen(
                 GroupedRow("Kare hızı", trailing = {
                     CupertinoSegmented(listOf("30 FPS", "60 FPS"), if (fps >= 60) 1 else 0, { settings.setProjectionFps(if (it == 1) 60 else 30) })
                 })
-                GroupedRow("Kadran rengi duvar kâğıdını izlesin", subtitle = "Koyu/açık ton ve vurgu rengi duvar kâğıdından · yalnız ekran",
+                GroupedRow("Kadran temayı izlesin", subtitle = "Ton, vurgu, kart ve cam rengi seçili temadan · yalnız ekran",
                     divider = false, trailing = { CupertinoSwitch(followWallpaper, settings::setClusterFollowWallpaper) })
             }
             GroupedSection(

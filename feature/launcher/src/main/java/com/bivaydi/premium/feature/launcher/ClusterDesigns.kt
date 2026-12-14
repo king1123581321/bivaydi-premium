@@ -76,8 +76,10 @@ fun ClusterDesignView(
     mapSlot: MapSlot,
     modifier: Modifier = Modifier,
 ) {
+    // "Kadran temayı izlesin": kokpit tasarımları da temanın vurgularını alır (palet zaten temalıysa).
+    val cockpitColors = androidx.compose.runtime.remember(palette) { CockpitColors.from(palette) }
     val bg = when {
-        design.cockpit -> Brush.verticalGradient(listOf(Cockpit.Bg, Cockpit.Bg))
+        design.cockpit -> Brush.verticalGradient(listOf(cockpitColors.Bg, cockpitColors.Bg))
         palette.dark -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
         else -> Brush.verticalGradient(listOf(Color(0xFFF5F6F8), Color(0xFFE4E7EC)))
     }
@@ -92,7 +94,9 @@ fun ClusterDesignView(
                 ClusterDesign.FOCUS -> FocusDesign(palette, state, nav)
                 ClusterDesign.FULL_MAP -> FullMapDesign(palette, state, nav, mapSlot)
                 ClusterDesign.WORKSHOP -> WorkshopClusterDesign(palette, state, nav, mapSlot)
-                else -> CockpitClusterDesign(design, cockpit ?: CockpitTelemetry.Empty)
+                else -> androidx.compose.runtime.CompositionLocalProvider(LocalCockpitColors provides cockpitColors) {
+                    CockpitClusterDesign(design, cockpit ?: CockpitTelemetry.Empty)
+                }
             }
         }
     }

@@ -46,7 +46,21 @@ data class WallpaperInfo(
     val accent: Color,
     /** Bu duvar kâğıdının uygulama teması (`theme`); yoksa [WallpaperTheme.derive] vurgudan türetir. */
     val theme: WallpaperTheme? = null,
-)
+    /** Seçicideki koleksiyon (`collection`; yoksa [ORIGINAL]). "HMI Kit" gündüz/gece çiftleri tek küçük resimle gösterilir. */
+    val collection: String = ORIGINAL,
+    /** Tema kategorisi (`style`: [STYLES]); önerilen kadran tasarımı buna göre seçilir (yalnız öneri). */
+    val style: String? = null,
+) {
+    /** Çift adlarındaki " · Gece/Gündüz" eki olmadan ad (koleksiyon küçük resmi). */
+    val baseName: String get() = name.substringBefore(" · ")
+
+    companion object {
+        const val ORIGINAL = "Özgün"
+        const val HMI_KIT = "HMI Kit"
+        /** Tanınan tema kategorileri (uzay, doğa, teknoloji, soyut). */
+        val STYLES = listOf("space", "nature", "tech", "abstract")
+    }
+}
 
 /**
  * Duvar kâğıdına özel tema (`wallpapers.json` → `theme`). "Tema duvar kâğıdını izlesin" açıkken (varsayılan) uygulama
@@ -69,6 +83,8 @@ data class WallpaperTheme(
     val contrast: Float,
     /** Önerilen tuş stili kimliği ([ButtonStyle.id]); yalnız öneri, kendiliğinden uygulanmaz. */
     val buttonStyle: String?,
+    /** İnce ayraç/kenar saydamlığı (`hairline`, HMI Kit `--border-hairline`); null → paletin varsayılanı. */
+    val hairline: Float? = null,
 ) {
     companion object {
         /** `theme` alanı olmayan (eski) girdiler: vurgudan sade bir tema. */
@@ -94,6 +110,8 @@ data class WallpaperTheme(
                 contrast = o.optDouble("contrast", 0.0).toFloat().takeIf { it.isFinite() }
                     ?.coerceIn(tok.ThemeContrastMin, tok.ThemeContrastMax) ?: 0f,
                 buttonStyle = o.optString("buttonStyle", "").ifBlank { null },
+                hairline = o.optDouble("hairline", Double.NaN).toFloat().takeIf { it.isFinite() }
+                    ?.coerceIn(tok.ThemeHairlineMin, tok.ThemeHairlineMax),
             )
         }
 
@@ -131,17 +149,30 @@ data class WallpaperTheme(
          */
         fun themedPalette(base: ApplePalette, info: WallpaperInfo?, follow: Boolean): ApplePalette {
             if (!follow || info == null) return base
+            val tok = WallpaperTokens
             val t = info.theme ?: derive(info.accent, info.dark)
             val c = t.contrast
             val secondary = if (c >= 0f) mix(base.secondaryLabel, base.label, c) else mix(base.secondaryLabel, base.background, -c)
-            return base.copy(
+            // Gündüz: cam ve kart güneşte okunur kalsın (en az ThemeLightGlassMinAlpha / ThemeLightCardMinAlpha opak).
+            val surface = mix(base.surface, t.cardTint, t.cardTintAmount).let {
+                val a = minOf(it.alpha, t.cardOpacity)
+                it.copy(alpha = if (base.dark) a else maxOf(a, tok.ThemeLightCardMinAlpha))
+            }
+            val material = mix(base.material, t.glassTint, t.glassTintAmount).let {
+                if (base.dark) it else it.copy(alpha = maxOf(it.alpha, tok.ThemeLightGlassMinAlpha))
+            }
+            val hair = t.hairline?.let { a -> (if (base.dark) Color.White else Color.Black).copy(alpha = a) }
+            val themed = base.copy(
                 blue = safeAccent(t.accent, base.dark, base.blue),
                 indigo = safeAccent(t.accent2, base.dark, base.indigo),
                 secondaryLabel = secondary,
-                surface = mix(base.surface, t.cardTint, t.cardTintAmount).let { it.copy(alpha = minOf(it.alpha, t.cardOpacity)) },
+                surface = surface,
                 surfaceElevated = mix(base.surfaceElevated, t.cardTint, t.cardTintAmount * 0.8f),
-                material = mix(base.material, t.glassTint, t.glassTintAmount),
+                material = material,
+                separator = hair ?: base.separator,
+                border = hair ?: base.border,
             )
+            return ThemeContrast.enforce(themed)
         }
     }
 }
@@ -151,6 +182,23 @@ data class WallpaperCatalog(val items: List<WallpaperInfo>, val defaultDark: Str
     private val byId = items.associateBy { it.id }
 
     fun info(id: String?): WallpaperInfo? = id?.let(byId::get)
+
+    /** Koleksiyonlar, katalogdaki ilk görünme sırasıyla ("Özgün", "HMI Kit"). */
+    val collections: List<String> = items.map { it.collection }.distinct()
+
+    /**
+     * Seçicide [collection] için gösterilecek küçük resimler. Gündüz/gece çiftli koleksiyonlarda ([WallpaperInfo.HMI_KIT])
+     * her çiftten yalnız arayüzün tonuna uyan üye ([darkUi]) gösterilir; otomatik eş seçimi zaten öbürünü getirir.
+     */
+    fun pickerItems(collection: String, darkUi: Boolean): List<WallpaperInfo> {
+        val inCol = items.filter { it.collection == collection }
+        if (collection == WallpaperInfo.ORIGINAL) return inCol
+        return inCol.filter { w -> w.dark == darkUi || info(w.pair)?.takeIf { it.collection == collection } == null }
+    }
+
+    /** [selectedId] bu küçük resim mi (ya da onun gece/gündüz eşi mi): koleksiyonda çift tek resimdir. */
+    fun isSelected(item: WallpaperInfo, selectedId: String): Boolean =
+        item.id == selectedId || (item.collection != WallpaperInfo.ORIGINAL && item.pair == selectedId)
 
     /**
      * Ekranda gösterilecek duvar kâğıdı. [selectedId] = [WallpaperStore.NONE] → yok (düz OLED zemin).
@@ -179,6 +227,8 @@ data class WallpaperCatalog(val items: List<WallpaperInfo>, val defaultDark: Str
                     dark = o.optBoolean("dark", true),
                     pair = o.optString("pair", "").ifBlank { null },
                     accent = parseHex(o.optString("accent", "")) ?: Color(0xFF0A84FF),
+                    collection = o.optString("collection", "").ifBlank { WallpaperInfo.ORIGINAL },
+                    style = o.optString("style", "").ifBlank { null },
                 ).let { w -> w.copy(theme = WallpaperTheme.parse(o.optJSONObject("theme"), w.accent, w.dark)) }
             }
             val firstDark = list.firstOrNull { it.dark }?.id ?: list.firstOrNull()?.id ?: ""
@@ -381,14 +431,16 @@ fun rememberWallpaper(palette: ApplePalette = LocalApplePalette.current): Wallpa
 
 /**
  * Uygulama genelindeki palet: "Tema duvar kâğıdını izlesin" açıksa seçili duvar kâğıdının temasıyla ([WallpaperTheme.themedPalette]),
- * değilse [base]. Kökte bir kez çağrılır; anlam renkleri değişmez.
+ * değilse [base]. Kökte bir kez çağrılır; anlam renkleri değişmez. Renkler [Motion.theme] ile hedefe akar.
  */
 @Composable
 fun rememberThemedPalette(base: ApplePalette): ApplePalette {
     val store = rememberWallpaperStore()
     val follow by store.followTheme.collectAsState()
     val info = rememberWallpaper(base)
-    return remember(base, info, follow) { WallpaperTheme.themedPalette(base, info, follow) }
+    val target = remember(base, info, follow) { WallpaperTheme.themedPalette(base, info, follow) }
+    // Tema / gece↔gündüz değişimi 1200 ms'lik yumuşak renk geçişiyle (Motion.theme).
+    return animatePalette(target)
 }
 
 /**

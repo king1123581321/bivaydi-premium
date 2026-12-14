@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +61,11 @@ import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.PillButton
 import com.bivaydi.premium.core.ui.RoundIconButton
 import com.bivaydi.premium.core.ui.SecondaryTouchTarget
+import com.bivaydi.premium.core.ui.GlassLevel
+import com.bivaydi.premium.core.ui.Radius
+import com.bivaydi.premium.core.ui.Space
 import com.bivaydi.premium.core.ui.appleMaterial
+import com.bivaydi.premium.core.ui.glass
 import com.bivaydi.premium.core.ui.textStyle
 import com.bivaydi.premium.core.vehicle.automation.Action
 import com.bivaydi.premium.core.vehicle.automation.AutomationCodec
@@ -81,6 +86,7 @@ import com.bivaydi.premium.core.vehicle.automation.Press
 import com.bivaydi.premium.core.vehicle.automation.Shortcut
 import com.bivaydi.premium.core.vehicle.automation.Signal
 import com.bivaydi.premium.core.vehicle.automation.StartupSource
+import com.bivaydi.premium.core.vehicle.automation.ThemeChoice
 import com.bivaydi.premium.core.vehicle.automation.Tone
 import com.bivaydi.premium.core.vehicle.automation.Trigger
 import com.bivaydi.premium.core.vehicle.model.Gear
@@ -101,6 +107,7 @@ private val ROUTES = listOf(
     "home" to "Ana ekran", "navigation" to "Harita", "ar" to "AR Nav", "media" to "Medya", "iptv" to "TV",
     "cluster" to "Kadran", "carplay" to "CarPlay", "vehicle" to "Araç", "telemetry" to "Sürüş ve enerji",
     "sentry" to "Nöbetçi", "hud" to "Gösterge ve HUD", "browser" to "Tarayıcı", "automations" to "Otomasyonlar",
+    "weather" to "Hava",
 )
 private fun routeLabel(id: String): String = ROUTES.firstOrNull { it.first == id }?.second ?: id
 
@@ -290,6 +297,8 @@ private val TRIGGER_NEW: List<NewItem<Trigger>> = listOf(
     "Vites" to { Trigger.GearChange(Gear.P) },
     "Eşik" to { Trigger.Threshold(Signal.SPEED_KMH, 100.0, Direction.UP) },
     "Direksiyon tuşu" to { Trigger.MediaKeyPress(MediaKey.NEXT, Press.LONG) },
+    "Bluetooth cihazı (telefon)" to { Trigger.Bluetooth(connected = true) },
+    "Wi-Fi ağı" to { Trigger.Wifi(connected = true) },
 )
 private val CONDITION_NEW: List<NewItem<Condition>> = listOf(
     "Pil" to { Condition.Range(Signal.SOC_PCT, min = 20.0) },
@@ -312,6 +321,10 @@ private val ACTION_NEW: List<NewItem<Action>> = listOf(
     "Dashcam" to { Action.Dashcam(DashcamCommand.MARK) },
     "Uygulama başlat" to { Action.LaunchApp("com.spotify.music") },
     "CarLink olayı" to { Action.CarLinkEvent("otomasyon", null) },
+    "Sesli oku" to { Action.Speak("Merhaba") },
+    "Nöbetçi" to { Action.Sentry(on = true) },
+    "Yakın şarj istasyonu" to { Action.NavigateCharger(15) },
+    "Uygulama teması" to { Action.AppTheme(ThemeChoice.NIGHT) },
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -501,7 +514,14 @@ private fun TriggerEditor(runner: AutomationRunner, t: Trigger, set: (Trigger) -
                 NumField("Eşik", t.value, t.signal.unit) { it?.let { v -> set(t.copy(value = v.coerceIn(t.signal.min, t.signal.max))) } }
             }
             Choice("Yön", Direction.entries, t.direction, { it.label }) { set(t.copy(direction = it)) }
+            NumField("Süre (isteğe bağlı)", t.holdSec.takeIf { it > 0 }?.toDouble(), "sn") { v ->
+                set(t.copy(holdSec = (v ?: 0.0).toInt().coerceIn(0, AutomationCodec.MAX_HOLD_SEC)))
+            }
+            if (t.holdSec > 0) Hint("Değer ${t.holdSec} sn kesintisiz eşiğin öbür yanında kalınca çalışır.")
             if (t.signal == Signal.DECEL_MS2) Hint("Sert fren ≈ 4–6 m/s² (GPS hızından).")
+            if (t.signal == Signal.PRECIP_MMH) Hint("Hava durumundan (Open-Meteo, 15 dk tahmin). 0,3 mm/sa ≈ çiseleme başlangıcı.")
+            if (t.signal == Signal.DRIVE_MIN) Hint("Kesintisiz sürüş: 10 dk durunca sayaç sıfırlanır.")
+            if (t.signal == Signal.SUN_ELEV_DEG) Hint("Konum ve saatten hesaplanır: −0,8° aşağı inince = gün batımı, yukarı geçince = gün doğumu.")
             if (t.signal == Signal.GRADE_PCT) Hint("GPS rakımından yaklaşık; ±%2 sapabilir.")
         }
         is Trigger.MediaKeyPress -> {
@@ -509,6 +529,35 @@ private fun TriggerEditor(runner: AutomationRunner, t: Trigger, set: (Trigger) -
             Choice("Basış", Press.entries, t.press, { it.label }) { set(t.copy(press = it)) }
             Hint("Yalnız bivaydi ön plandayken ve DiLink tuşu uygulamaya iletiyorsa çalışır.")
         }
+        is Trigger.Bluetooth -> {
+            Choice("Olay", listOf(true, false), t.connected, { if (it) "Bağlanınca" else "Ayrılınca" }) { set(t.copy(connected = it)) }
+            TextFieldRow("Cihaz", t.device.orEmpty(), "Boş = herhangi bir cihaz (ör. iPhone'um)") { set(t.copy(device = it.trim().take(64).ifEmpty { null })) }
+            BluetoothPermissionRow()
+            Hint("Telefon aracın Bluetooth'una bağlanınca/ayrılınca. Cihaz adı ya da MAC tam yazılır. Yalnız okuma: kilit/klima gibi araç komutları desteklenmez.")
+        }
+        is Trigger.Wifi -> {
+            Choice("Olay", listOf(true, false), t.connected, { if (it) "Bağlanınca" else "Bağlantı kopunca" }) { set(t.copy(connected = it)) }
+            TextFieldRow("Ağ adı (SSID)", t.ssid.orEmpty(), "Boş = herhangi bir ağ") { set(t.copy(ssid = it.trim().take(32).ifEmpty { null })) }
+            Hint("Ağ adını okumak için konum izni ve açık konum gerekir. Uygulama açıldığında zaten bağlıysa tetiklenmez.")
+        }
+    }
+}
+
+/** API 31+: "Yakındaki cihazlar" (BLUETOOTH_CONNECT) izni yoksa izin düğmesi. */
+@Composable
+private fun BluetoothPermissionRow() {
+    if (android.os.Build.VERSION.SDK_INT < 31) return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun granted() = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.BLUETOOTH_CONNECT) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    var ok by remember { mutableStateOf(granted()) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok = it || granted() }
+    if (ok) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hint("Bluetooth olaylarını almak için \"Yakındaki cihazlar\" izni gerekli.")
+        PillButton("İzin ver", { launcher.launch(android.Manifest.permission.BLUETOOTH_CONNECT) }, primary = true)
     }
 }
 
@@ -525,6 +574,7 @@ private fun ConditionEditor(runner: AutomationRunner, c: Condition, set: (Condit
         is Condition.TimeRange -> {
             TimeFieldRow("Başlangıç", c.fromMin) { set(c.copy(fromMin = it)) }
             TimeFieldRow("Bitiş", c.toMin) { set(c.copy(toMin = it)) }
+            DaysPicker(c.days) { set(c.copy(days = it)) }
         }
         is Condition.Location -> {
             PlaceEditor(runner, c.place) { set(c.copy(place = it)) }
@@ -600,6 +650,22 @@ private fun ActionEditor(a: Action, set: (Action) -> Unit) {
             TextFieldRow("Olay adı", a.event, "kucuk_harf") { set(a.copy(event = it.trim().lowercase())) }
             TextFieldRow("Mesaj", a.message.orEmpty(), "İsteğe bağlı") { set(a.copy(message = it.ifBlank { null })) }
             Hint("Yalnız CarLink açıkken gönderilir.")
+        }
+        is Action.Speak -> {
+            TextFieldRow("Metin", a.text, "Okunacak cümle", maxLines = 3) { set(a.copy(text = it.take(200))) }
+            Hint("Uygulamanın sesli yönlendirme sesiyle okunur (Ses kapalıysa okunmaz). Yer tutucular: {saat} {pil} {hiz} {sicaklik} {menzil}.")
+        }
+        is Action.Sentry -> {
+            Choice("Nöbetçi", listOf(true, false), a.on, { if (it) "Aç" else "Kapat" }) { set(a.copy(on = it)) }
+            Hint("Uygulamanın kendi darbe + dashcam izlemesi. Araca komut göndermez.")
+        }
+        is Action.NavigateCharger -> {
+            NumField("Arama yarıçapı", a.radiusKm.toDouble(), "km") { it?.let { v -> set(a.copy(radiusKm = v.toInt().coerceIn(1, 50))) } }
+            Hint("OpenStreetMap'teki en yakın şarj istasyonuna uygulama içi rota (GPS gerekli).")
+        }
+        is Action.AppTheme -> {
+            Choice("Tema", ThemeChoice.entries, a.theme, { it.label }) { set(a.copy(theme = it)) }
+            Hint("Yalnız uygulama teması değişir; ekran parlaklığına dokunulmaz.")
         }
     }
 }
@@ -679,6 +745,15 @@ private fun SummaryLine(label: String, text: String) {
 private fun TemplatesPage(onBack: () -> Unit, onPick: (AutomationFlow) -> Unit) {
     val p = LocalApplePalette.current
     InnerHeader("Şablonlar", onBack)
+    // "Telefonla yaklaşınca kilidi aç" gibi istekler araca yazma komutudur: şemada yok.
+    Row(
+        Modifier.padding(horizontal = 18.dp).fillMaxWidth()
+            .glass(p, Radius.Control, GlassLevel.Regular, tint = p.orange).padding(Space.S2),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.S1 + Space.Half),
+    ) {
+        Icon(Icons.Rounded.Lock, null, tint = p.orange, modifier = Modifier.size(24.dp))
+        Text(AutomationTemplates.VEHICLE_COMMAND_NOTE, style = textStyle(16.sp, FontWeight.Medium, p.label))
+    }
     GroupedSection(footer = "Şablon düzenleyicide açılır; kaydedene kadar çalışmaz.") {
         AutomationTemplates.all.forEachIndexed { i, t ->
             GroupedRow(t.title, t.subtitle, icon = Icons.Rounded.Bolt, iconTint = p.indigo, divider = i < AutomationTemplates.all.lastIndex,

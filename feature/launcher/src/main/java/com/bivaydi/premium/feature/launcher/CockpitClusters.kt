@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.bivaydi.premium.core.ui.ApplePalette
 import com.bivaydi.premium.core.ui.CarTokens
+import com.bivaydi.premium.core.ui.ClusterTheme
 import com.bivaydi.premium.core.ui.displayNumber
 import com.bivaydi.premium.core.ui.eyebrow
 import com.bivaydi.premium.core.ui.textStyle
@@ -75,6 +77,47 @@ internal object Cockpit {
     /** HUD zemini: saf OLED siyahı. */
     val HudBlack = Color(0xFF000000)
 }
+
+/**
+ * Kokpit kadranlarının (7 tasarım) renkleri. Varsayılan = [Cockpit] (spec). "Kadran temayı izlesin" açıkken
+ * [from] seçili temanın vurgusunu (etkileşim/güç yayları, dönüş kartı) ve ikincil vurgusunu (Retro neon) alır; kadran
+ * hep koyudur (OLED zemin), bu yüzden vurgular koyu zemine göre okunur yapılır. Anlam renkleri (yeşil şarj/rejen,
+ * turuncu uyarı, kırmızı sınır aşımı) ve yazılar değişmez.
+ */
+@androidx.compose.runtime.Immutable
+internal data class CockpitColors(
+    val Bg: Color = Cockpit.Bg,
+    val Card: Color = Cockpit.Card,
+    val Track: Color = Cockpit.Track,
+    val Text: Color = Cockpit.Text,
+    val Muted: Color = Cockpit.Muted,
+    val Blue: Color = Cockpit.Blue,
+    val Green: Color = Cockpit.Green,
+    val Amber: Color = Cockpit.Amber,
+    val Red: Color = Cockpit.Red,
+    val Cyan: Color = Cockpit.Cyan,
+    /** Nav-Centric dönüş kartı zemini (vurgu tonlu koyu kart). */
+    val NavCard: Color = Color(0xFF162032),
+) {
+    companion object {
+        val Default = CockpitColors()
+
+        fun from(p: ApplePalette): CockpitColors {
+            if (!ClusterTheme.hasThemeAccent(p)) return Default
+            val blue = ClusterTheme.readableAccent(p.blue, dark = true)
+            val cyan = if (ClusterTheme.hasThemeAccent2(p)) ClusterTheme.readableAccent(p.indigo, dark = true) else Cockpit.Cyan
+            return CockpitColors(
+                Card = lerp(Cockpit.Card, blue, 0.05f),
+                Track = lerp(Cockpit.Track, blue, 0.10f),
+                Blue = blue,
+                Cyan = cyan,
+                NavCard = lerp(Cockpit.Card, blue, 0.14f),
+            )
+        }
+    }
+}
+
+internal val LocalCockpitColors = androidx.compose.runtime.staticCompositionLocalOf { CockpitColors.Default }
 
 internal fun cockpitColor(t: Tone, normal: Color = Cockpit.Text, power: Color = Cockpit.Blue): Color = when (t) {
     Tone.NORMAL -> normal
@@ -129,10 +172,11 @@ private fun mono(size: TextUnit, color: Color, weight: FontWeight = FontWeight.B
 /** DEMO kaynağında açık işaret: değerler gizlenir, yalnız GPS hızı gerçektir. */
 @Composable
 private fun DesignScope.DemoMark(t: CockpitTelemetry, x: Int = 40, y: Int = 28) {
+    val cc = LocalCockpitColors.current
     if (!t.isDemo) return
     Text(
         "DEMO · ARAÇ VERİSİ YOK",
-        style = eyebrow(20.su, Cockpit.Amber), maxLines = 1,
+        style = eyebrow(20.su, cc.Amber), maxLines = 1,
         modifier = Modifier.at(x, y, 520, 34),
     )
 }
@@ -140,16 +184,18 @@ private fun DesignScope.DemoMark(t: CockpitTelemetry, x: Int = 40, y: Int = 28) 
 /** Yuvarlak hız sınırı rozeti (beyaz zemin, kırmızı halka). */
 @Composable
 private fun DesignScope.LimitBadge(limit: Int, sizeU: Int, over: Boolean) {
+    val cc = LocalCockpitColors.current
     Box(
         Modifier.size(sizeU.u).clip(CircleShape).background(Color.White)
-            .border((sizeU * 0.09f).u, if (over) Cockpit.Red else Color(0xFFE5242B), CircleShape),
+            .border((sizeU * 0.09f).u, if (over) cc.Red else Color(0xFFE5242B), CircleShape),
         contentAlignment = Alignment.Center,
     ) { Text("$limit", style = textStyle((sizeU * 0.38f).su, FontWeight.Bold, Color.Black), maxLines = 1) }
 }
 
 @Composable
 internal fun DesignScope.CockpitClusterDesign(design: ClusterDesign, t: CockpitTelemetry) {
-    Box(Modifier.at(0, 0, 1920, 720).background(Cockpit.Bg))
+    val cc = LocalCockpitColors.current
+    Box(Modifier.at(0, 0, 1920, 720).background(cc.Bg))
     when (design) {
         ClusterDesign.PRECISION_MINIMAL -> PrecisionMinimal(t)
         ClusterDesign.DUAL_CHRONO -> DualChrono(t)
@@ -167,25 +213,26 @@ internal fun DesignScope.CockpitClusterDesign(design: ClusterDesign, t: CockpitT
 
 @Composable
 private fun DesignScope.PrecisionMinimal(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
-    val accent = if (over) Cockpit.Red else Cockpit.Blue
+    val accent = if (over) cc.Red else cc.Blue
     Canvas(Modifier.at(630, 30, 660, 660)) {
         val stroke = 18f * k
         val r = size.minDimension / 2f - stroke
-        cockpitArc(Cockpit.Track, 135f, 270f, r, stroke)
+        cockpitArc(cc.Track, 135f, 270f, r, stroke)
         cockpitArc(accent, 135f, 270f * CockpitMath.speedRatio(speed), r, stroke)
         t.speedLimitKmh?.let { lim ->
-            tickAt(Cockpit.Amber, 135f + 270f * CockpitMath.speedRatio(lim.toFloat()), r - stroke * 1.4f, r + stroke * 1.4f, 5f * k)
+            tickAt(cc.Amber, 135f + 270f * CockpitMath.speedRatio(lim.toFloat()), r - stroke * 1.4f, r + stroke * 1.4f, 5f * k)
         }
     }
     Column(Modifier.at(630, 170, 660, 400), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(CockpitMath.speedText(speed), style = displayNumber(200.su, FontWeight.Light, if (over) Cockpit.Red else Cockpit.Text), maxLines = 1)
-        Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = textStyle(30.su, FontWeight.SemiBold, Cockpit.Muted), maxLines = 1)
+        Text(CockpitMath.speedText(speed), style = displayNumber(200.su, FontWeight.Light, if (over) cc.Red else cc.Text), maxLines = 1)
+        Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = textStyle(30.su, FontWeight.SemiBold, cc.Muted), maxLines = 1)
         Spacer(Modifier.height(12.u))
         Text(
             if (t.rangeKm != null) "${CockpitMath.rangeText(t.rangeKm)} menzil" else "Menzil —",
-            style = textStyle(28.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = Cockpit.Green)),
+            style = textStyle(28.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = cc.Green)),
             maxLines = 1,
         )
     }
@@ -196,10 +243,10 @@ private fun DesignScope.PrecisionMinimal(t: CockpitTelemetry) {
     // Sağ: sıradaki manevra (rota varsa)
     t.instruction?.let { ins ->
         Column(Modifier.at(1400, 220, 400, 300), horizontalAlignment = Alignment.CenterHorizontally) {
-            TurnGlyph(ins.maneuver, Cockpit.Blue, Modifier.size(120.u))
-            Text(distanceText(ins.distanceMeters), style = displayNumber(56.su, FontWeight.SemiBold, Cockpit.Text), maxLines = 1)
+            TurnGlyph(ins.maneuver, cc.Blue, Modifier.size(120.u))
+            Text(distanceText(ins.distanceMeters), style = displayNumber(56.su, FontWeight.SemiBold, cc.Text), maxLines = 1)
             if (ins.street.isNotBlank()) {
-                Text(ins.street, style = textStyle(24.su, FontWeight.Medium, Cockpit.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ins.street, style = textStyle(24.su, FontWeight.Medium, cc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -215,6 +262,7 @@ private fun chronoFrac(r: Float): Float =
 
 @Composable
 private fun DesignScope.DualChrono(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val power = animatedPowerRatio(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
@@ -222,51 +270,51 @@ private fun DesignScope.DualChrono(t: CockpitTelemetry) {
     Canvas(Modifier.at(120, 70, 580, 580)) {
         val stroke = 16f * k
         val r = size.minDimension / 2f - stroke
-        cockpitArc(Cockpit.Track, 135f, 270f, r, stroke)
-        cockpitArc(if (over) Cockpit.Red else Cockpit.Blue, 135f, 270f * CockpitMath.speedRatio(speed), r, stroke)
-        for (i in 0..10) tickAt(if (i % 2 == 0) Cockpit.Muted else Cockpit.Track, 135f + 27f * i, r - 30f * k, r - (if (i % 2 == 0) 52f else 42f) * k, 3f * k)
+        cockpitArc(cc.Track, 135f, 270f, r, stroke)
+        cockpitArc(if (over) cc.Red else cc.Blue, 135f, 270f * CockpitMath.speedRatio(speed), r, stroke)
+        for (i in 0..10) tickAt(if (i % 2 == 0) cc.Muted else cc.Track, 135f + 27f * i, r - 30f * k, r - (if (i % 2 == 0) 52f else 42f) * k, 3f * k)
     }
     Column(Modifier.at(120, 230, 580, 260), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(CockpitMath.speedText(speed), style = displayNumber(140.su, FontWeight.Light, if (over) Cockpit.Red else Cockpit.Text), maxLines = 1)
-        Text("KM/S", style = eyebrow(24.su, Cockpit.Muted))
+        Text(CockpitMath.speedText(speed), style = displayNumber(140.su, FontWeight.Light, if (over) cc.Red else cc.Text), maxLines = 1)
+        Text("KM/S", style = eyebrow(24.su, cc.Muted))
     }
     // Sağ: güç (RPM yerine)
     Canvas(Modifier.at(1220, 70, 580, 580)) {
         val stroke = 16f * k
         val r = size.minDimension / 2f - stroke
-        cockpitArc(Cockpit.Track, 135f, 270f, r, stroke)
+        cockpitArc(cc.Track, 135f, 270f, r, stroke)
         val zero = 135f + 270f * CHRONO_ZERO
-        tickAt(Cockpit.Muted, zero, r - 30f * k, r - 56f * k, 4f * k)
+        tickAt(cc.Muted, zero, r - 30f * k, r - 56f * k, 4f * k)
         if (t.powerKw != null) {
             val at = 135f + 270f * chronoFrac(power)
-            if (power >= 0f) cockpitArc(if (power > 0.8f) Cockpit.Red else Cockpit.Text, zero, at - zero, r, stroke)
-            else cockpitArc(Cockpit.Green, at, zero - at, r, stroke)
+            if (power >= 0f) cockpitArc(if (power > 0.8f) cc.Red else cc.Text, zero, at - zero, r, stroke)
+            else cockpitArc(cc.Green, at, zero - at, r, stroke)
         }
     }
     Column(Modifier.at(1220, 230, 580, 260), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             t.powerKw?.let { "${kotlin.math.round(it).toInt()}" } ?: "—",
-            style = displayNumber(140.su, FontWeight.Light, cockpitColor(CockpitMath.powerTone(t.powerKw), power = Cockpit.Text)), maxLines = 1,
+            style = displayNumber(140.su, FontWeight.Light, cockpitColor(CockpitMath.powerTone(t.powerKw), power = cc.Text)), maxLines = 1,
         )
-        Text(if ((t.powerKw ?: 0f) < 0f) "kW · REJEN" else "kW · GÜÇ", style = eyebrow(24.su, Cockpit.Muted))
+        Text(if ((t.powerKw ?: 0f) < 0f) "kW · REJEN" else "kW · GÜÇ", style = eyebrow(24.su, cc.Muted))
     }
     // Orta: vites + navigasyon oku
     Column(
-        Modifier.at(760, 150, 400, 420).clip(RoundedCornerShape(40.u)).background(Cockpit.Card).padding(28.u),
+        Modifier.at(760, 150, 400, 420).clip(RoundedCornerShape(40.u)).background(cc.Card).padding(28.u),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         val ins = t.instruction
         if (ins != null) {
-            TurnGlyph(ins.maneuver, Cockpit.Blue, Modifier.size(110.u))
-            Text(distanceText(ins.distanceMeters), style = displayNumber(52.su, FontWeight.SemiBold, Cockpit.Text), maxLines = 1)
+            TurnGlyph(ins.maneuver, cc.Blue, Modifier.size(110.u))
+            Text(distanceText(ins.distanceMeters), style = displayNumber(52.su, FontWeight.SemiBold, cc.Text), maxLines = 1)
         } else {
-            Text("Rota yok", style = textStyle(30.su, FontWeight.Medium, Cockpit.Muted), maxLines = 1)
+            Text("Rota yok", style = textStyle(30.su, FontWeight.Medium, cc.Muted), maxLines = 1)
         }
         Spacer(Modifier.height(18.u))
-        Text(CockpitMath.gearLabel(t.gear), style = displayNumber(96.su, FontWeight.SemiBold, Cockpit.Green), maxLines = 1)
+        Text(CockpitMath.gearLabel(t.gear), style = displayNumber(96.su, FontWeight.SemiBold, cc.Green), maxLines = 1)
         Text(
             "${CockpitMath.socText(t.socPercent)} · ${CockpitMath.rangeText(t.rangeKm)}",
-            style = textStyle(24.su, FontWeight.Medium, cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = Cockpit.Muted)), maxLines = 1,
+            style = textStyle(24.su, FontWeight.Medium, cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = cc.Muted)), maxLines = 1,
         )
     }
 }
@@ -275,6 +323,7 @@ private fun DesignScope.DualChrono(t: CockpitTelemetry) {
 
 @Composable
 private fun DesignScope.PerformanceGt(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val power = animatedPowerRatio(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
@@ -284,35 +333,35 @@ private fun DesignScope.PerformanceGt(t: CockpitTelemetry) {
     Row(Modifier.at(260, 60, 1400, 44), horizontalArrangement = Arrangement.spacedBy(10.u)) {
         repeat(12) { i ->
             val c = when {
-                i >= lit -> Cockpit.Track
-                regen -> Cockpit.Green
-                i < 6 -> Cockpit.Green
-                i < 9 -> Cockpit.Amber
-                else -> Cockpit.Red
+                i >= lit -> cc.Track
+                regen -> cc.Green
+                i < 6 -> cc.Green
+                i < 9 -> cc.Amber
+                else -> cc.Red
             }
             Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.u)).background(c))
         }
     }
     Text(
         if (t.powerKw == null) "GÜÇ VERİSİ YOK" else if (regen) "REJEN" else "GÜÇ",
-        style = eyebrow(20.su, if (regen) Cockpit.Green else Cockpit.Muted), textAlign = TextAlign.Center,
+        style = eyebrow(20.su, if (regen) cc.Green else cc.Muted), textAlign = TextAlign.Center,
         modifier = Modifier.at(760, 116, 400, 30),
     )
     // Orta: vites + kalın hız
     Row(Modifier.at(160, 170, 1600, 380), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(CockpitMath.gearLabel(t.gear), style = displayNumber(130.su, FontWeight.Black, Cockpit.Amber), maxLines = 1)
+        Text(CockpitMath.gearLabel(t.gear), style = displayNumber(130.su, FontWeight.Black, cc.Amber), maxLines = 1)
         Spacer(Modifier.width(60.u))
-        Text(CockpitMath.speedText(speed), style = displayNumber(290.su, FontWeight.Bold, if (over) Cockpit.Red else Cockpit.Text), maxLines = 1)
+        Text(CockpitMath.speedText(speed), style = displayNumber(290.su, FontWeight.Bold, if (over) cc.Red else cc.Text), maxLines = 1)
         Spacer(Modifier.width(30.u))
-        Text("KM/S", style = eyebrow(32.su, Cockpit.Muted))
+        Text("KM/S", style = eyebrow(32.su, cc.Muted))
     }
     // Alt: telemetri satırı (G-kuvveti / yağ yerine gerçek EV değerleri)
     Row(Modifier.at(160, 600, 1600, 60), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        Text("GÜÇ ${CockpitMath.kwText(t.powerKw)}", style = textStyle(30.su, FontWeight.SemiBold, cockpitColor(CockpitMath.powerTone(t.powerKw))), maxLines = 1)
-        Text("LİMİT ${t.speedLimitKmh ?: "—"}", style = textStyle(30.su, FontWeight.SemiBold, if (over) Cockpit.Red else Cockpit.Muted), maxLines = 1)
+        Text("GÜÇ ${CockpitMath.kwText(t.powerKw)}", style = textStyle(30.su, FontWeight.SemiBold, cockpitColor(CockpitMath.powerTone(t.powerKw), power = cc.Blue)), maxLines = 1)
+        Text("LİMİT ${t.speedLimitKmh ?: "—"}", style = textStyle(30.su, FontWeight.SemiBold, if (over) cc.Red else cc.Muted), maxLines = 1)
         Text(
             "BATARYA ${CockpitMath.socText(t.socPercent)} · ${CockpitMath.rangeText(t.rangeKm)}",
-            style = textStyle(30.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = Cockpit.Green)), maxLines = 1,
+            style = textStyle(30.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = cc.Green)), maxLines = 1,
         )
     }
 }
@@ -321,6 +370,7 @@ private fun DesignScope.PerformanceGt(t: CockpitTelemetry) {
 
 @Composable
 private fun DesignScope.EvFlow(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val power = animatedPowerRatio(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
@@ -331,35 +381,35 @@ private fun DesignScope.EvFlow(t: CockpitTelemetry) {
         val stroke = 22f * k
         val r = size.minDimension / 2f - stroke
         // Sol: güç (+) / rejen (−) — alttan yukarı dolar
-        cockpitArc(Cockpit.Track, 130f, 100f, r, stroke)
-        if (t.powerKw != null) cockpitArc(if (regen) Cockpit.Green else Cockpit.Blue, 130f, 100f * CockpitMath.absRatio(power), r, stroke)
+        cockpitArc(cc.Track, 130f, 100f, r, stroke)
+        if (t.powerKw != null) cockpitArc(if (regen) cc.Green else cc.Blue, 130f, 100f * CockpitMath.absRatio(power), r, stroke)
         // Sağ: batarya % — alttan yukarı dolar
-        cockpitArc(Cockpit.Track, -50f, 100f, r, stroke)
+        cockpitArc(cc.Track, -50f, 100f, r, stroke)
         if (soc != null) {
-            val c = if (CockpitMath.isLowRange(t.rangeKm, soc)) Cockpit.Amber else Cockpit.Green
+            val c = if (CockpitMath.isLowRange(t.rangeKm, soc)) cc.Amber else cc.Green
             cockpitArc(c, 50f - socAnim, socAnim, r, stroke)
         }
     }
     Column(Modifier.at(610, 170, 700, 400), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             if (t.powerKw == null) "GÜÇ —" else if (regen) "REJEN" else "GÜÇ",
-            style = eyebrow(26.su, if (t.powerKw == null) Cockpit.Muted else if (regen) Cockpit.Green else Cockpit.Blue),
+            style = eyebrow(26.su, if (t.powerKw == null) cc.Muted else if (regen) cc.Green else cc.Blue),
         )
-        Text(CockpitMath.speedText(speed), style = displayNumber(190.su, FontWeight.Light, if (over) Cockpit.Red else Cockpit.Text), maxLines = 1)
+        Text(CockpitMath.speedText(speed), style = displayNumber(190.su, FontWeight.Light, if (over) cc.Red else cc.Text), maxLines = 1)
         Text(
             "${CockpitMath.socText(soc)} · ${CockpitMath.rangeText(t.rangeKm)}",
             style = textStyle(30.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, soc))), maxLines = 1,
         )
-        Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = eyebrow(22.su, Cockpit.Muted), modifier = Modifier.padding(top = 8.u))
+        Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = eyebrow(22.su, cc.Muted), modifier = Modifier.padding(top = 8.u))
     }
     // Yan değerler
     Column(Modifier.at(160, 260, 400, 200), horizontalAlignment = Alignment.End) {
-        Text(CockpitMath.kwText(t.powerKw), style = displayNumber(72.su, FontWeight.SemiBold, cockpitColor(CockpitMath.powerTone(t.powerKw))), maxLines = 1)
-        Text("Batarya gücü", style = textStyle(24.su, FontWeight.Medium, Cockpit.Muted), maxLines = 1)
+        Text(CockpitMath.kwText(t.powerKw), style = displayNumber(72.su, FontWeight.SemiBold, cockpitColor(CockpitMath.powerTone(t.powerKw), power = cc.Blue)), maxLines = 1)
+        Text("Batarya gücü", style = textStyle(24.su, FontWeight.Medium, cc.Muted), maxLines = 1)
     }
     Column(Modifier.at(1360, 260, 400, 200), horizontalAlignment = Alignment.Start) {
-        Text(CockpitMath.socText(soc), style = displayNumber(72.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, soc), normal = Cockpit.Green)), maxLines = 1)
-        Text("Batarya", style = textStyle(24.su, FontWeight.Medium, Cockpit.Muted), maxLines = 1)
+        Text(CockpitMath.socText(soc), style = displayNumber(72.su, FontWeight.SemiBold, cockpitColor(CockpitMath.rangeTone(t.rangeKm, soc), normal = cc.Green)), maxLines = 1)
+        Text("Batarya", style = textStyle(24.su, FontWeight.Medium, cc.Muted), maxLines = 1)
     }
 }
 
@@ -367,56 +417,57 @@ private fun DesignScope.EvFlow(t: CockpitTelemetry) {
 
 @Composable
 private fun DesignScope.NavCentric(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
     // Sol: hız şeridi (dikey bar + değer)
-    Row(Modifier.at(40, 60, 500, 600).clip(RoundedCornerShape(40.u)).background(Cockpit.Card).padding(28.u)) {
-        Box(Modifier.width(18.u).fillMaxHeight().clip(RoundedCornerShape(9.u)).background(Cockpit.Track), contentAlignment = Alignment.BottomCenter) {
+    Row(Modifier.at(40, 60, 500, 600).clip(RoundedCornerShape(40.u)).background(cc.Card).padding(28.u)) {
+        Box(Modifier.width(18.u).fillMaxHeight().clip(RoundedCornerShape(9.u)).background(cc.Track), contentAlignment = Alignment.BottomCenter) {
             Box(
                 Modifier.fillMaxWidth().fillMaxHeight(CockpitMath.speedRatio(speed))
-                    .clip(RoundedCornerShape(9.u)).background(if (over) Cockpit.Red else Cockpit.Blue),
+                    .clip(RoundedCornerShape(9.u)).background(if (over) cc.Red else cc.Blue),
             )
         }
         Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(CockpitMath.speedText(speed), style = displayNumber(150.su, FontWeight.Light, if (over) Cockpit.Red else Cockpit.Text), maxLines = 1)
-            Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = eyebrow(24.su, Cockpit.Muted))
+            Text(CockpitMath.speedText(speed), style = displayNumber(150.su, FontWeight.Light, if (over) cc.Red else cc.Text), maxLines = 1)
+            Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = eyebrow(24.su, cc.Muted))
             t.speedLimitKmh?.let { Box(Modifier.padding(top = 24.u)) { LimitBadge(it, 100, over) } }
         }
     }
     // Orta: geniş rota kartı
     Column(
-        Modifier.at(570, 60, 780, 600).clip(RoundedCornerShape(40.u)).background(Color(0xFF162032))
-            .border(2.u, Cockpit.Blue.copy(alpha = 0.4f), RoundedCornerShape(40.u)).padding(36.u),
+        Modifier.at(570, 60, 780, 600).clip(RoundedCornerShape(40.u)).background(cc.NavCard)
+            .border(2.u, cc.Blue.copy(alpha = 0.4f), RoundedCornerShape(40.u)).padding(36.u),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         val ins = t.instruction
         if (ins != null) {
-            TurnGlyph(ins.maneuver, Cockpit.Blue, Modifier.size(200.u))
-            Text(distanceText(ins.distanceMeters), style = displayNumber(96.su, FontWeight.SemiBold, Cockpit.Text), maxLines = 1)
-            Text(ins.street.ifBlank { " " }, style = textStyle(34.su, FontWeight.Medium, Cockpit.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TurnGlyph(ins.maneuver, cc.Blue, Modifier.size(200.u))
+            Text(distanceText(ins.distanceMeters), style = displayNumber(96.su, FontWeight.SemiBold, cc.Text), maxLines = 1)
+            Text(ins.street.ifBlank { " " }, style = textStyle(34.su, FontWeight.Medium, cc.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (t.eta != null) {
                 Text(
                     "Varış ${t.eta}" + (t.remainingKm?.let { " · " + "%.0f km".format(it) } ?: ""),
-                    style = textStyle(28.su, FontWeight.Medium, Cockpit.Blue), maxLines = 1, modifier = Modifier.padding(top = 20.u),
+                    style = textStyle(28.su, FontWeight.Medium, cc.Blue), maxLines = 1, modifier = Modifier.padding(top = 20.u),
                 )
             }
         } else {
-            TurnGlyph(Maneuver.STRAIGHT, Cockpit.Track, Modifier.size(160.u))
-            Text("Rota yok", style = displayNumber(64.su, FontWeight.SemiBold, Cockpit.Text), maxLines = 1)
-            Text("Hedefi haritadan ya da telefondan gönderin", style = textStyle(26.su, FontWeight.Medium, Cockpit.Muted), maxLines = 1)
+            TurnGlyph(Maneuver.STRAIGHT, cc.Track, Modifier.size(160.u))
+            Text("Rota yok", style = displayNumber(64.su, FontWeight.SemiBold, cc.Text), maxLines = 1)
+            Text("Hedefi haritadan ya da telefondan gönderin", style = textStyle(26.su, FontWeight.Medium, cc.Muted), maxLines = 1)
         }
     }
     // Sağ: batarya şeridi
     val lowTone = CockpitMath.rangeTone(t.rangeKm, t.socPercent)
-    Row(Modifier.at(1380, 60, 500, 600).clip(RoundedCornerShape(40.u)).background(Cockpit.Card).padding(28.u)) {
+    Row(Modifier.at(1380, 60, 500, 600).clip(RoundedCornerShape(40.u)).background(cc.Card).padding(28.u)) {
         Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(CockpitMath.socText(t.socPercent), style = displayNumber(110.su, FontWeight.SemiBold, cockpitColor(lowTone, normal = Cockpit.Green)), maxLines = 1)
+            Text(CockpitMath.socText(t.socPercent), style = displayNumber(110.su, FontWeight.SemiBold, cockpitColor(lowTone, normal = cc.Green)), maxLines = 1)
             Text(CockpitMath.rangeText(t.rangeKm), style = textStyle(36.su, FontWeight.SemiBold, cockpitColor(lowTone)), maxLines = 1)
-            Text(CockpitMath.kwText(t.powerKw), style = textStyle(28.su, FontWeight.Medium, cockpitColor(CockpitMath.powerTone(t.powerKw), normal = Cockpit.Muted)), maxLines = 1, modifier = Modifier.padding(top = 18.u))
+            Text(CockpitMath.kwText(t.powerKw), style = textStyle(28.su, FontWeight.Medium, cockpitColor(CockpitMath.powerTone(t.powerKw), normal = cc.Muted, power = cc.Blue)), maxLines = 1, modifier = Modifier.padding(top = 18.u))
         }
-        Box(Modifier.width(18.u).fillMaxHeight().clip(RoundedCornerShape(9.u)).background(Cockpit.Track), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.width(18.u).fillMaxHeight().clip(RoundedCornerShape(9.u)).background(cc.Track), contentAlignment = Alignment.BottomCenter) {
             val f = ((t.socPercent ?: 0f) / 100f).coerceIn(0f, 1f)
-            if (f > 0f) Box(Modifier.fillMaxWidth().fillMaxHeight(f).clip(RoundedCornerShape(9.u)).background(cockpitColor(lowTone, normal = Cockpit.Green)))
+            if (f > 0f) Box(Modifier.fillMaxWidth().fillMaxHeight(f).clip(RoundedCornerShape(9.u)).background(cockpitColor(lowTone, normal = cc.Green)))
         }
     }
 }
@@ -425,44 +476,45 @@ private fun DesignScope.NavCentric(t: CockpitTelemetry) {
 
 @Composable
 private fun DesignScope.RetroDigital(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val power = animatedPowerRatio(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
     val regen = power < 0f
-    Box(Modifier.at(30, 30, 1860, 660).border(2.u, Cockpit.Cyan.copy(alpha = 0.3f), RoundedCornerShape(16.u)))
+    Box(Modifier.at(30, 30, 1860, 660).border(2.u, cc.Cyan.copy(alpha = 0.3f), RoundedCornerShape(16.u)))
     Row(Modifier.at(80, 70, 1760, 50), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(if (t.isDemo) "SYS // DEMO" else "SYS // READY", style = mono(30.su, if (t.isDemo) Cockpit.Amber else Cockpit.Cyan), maxLines = 1)
-        Text("GEAR [${CockpitMath.gearLabel(t.gear)}]", style = mono(30.su, Cockpit.Amber), maxLines = 1)
+        Text(if (t.isDemo) "SYS // DEMO" else "SYS // READY", style = mono(30.su, if (t.isDemo) cc.Amber else cc.Cyan), maxLines = 1)
+        Text("GEAR [${CockpitMath.gearLabel(t.gear)}]", style = mono(30.su, cc.Amber), maxLines = 1)
     }
     Row(Modifier.at(80, 170, 1760, 360), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(60.u)) {
         Text(
             CockpitMath.speedText(speed).padStart(3, ' '),
-            style = mono(260.su, if (over) Cockpit.Red else Cockpit.Cyan), maxLines = 1,
+            style = mono(260.su, if (over) cc.Red else cc.Cyan), maxLines = 1,
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.u)) {
             Text(
                 if (t.powerKw == null) "PWR --" else if (regen) "REGEN ${CockpitMath.kwText(t.powerKw)}" else "PWR ${CockpitMath.kwText(t.powerKw)}",
-                style = mono(30.su, if (regen) Cockpit.Green else Cockpit.Amber), maxLines = 1,
+                style = mono(30.su, if (regen) cc.Green else cc.Amber), maxLines = 1,
             )
             val blocks = CockpitMath.litSegments(CockpitMath.absRatio(power).takeIf { t.powerKw != null }, 10)
             Row(Modifier.fillMaxWidth().height(70.u), horizontalArrangement = Arrangement.spacedBy(10.u)) {
                 repeat(10) { idx ->
                     val c = when {
                         idx >= blocks -> Color(0xFF1F2633)
-                        regen -> Cockpit.Green
-                        idx > 7 -> Cockpit.Red
-                        else -> Cockpit.Cyan
+                        regen -> cc.Green
+                        idx > 7 -> cc.Red
+                        else -> cc.Cyan
                     }
                     Box(Modifier.weight(1f).fillMaxHeight().background(c))
                 }
             }
-            Text("KM/H", style = mono(26.su, Cockpit.Cyan.copy(alpha = 0.6f), FontWeight.Medium))
+            Text("KM/H", style = mono(26.su, cc.Cyan.copy(alpha = 0.6f), FontWeight.Medium))
         }
     }
     val low = CockpitMath.isLowRange(t.rangeKm, t.socPercent)
     Text(
         "RANGE: ${t.rangeKm?.let { "${it.toInt()} KM" } ?: "--"}  |  BATT: ${t.socPercent?.let { "${it.toInt()}%" } ?: "--"}  |  LIMIT: ${t.speedLimitKmh ?: "--"}",
-        style = mono(30.su, if (low) Cockpit.Amber else Color.White, FontWeight.Medium), maxLines = 1,
+        style = mono(30.su, if (low) cc.Amber else Color.White, FontWeight.Medium), maxLines = 1,
         modifier = Modifier.at(80, 600, 1760, 50),
     )
 }
@@ -471,6 +523,7 @@ private fun DesignScope.RetroDigital(t: CockpitTelemetry) {
 
 @Composable
 private fun DesignScope.Overland(t: CockpitTelemetry) {
+    val cc = LocalCockpitColors.current
     val speed = animatedSpeed(t)
     val over = CockpitMath.isOverLimit(t.speedKmh, t.speedLimitKmh)
     val heading = t.headingDeg
@@ -481,47 +534,48 @@ private fun DesignScope.Overland(t: CockpitTelemetry) {
     }
     val headingAnim by animateFloatAsState(unwrapped, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow), label = "ovHdg")
     Column(Modifier.at(80, 150, 560, 420), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(CockpitMath.speedText(speed), style = displayNumber(210.su, FontWeight.Light, if (over) Cockpit.Red else Cockpit.Text), maxLines = 1)
-        Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = textStyle(30.su, FontWeight.SemiBold, Cockpit.Amber), maxLines = 1)
-        t.speedLimitKmh?.let { Text("Sınır $it", style = textStyle(26.su, FontWeight.SemiBold, if (over) Cockpit.Red else Cockpit.Muted), modifier = Modifier.padding(top = 10.u)) }
+        Text(CockpitMath.speedText(speed), style = displayNumber(210.su, FontWeight.Light, if (over) cc.Red else cc.Text), maxLines = 1)
+        Text("KM/S · ${CockpitMath.gearLabel(t.gear)}", style = textStyle(30.su, FontWeight.SemiBold, cc.Amber), maxLines = 1)
+        t.speedLimitKmh?.let { Text("Sınır $it", style = textStyle(26.su, FontWeight.SemiBold, if (over) cc.Red else cc.Muted), modifier = Modifier.padding(top = 10.u)) }
     }
     // Orta: pusula (GPS rotası; araç dururken yön yok)
     Canvas(Modifier.at(700, 90, 540, 540)) {
         val r = size.minDimension / 2f - 20f * k
-        drawCircle(Cockpit.Track, r, style = Stroke(6f * k))
+        drawCircle(cc.Track, r, style = Stroke(6f * k))
         rotate(-headingAnim) {
             for (i in 0 until 36) {
                 val major = i % 9 == 0
-                tickAt(if (major) Cockpit.Text else Cockpit.Muted, i * 10f - 90f, r - 8f * k, r - (if (major) 46f else 24f) * k, (if (major) 5f else 2.5f) * k)
+                tickAt(if (major) cc.Text else cc.Muted, i * 10f - 90f, r - 8f * k, r - (if (major) 46f else 24f) * k, (if (major) 5f else 2.5f) * k)
             }
             // Kuzey işareti
-            tickAt(Cockpit.Red, -90f, r - 50f * k, r - 110f * k, 12f * k)
+            tickAt(cc.Red, -90f, r - 50f * k, r - 110f * k, 12f * k)
         }
         // Araç yönü (sabit, yukarı)
-        tickAt(if (heading != null) Cockpit.Amber else Cockpit.Muted, -90f, r * 0.15f, r * 0.55f, 14f * k)
+        tickAt(if (heading != null) cc.Amber else cc.Muted, -90f, r * 0.15f, r * 0.55f, 14f * k)
     }
     Column(Modifier.at(700, 290, 540, 140), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(CockpitMath.headingText(heading), style = displayNumber(56.su, FontWeight.SemiBold, if (heading != null) Cockpit.Amber else Cockpit.Muted), maxLines = 1)
-        Text(if (heading != null) "GPS YÖNÜ" else "YÖN · HAREKETTE", style = eyebrow(20.su, Cockpit.Muted))
+        Text(CockpitMath.headingText(heading), style = displayNumber(56.su, FontWeight.SemiBold, if (heading != null) cc.Amber else cc.Muted), maxLines = 1)
+        Text(if (heading != null) "GPS YÖNÜ" else "YÖN · HAREKETTE", style = eyebrow(20.su, cc.Muted))
     }
     // Sağ: rakım + enerji kartı
     Column(
-        Modifier.at(1300, 130, 560, 460).clip(RoundedCornerShape(40.u)).background(Cockpit.Card).padding(horizontal = 40.u, vertical = 32.u),
+        Modifier.at(1300, 130, 560, 460).clip(RoundedCornerShape(40.u)).background(cc.Card).padding(horizontal = 40.u, vertical = 32.u),
         verticalArrangement = Arrangement.spacedBy(18.u),
     ) {
-        OverlandRow("RAKIM (GPS)", CockpitMath.altitudeText(t.altitudeM), if (t.altitudeM != null) Cockpit.Green else Cockpit.Muted)
-        OverlandRow("YÖN", CockpitMath.headingText(heading), if (heading != null) Cockpit.Amber else Cockpit.Muted)
+        OverlandRow("RAKIM (GPS)", CockpitMath.altitudeText(t.altitudeM), if (t.altitudeM != null) cc.Green else cc.Muted)
+        OverlandRow("YÖN", CockpitMath.headingText(heading), if (heading != null) cc.Amber else cc.Muted)
         OverlandRow(
             "BATARYA · MENZİL", "${CockpitMath.socText(t.socPercent)} · ${CockpitMath.rangeText(t.rangeKm)}",
-            cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = Cockpit.Text),
+            cockpitColor(CockpitMath.rangeTone(t.rangeKm, t.socPercent), normal = cc.Text),
         )
     }
 }
 
 @Composable
 private fun DesignScope.OverlandRow(label: String, value: String, color: Color) {
+    val cc = LocalCockpitColors.current
     Column {
-        Text(label, style = eyebrow(20.su, Cockpit.Muted), maxLines = 1)
+        Text(label, style = eyebrow(20.su, cc.Muted), maxLines = 1)
         Text(value, style = textStyle(40.su, FontWeight.SemiBold, color), maxLines = 1)
     }
 }

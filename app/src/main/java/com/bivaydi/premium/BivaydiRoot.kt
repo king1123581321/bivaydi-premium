@@ -58,7 +58,6 @@ import com.bivaydi.premium.feature.launcher.LauncherStyle
 import com.bivaydi.premium.feature.launcher.LayoutEditorDialog
 import com.bivaydi.premium.feature.launcher.MapSlot
 import com.bivaydi.premium.feature.launcher.NavSummary
-import com.bivaydi.premium.feature.launcher.WeatherClient
 import com.bivaydi.premium.feature.launcher.cockpit.COCKPIT_TOGGLE_ID
 import com.bivaydi.premium.feature.launcher.cockpit.CockpitHome
 import com.bivaydi.premium.feature.launcher.cockpit.CockpitHomeState
@@ -142,6 +141,7 @@ private val SUBPAGE_TITLE = mapOf(
     "memory" to "Bellek ve Depolama",
     "automations" to "Otomasyonlar",
     "scene" to "Sürüş sahnesi",
+    "weather" to "Hava",
 )
 /** Üst ortada kendi seçicisi/çubuğu olan sekmeler: çoklu görev noktaları burada gösterilmez. */
 private val TOP_BAR_TABS = setOf("iptv", "media", "browser")
@@ -296,13 +296,16 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         onDispose { com.bivaydi.premium.feature.launcher.ClusterCastBridge.clear(castToken) }
     }
 
-    // Hava durumu (Open-Meteo), 20 dk'da bir.
+    // Hava durumu (Open-Meteo tahmin + hava kalitesi): tek kaynak WeatherRepository (30 dk önbellek, çevrimdışında son
+    // veri). Konum yoksa son konum / İstanbul. Döngü 5 dk'da bir bakar; ağa yalnız önbellek eskiyince ya da 5 km yer değişince çıkar.
+    val wxReport by com.bivaydi.premium.feature.launcher.weather.WeatherRepository.report.collectAsStateWithLifecycle()
+    LaunchedEffect(wxReport) { wxReport?.let { weather = it.toNow() } }
     LaunchedEffect(Unit) {
+        val repo = com.bivaydi.premium.feature.launcher.weather.WeatherRepository  // init + ağ IO'da (refresh)
         while (true) {
             val g = container.vehicle.state.value.gps
-            if (g != null) runCatching { withContext(Dispatchers.IO) { WeatherClient.fetch(g.latitude, g.longitude) } }
-                .getOrNull()?.let { weather = it }
-            delay(if (weather == null) 60_000 else 20 * 60_000L)
+            val r = runCatching { repo.refresh(context, g?.latitude, g?.longitude) }.getOrNull()
+            delay(com.bivaydi.premium.core.vehicle.perf.RuntimePace.scaled(if (r == null) 60_000L else 5 * 60_000L, maxFactor = 3))
         }
     }
     // Otomasyonların "dış sıcaklık" sinyali (hava durumundan; yoksa koşul sağlanmaz).
@@ -486,11 +489,14 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         val h = rememberHour()
         // Aracın göstergesi (BYD harita penceresi): hız/batarya BYD'de zaten var → yalnız harita + yönlendirme.
         val showDesign by container.settings.clusterShowDesign.collectAsStateWithLifecycle()
-        // "Kadran rengi duvar kâğıdını izlesin": ton + vurgu duvar kâğıdından (yalnız arayüz; araca komut yok).
+        // "Kadran temayı izlesin": ton, vurgu, kart/cam rengi seçili temadan (yalnız arayüz; araca komut yok).
+        // Tema değişimi göstergede de 1200 ms'lik yumuşak renk geçişiyle.
         val followWp by container.settings.clusterFollowWallpaper.collectAsStateWithLifecycle()
         val basePalette = paletteFor(appearance, h)
         val wallpaper = com.bivaydi.premium.core.ui.rememberWallpaper(basePalette)
-        val clusterPalette = com.bivaydi.premium.core.ui.ClusterTheme.palette(basePalette, wallpaper, followWp)
+        val clusterPalette = com.bivaydi.premium.core.ui.animatePalette(
+            com.bivaydi.premium.core.ui.ClusterTheme.palette(basePalette, wallpaper, followWp),
+        )
         if (showDesign) {
             if (com.bivaydi.premium.core.ui.LocalOnCluster.current) {
                 LaunchedEffect(Unit) {
@@ -608,6 +614,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 p = palette, layouts = listOf(layoutPark, layoutDrive, layoutCharge), appearance = appearance, paintArgb = paint,
                 onLayout = st::setLayout, onAppearance = st::setAppearance, onPaint = st::setCarPaint, onDismiss = { editing = false },
                 dockPosition = dockPosIdx, onDockPosition = st::setDockPosition,
+                clusterDesign = clusterDesign, clusterFollowTheme = clusterFollowWallpaperUi,
+                onClusterDesign = { st.setClusterDesign(it.ordinal); container.settings.setClusterShowDesign(true) },
             )
         }
     }
@@ -778,6 +786,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 onMirror = ::mirrorToCluster, onHandToCarPlay = ::handClusterToCarPlay,
                 clusterStatus = clusterStatus, modifier = m,
                 followWallpaper = clusterFollowWallpaperUi, onFollowWallpaper = st::setClusterFollowWallpaper,
+                clusterPalette = run {
+                    val rawBase = paletteFor(appearance, hour)
+                    com.bivaydi.premium.core.ui.ClusterTheme.palette(
+                        rawBase, com.bivaydi.premium.core.ui.rememberWallpaper(rawBase), clusterFollowWallpaperUi,
+                    )
+                },
                 onTestPattern = {
                     com.bivaydi.premium.feature.launcher.startClusterTestPattern(
                         cluster,
@@ -833,6 +847,17 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
             "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
             "automations" -> subPage { sm -> com.bivaydi.premium.automation.AutomationsScreen(container.automation, sm) }
+            // Hava (widget'lara dokununca / otomasyon "open_screen weather"): salt okunur.
+            "weather" -> subPage { sm ->
+                val unitsRaw by container.settings.units.collectAsStateWithLifecycle()
+                val wxUnits = remember(unitsRaw) { com.bivaydi.premium.core.vehicle.settings.UnitPrefs.decode(unitsRaw) }
+                com.bivaydi.premium.feature.launcher.weather.WeatherScreen(
+                    units = wxUnits,
+                    gps = state.gps?.let { it.latitude to it.longitude },
+                    driving = state.displaySpeedKmh >= 5f,
+                    modifier = sm,
+                )
+            }
             "memory" -> subPage { sm -> com.bivaydi.premium.memory.MemoryHubScreen(container.settings, sm) }
             "scene" -> subPage { sm ->
                 com.bivaydi.premium.feature.navigation.assist.DriveSceneScreen(state, weather?.code, container.settings, palette.dark, sm)
@@ -1014,10 +1039,15 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         },
     ) { modifier ->
         // Bölünmüş ekran: tek ekranda yalnız içerik (eski davranış), açıkken iki bölme + sürüklenebilir ayırıcı.
-        com.bivaydi.premium.split.SplitScreenHost(
-            controller = split, catalog = splitCatalog, landscape = landscape,
-            modifier = modifier.then(Modifier.fillMaxSize()), content = tabContent,
-        )
+        // Ekran girişi (HMI Kit yayı) sürüşte sadeleşir: LocalDriving.
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.bivaydi.premium.core.ui.LocalDriving provides (homeMode == DriveMode.DRIVE),
+        ) {
+            com.bivaydi.premium.split.SplitScreenHost(
+                controller = split, catalog = splitCatalog, landscape = landscape,
+                modifier = modifier.then(Modifier.fillMaxSize()), content = tabContent,
+            )
+        }
         // Çoklu görev noktaları (iPadOS): tek ekranda üst ortada; dokununca bu içerik + son düzenle bölünmüş ekran açılır.
         // Üstünde kendi seçici/çubuğu olan ekranlarda gizli (TV: "Canlı TV · Film & Dizi", Medya: sekme çubuğu): noktaların
         // dokunma alanı seçicinin üst yarısını örtüyordu. Bölünmüş ekran dock'a uzun basarak ya da araç çubuğundan açılır.

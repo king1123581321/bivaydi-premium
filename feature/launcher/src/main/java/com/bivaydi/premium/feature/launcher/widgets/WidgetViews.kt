@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material.icons.rounded.Traffic
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thunderstorm
 import androidx.compose.material.icons.rounded.WbCloudy
@@ -233,6 +235,11 @@ internal fun kindIcon(kind: WidgetKind): ImageVector = when (kind) {
     WidgetKind.TRIP -> Icons.Rounded.Route
     WidgetKind.SENTRY -> Icons.Rounded.Shield
     WidgetKind.RECENTS -> Icons.Rounded.Restore
+    WidgetKind.WX_SKY -> Icons.Rounded.WbSunny
+    WidgetKind.WX_HOURLY -> Icons.Rounded.ShowChart
+    WidgetKind.WX_WEEKLY -> Icons.Rounded.DateRange
+    WidgetKind.WX_RAIN -> Icons.Rounded.Grain
+    WidgetKind.WX_ROAD -> Icons.Rounded.Traffic
 }
 
 internal fun kindTint(kind: WidgetKind, p: ApplePalette): Color = when (kind) {
@@ -244,6 +251,11 @@ internal fun kindTint(kind: WidgetKind, p: ApplePalette): Color = when (kind) {
     WidgetKind.CLOCK, WidgetKind.CAMERA, WidgetKind.RECENTS -> p.indigo
     WidgetKind.SENTRY -> p.teal
     WidgetKind.APP -> p.gray
+    WidgetKind.WX_SKY -> p.blue
+    WidgetKind.WX_HOURLY -> p.orange
+    WidgetKind.WX_WEEKLY -> p.indigo
+    WidgetKind.WX_RAIN -> p.teal
+    WidgetKind.WX_ROAD -> p.red
 }
 
 // ------------------------------------------------------------------ yönlendirici
@@ -265,6 +277,11 @@ internal fun WidgetContent(pw: PlacedWidget, env: WidgetEnv) {
         WidgetKind.TRIP -> TripWidget(pw, env)
         WidgetKind.SENTRY -> SentryWidget(pw, env)
         WidgetKind.RECENTS -> RecentsWidget(pw, env)
+        WidgetKind.WX_SKY -> WxSkyWidget(pw, env)
+        WidgetKind.WX_HOURLY -> WxHourlyWidget(pw, env)
+        WidgetKind.WX_WEEKLY -> WxWeeklyWidget(pw, env)
+        WidgetKind.WX_RAIN -> WxRainWidget(pw, env)
+        WidgetKind.WX_ROAD -> WxRoadWidget(pw, env)
     }
 }
 
@@ -449,7 +466,7 @@ private fun CarOutline(p: ApplePalette, modifier: Modifier) {
 private fun WeatherWidget(pw: PlacedWidget, env: WidgetEnv) {
     val p = LocalApplePalette.current
     val w = env.data.weather
-    WidgetCard(pw, env, onClick = null) {
+    WidgetCard(pw, env, onClick = { env.onOpen(com.bivaydi.premium.feature.launcher.weather.WEATHER_ROUTE) }) {
         Column(Modifier.fillMaxSize()) {
             Eyebrow("DIŞARISI")
             Spacer(Modifier.weight(1f))

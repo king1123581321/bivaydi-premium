@@ -36,6 +36,7 @@ data class AutomationSignals(
         fun fromVehicle(
             s: VehicleState, nowMs: Long, epochDay: Long, dayOfWeek: Int, minuteOfDay: Int,
             outsideTempC: Double? = null, gradePct: Double? = null, decelMs2: Double? = null,
+            precipMmH: Double? = null, driveMin: Double? = null,
         ): AutomationSignals {
             val real = !s.isDemo
             val snap = s.snapshot
@@ -56,6 +57,9 @@ data class AutomationSignals(
             put(Signal.OUTSIDE_TEMP_C, outsideTempC)
             put(Signal.GRADE_PCT, gradePct)
             put(Signal.DECEL_MS2, decelMs2)
+            put(Signal.PRECIP_MMH, precipMmH)
+            put(Signal.DRIVE_MIN, driveMin)
+            s.gps?.let { g -> put(Signal.SUN_ELEV_DEG, SunPosition.elevationDeg(g.latitude, g.longitude, nowMs)) }
             val gear = snap.gear.takeIf { (real || CarPropertyField.GEAR in snap.carPropertyFields) && it != Gear.UNKNOWN }
             return AutomationSignals(
                 nowMs, epochDay, dayOfWeek, minuteOfDay, v, gear,
@@ -71,6 +75,10 @@ sealed interface AutomationEvent {
     /** [source] APP ya da VEHICLE (ANY gönderilmez). */
     data class Startup(val source: StartupSource) : AutomationEvent
     data class MediaKeyEvent(val key: MediaKey, val press: Press) : AutomationEvent
+    /** Bluetooth ACL bağlantısı (sistem yayını); [name]/[address] okunamadıysa null. */
+    data class BluetoothChanged(val connected: Boolean, val name: String?, val address: String?) : AutomationEvent
+    /** Wi-Fi bağlandı / koptu; [ssid] konum izni yoksa ya da gizliyse null. */
+    data class WifiChanged(val connected: Boolean, val ssid: String?) : AutomationEvent
 }
 
 fun interface PlaceResolver {
@@ -106,6 +114,25 @@ class AutomationEngine(private val places: PlaceResolver = PlaceResolver { null 
         }
 
         fun exitMargin(radiusM: Int): Double = maxOf(30.0, radiusM * 0.2)
+
+        /** Bluetooth süzgeci: boş = her cihaz; yoksa ad ya da MAC (büyük/küçük harf duyarsız, tam eşleşme). */
+        fun deviceMatches(filter: String?, name: String?, address: String?): Boolean {
+            val f = filter?.trim().orEmpty()
+            if (f.isEmpty()) return true
+            return f.equals(name?.trim(), ignoreCase = true) || f.equals(address?.trim(), ignoreCase = true)
+        }
+
+        /** SSID süzgeci: boş = her ağ; Android'in eklediği tırnaklar yok sayılır. */
+        fun ssidMatches(filter: String?, ssid: String?): Boolean {
+            val f = cleanSsid(filter) ?: return true
+            return f == cleanSsid(ssid)
+        }
+
+        /** "\"EvAgi\"" → EvAgi; "<unknown ssid>" / boş → null. */
+        fun cleanSsid(raw: String?): String? {
+            val t = raw?.trim()?.removeSurrounding("\"")?.trim().orEmpty()
+            return if (t.isEmpty() || t.equals("<unknown ssid>", ignoreCase = true)) null else t
+        }
     }
 
     data class Fire(val flow: AutomationFlow, val trigger: Trigger, val reason: String)
@@ -117,6 +144,8 @@ class AutomationEngine(private val places: PlaceResolver = PlaceResolver { null 
     private val inside = HashMap<String, Boolean>()
     private val timeFired = HashMap<String, Long>()
     private val lastRun = HashMap<String, Long>()
+    /** Süreli eşik: eşiğin öbür yanına geçildiği an (kimlik#indeks). */
+    private val since = HashMap<String, Long>()
 
     fun lastRunMs(flowId: String): Long? = lastRun[flowId]
 
@@ -124,12 +153,12 @@ class AutomationEngine(private val places: PlaceResolver = PlaceResolver { null 
     fun retain(flows: List<AutomationFlow>) {
         val ids = flows.map { it.id }.toSet()
         fun MutableMap<String, *>.prune() { keys.removeAll { it.substringBefore('#') !in ids } }
-        armed.prune(); inside.prune(); timeFired.prune(); lastRun.keys.retainAll(ids)
+        armed.prune(); inside.prune(); timeFired.prune(); since.prune(); lastRun.keys.retainAll(ids)
     }
 
     /** Akış kaydedilince (tetik değişmiş olabilir) o akışın kenar durumunu sıfırla. */
     fun resetFlow(id: String) {
-        listOf(armed, inside, timeFired).forEach { m -> m.keys.removeAll { it.substringBefore('#') == id } }
+        listOf<MutableMap<String, *>>(armed, inside, timeFired, since).forEach { m -> m.keys.removeAll { it.substringBefore('#') == id } }
     }
 
     fun markRun(flowId: String, nowMs: Long) { lastRun[flowId] = nowMs }
@@ -188,14 +217,21 @@ class AutomationEngine(private val places: PlaceResolver = PlaceResolver { null 
         is AutomationEvent.ButtonPress -> t is Trigger.Button && f.id == e.flowId
         is AutomationEvent.Startup -> t is Trigger.Startup && (t.source == StartupSource.ANY || t.source == e.source)
         is AutomationEvent.MediaKeyEvent -> t is Trigger.MediaKeyPress && t.key == e.key && t.press == e.press
+        is AutomationEvent.BluetoothChanged -> t is Trigger.Bluetooth && t.connected == e.connected && deviceMatches(t.device, e.name, e.address)
+        is AutomationEvent.WifiChanged -> t is Trigger.Wifi && t.connected == e.connected && ssidMatches(t.ssid, e.ssid)
     }
+
+    /** Bluetooth / Wi-Fi tetiği olan etkin akış var mı (sistem yayınlarını yalnız gerektiğinde dinlemek için). */
+    fun listensBluetooth(flows: List<AutomationFlow>): Boolean = flows.any { f -> f.enabled && f.triggers.any { it is Trigger.Bluetooth } }
+    fun listensWifi(flows: List<AutomationFlow>): Boolean = flows.any { f -> f.enabled && f.triggers.any { it is Trigger.Wifi } }
 
     // ---- kenar algılama
 
     private fun edge(key: String, t: Trigger, p: AutomationSignals?, s: AutomationSignals): String? = when (t) {
         is Trigger.Battery -> crossing(key, s.values[Signal.SOC_PCT], t.percent.toDouble(), t.direction, Signal.SOC_PCT.hysteresis)
             ?.let { AutomationText.trigger(t) }
-        is Trigger.Threshold -> crossing(key, s.values[t.signal], t.value, t.direction, t.signal.hysteresis)
+        is Trigger.Threshold -> (if (t.holdSec > 0) sustained(key, s.values[t.signal], t, s.nowMs)
+            else crossing(key, s.values[t.signal], t.value, t.direction, t.signal.hysteresis))
             ?.let { "${AutomationText.trigger(t)} (${AutomationText.num(it)} ${t.signal.unit})" }
         is Trigger.GearChange -> {
             val before = p?.gear
@@ -215,6 +251,29 @@ class AutomationEngine(private val places: PlaceResolver = PlaceResolver { null 
         if (a == null) { armed[key] = !reached; return null }  // taban çizgisi: eşiğin öbür yanındaysa kurulu
         if (rearm) { armed[key] = true; return null }
         if (a && reached) { armed[key] = false; return v }
+        return null
+    }
+
+    /**
+     * Süreli eşik: kurulu iken eşik geçilince sayaç başlar; değer histerezis payının dışına geri dönmeden [Trigger.Threshold.holdSec]
+     * dolarsa bir kez çalışır. Veri kesilirse sayaç sıfırlanır (kurulu kalır). Taban çizgisi kuralı [crossing] ile aynı.
+     */
+    private fun sustained(key: String, v: Double?, t: Trigger.Threshold, now: Long): Double? {
+        if (v == null) { since.remove(key); return null }
+        val up = t.direction == Direction.UP
+        val hyst = t.signal.hysteresis
+        val reached = if (up) v >= t.value else v <= t.value
+        val rearm = if (up) v < t.value - hyst else v > t.value + hyst
+        val a = armed[key]
+        if (a == null) { armed[key] = !reached; since.remove(key); return null }
+        if (rearm) { armed[key] = true; since.remove(key); return null }
+        if (!a) return null
+        val start = since[key] ?: if (reached) now.also { since[key] = it } else return null
+        if (now - start >= t.holdSec * 1000L) {
+            armed[key] = false
+            since.remove(key)
+            return v
+        }
         return null
     }
 
@@ -268,7 +327,7 @@ class AutomationEngine(private val places: PlaceResolver = PlaceResolver { null 
                     if (v == null) return "${c.signal.label} verisi yok ya da doğrulanmamış"
                     (c.min == null || v >= c.min) && (c.max == null || v <= c.max)
                 }
-                is Condition.TimeRange -> inTimeRange(s.minuteOfDay, c.fromMin, c.toMin)
+                is Condition.TimeRange -> (c.days.isEmpty() || s.dayOfWeek in c.days) && inTimeRange(s.minuteOfDay, c.fromMin, c.toMin)
                 is Condition.Location -> {
                     val lat = s.lat; val lon = s.lon
                     if (lat == null || lon == null || (s.accuracyM ?: Float.MAX_VALUE) > MAX_CONDITION_ACCURACY_M) return "konum yok"
@@ -376,4 +435,65 @@ object TextTemplate {
             .replace("{sicaklik}", v(Signal.OUTSIDE_TEMP_C, "°"))
             .replace("{menzil}", v(Signal.RANGE_KM, " km"))
     }
+}
+
+/**
+ * Kesintisiz sürüş süresi (dk). Hız ≥ [movingKmh] olunca oturum başlar; kısa duruşlar (ışık, trafik) sürer, [breakMs]
+ * boyunca durunca (mola) sıfırlanır. Hız bilinmiyorsa (GPS yok) durum değişmez.
+ */
+class DriveTimer(private val breakMs: Long = 10 * 60_000L, private val movingKmh: Double = 5.0) {
+    private var startMs: Long? = null
+    private var stoppedSince: Long? = null
+
+    fun onSample(nowMs: Long, speedKmh: Double?): Double? {
+        if (speedKmh != null) {
+            if (speedKmh >= movingKmh) {
+                if (startMs == null) startMs = nowMs
+                stoppedSince = null
+            } else if (startMs != null) {
+                val st = stoppedSince ?: nowMs.also { stoppedSince = it }
+                if (nowMs - st >= breakMs) { startMs = null; stoppedSince = null }
+            }
+        }
+        return startMs?.let { (nowMs - it) / 60_000.0 }
+    }
+
+    fun reset() { startMs = null; stoppedSince = null }
+}
+
+/** Güneş yüksekliği (NOAA yaklaşık formülü, ±0,5°). Saf; ağ gerektirmez. */
+object SunPosition {
+    /** Gün doğumu/batımı eşiği (kırılma + güneş yarıçapı). */
+    const val HORIZON_DEG = -0.833
+
+    fun elevationDeg(lat: Double, lon: Double, epochMs: Long): Double {
+        val jd = epochMs / 86_400_000.0 + 2_440_587.5
+        val t = (jd - 2_451_545.0) / 36_525.0
+        val l0 = norm(280.46646 + t * (36_000.76983 + t * 0.0003032))
+        val m = 357.52911 + t * (35_999.05029 - 0.0001537 * t)
+        val mr = Math.toRadians(m)
+        val c = Math.sin(mr) * (1.914602 - t * (0.004817 + 0.000014 * t)) + Math.sin(2 * mr) * (0.019993 - 0.000101 * t) + Math.sin(3 * mr) * 0.000289
+        val trueLong = l0 + c
+        val omega = 125.04 - 1934.136 * t
+        val lambda = trueLong - 0.00569 - 0.00478 * Math.sin(Math.toRadians(omega))
+        val eps0 = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0
+        val eps = eps0 + 0.00256 * Math.cos(Math.toRadians(omega))
+        val decl = Math.asin(Math.sin(Math.toRadians(eps)) * Math.sin(Math.toRadians(lambda)))
+        // Zaman denklemi (dk)
+        val y = Math.tan(Math.toRadians(eps / 2)).let { it * it }
+        val e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
+        val l0r = Math.toRadians(l0)
+        val eqTime = 4 * Math.toDegrees(
+            y * Math.sin(2 * l0r) - 2 * e * Math.sin(mr) + 4 * e * y * Math.sin(mr) * Math.cos(2 * l0r) -
+                0.5 * y * y * Math.sin(4 * l0r) - 1.25 * e * e * Math.sin(2 * mr),
+        )
+        val utcMin = ((epochMs % 86_400_000L + 86_400_000L) % 86_400_000L) / 60_000.0
+        val trueSolarMin = ((utcMin + eqTime + 4 * lon) % 1440 + 1440) % 1440
+        val hourAngle = Math.toRadians(trueSolarMin / 4 - 180)
+        val latR = Math.toRadians(lat)
+        val cosZen = Math.sin(latR) * Math.sin(decl) + Math.cos(latR) * Math.cos(decl) * Math.cos(hourAngle)
+        return 90.0 - Math.toDegrees(Math.acos(cosZen.coerceIn(-1.0, 1.0)))
+    }
+
+    private fun norm(d: Double): Double = ((d % 360) + 360) % 360
 }

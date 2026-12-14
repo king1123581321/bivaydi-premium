@@ -112,3 +112,26 @@ Sonraki `[screens]` commit'inde özellikle 01, 04a, 04c, 04e, 05, 12, 14b, 15, 2
 - Kokpit'te iki alt çubuk (Kokpit dock + araç çubuğu) — birleştirme davranış değişikliği; sahibine sorulmalı.
 - Tarayıcıda sayfa içeriği koyu üstüne koyu (WebView zorla koyulaştırma / sürüş karartması) — web modülü sahibi incelemeli.
 - `SplitScreenKit`, `VodDetailScreen`, `IptvSplitScreen`, `CarBarEditor`'da kalan elle `background+border` yüzeyler `glass`'a taşınabilir.
+
+## 6. HMI Kit temaları ve kadran entegrasyonu (2026-12-14)
+
+Kaynak: sahibinin gönderdiği varlık paketi (25 duvar kâğıdı × gündüz/gece, OKLCH tema JSON'ları, yay fiziği).
+İçe aktarıcı: `python3 -I tools/hmi_theme_import.py <paket> core/ui/src/main/assets/wallpapers` (yalnız Pillow).
+
+- **Duvar kâğıtları**: `hmiNN{d,n}.webp` (q85, 1920×1080, toplam ≈ 1,3 MB), `wallpapers.json` → `"collection": "HMI Kit"`,
+  `"style"` (space / nature / tech / abstract). Seçicide "Özgün · HMI Kit" bölümlü seçimi; HMI çifti tek küçük resim,
+  otomatik gece/gündüz eşi seçer. Özgün 20 duvar kâğıdı da `style` aldı; `tools/wallpapers/generate.py` bunları korur.
+- **Tema eşlemesi** (`theme`): `--accent-primary/secondary` → `accent/accent2` (anlam tonuna düşen — turuncu, altın,
+  yeşil — OKLCH'te 175–335° bandına döndürülür; birincil anlam tonundaysa ikincil birincil olur), `oklch.surfaceTint` →
+  gece kart tonu, `--glow-tint` → cam tonu, `--border-hairline` → `hairline`. Paketin gündüz temaları koyu cam
+  kullanıyordu; bizde gündüz açık cam (kart ≥ 0.94, cam ≥ 0.86 opak).
+- **Kontrast**: `ThemeContrast.enforce` — sürüşteki en kötü durumda (en parlak/koyu duvar kâğıdı pikseli + sürüş perdesi +
+  sürüş kartı) birincil ve ikincil yazı ≥ 7:1. `ThemeContrastTest` 70 temayı iki tonda sınar.
+- **Hareket**: `Motion.theme()` 1200 ms `cubic-bezier(0.22, 1, 0.36, 1)` → `animatePalette` (uygulama kökü + gösterge);
+  `Motion.screen()` yayı = response 0.42 s, sönüm 0.82 (k = (2π/0.42)² ≈ 224) → `Modifier.screenEnter()` (0.94 → 1 + soluklaşma);
+  sürüşte (`LocalDriving`) ölçek yok, 200 ms soluklaşma.
+- **Kadran**: "Kadran temayı izlesin" (varsayılan açık; önceki "Kadran rengi duvar kâğıdını izlesin" anahtarı) →
+  `ClusterTheme.palette` artık tam tema paletini verir: hazır tasarımlar, kokpit tasarımları (`CockpitColors.from`: vurgu,
+  Retro neon = ikincil vurgu; anlam renkleri sabit) ve Atölye adlı renkleri (`@accent`, `@accent2`, `@glow`, `@surface`,
+  `@material`, `@canvas`). Önerilen kadran (`ClusterThemeSuggest`): space → Precision Minimal, nature → Overland,
+  tech → EV Flow, abstract → Halkalar; "Uygula" ile (otomatik değiştirme yok).

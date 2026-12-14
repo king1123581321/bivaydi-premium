@@ -111,7 +111,8 @@ class ClusterCastActivity : ComponentActivity() {
         val h = rememberHour()
         val basePalette = paletteFor(appearance, h)
         val wallpaper = rememberWallpaper(basePalette)
-        val palette = ClusterTheme.palette(basePalette, wallpaper, followWp)
+        // "Kadran temayı izlesin": temanın renkleri; tema değişimi 1200 ms yumuşak geçişle.
+        val palette = com.bivaydi.premium.core.ui.animatePalette(ClusterTheme.palette(basePalette, wallpaper, followWp))
         val design = ClusterDesign.entries.getOrElse(designIdx) { ClusterDesign.RINGS }
 
         // Ana ekranın canlı özeti; yoksa CarPlay bildiriminden (ikincil kaynak) yedek özet.

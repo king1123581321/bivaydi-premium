@@ -189,7 +189,21 @@ adb shell input keyevent KEYCODE_BACK
 sleep 1
 go --es tab home
 shot 24b-ana-ekran-duvar-kagidi 6
-go --es wallpaper wp01 --ei layout_park 0 --es tab home
+# HMI Kit: tema seçici (koleksiyon sekmesi, çift küçük resim, önerilen kadran satırı), HMI temasıyla ana ekran ve
+# kadran (tema renkleri). Tema geçişi 1200 ms → her karede ≥ 6 sn bekleme.
+go --ei appearance 1 --ei layout_park 0 --ei cluster_design 0 --es wallpaper hmi01n --es tab wallpaper
+shot 24c-tema-secici-hmi-kit 8
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+go --es tab home
+shot 24d-ana-ekran-hmi-tema 6
+go --ez center_map false --es tab cluster
+shot 24e-kadran-hmi-tema-halkalar 10
+go --ei cluster_design 4 --es tab cluster
+shot 24f-kadran-hmi-tema-precision 8
+go --ei appearance 2 --es wallpaper hmi21d --es tab home
+shot 24g-ana-ekran-hmi-gunduz 8
+go --ei appearance 1 --ei cluster_design 0 --es wallpaper wp01 --ei layout_park 0 --es tab home
 sleep 2
 # Bölünmüş ekran (yatay, yan yana): solda AR Nav 3D harita kipi, sağda Canlı TV (Orta görünüm); ayırıcı %60.
 # AR kipi ekran açılırken okunur → önce başka sekmeye geçilir. Sonda bölünmüş ekran kapatılır ve AR kipi geri alınır.

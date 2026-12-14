@@ -75,6 +75,10 @@ class AutomationActions(private val app: Application, private val c: AppContaine
         is Action.Dashcam -> dashcam(a.command)
         is Action.LaunchApp -> launchApp(a.packageName)
         is Action.CarLinkEvent -> carLink(a)
+        is Action.Speak -> speak(a, s)
+        is Action.Sentry -> sentry(a.on)
+        is Action.NavigateCharger -> navigateCharger(a.radiusKm)
+        is Action.AppTheme -> { c.settings.setAppearance(a.theme.appearance); ok("tema: ${a.theme.label}") }
     }
 
     // ---- ekran
@@ -254,6 +258,44 @@ class AutomationActions(private val app: Application, private val c: AppContaine
     private fun launchApp(pkg: String): StepResult {
         AutomationSafety.packageProblem(pkg, app.packageName)?.let { return fail(it) }
         return if (launchPkg(pkg)) ok("başlatıldı") else fail("kurulu değil ya da açılamıyor")
+    }
+
+    // ---- sesli okuma
+
+    private fun speak(a: Action.Speak, s: AutomationSignals): StepResult {
+        val v = c.voice
+        if (!v.enabled) return fail("sesli yönlendirme kapalı")
+        if (!v.ready) return fail("TTS hazır değil")
+        v.speak(TextTemplate.render(a.text, s))
+        return ok("okundu")
+    }
+
+    // ---- Nöbetçi (uygulamanın kendi ivmeölçer + dashcam izlemesi; araca komut değil)
+
+    private fun sentry(on: Boolean): StepResult {
+        if (!on) {
+            com.bivaydi.premium.SentryForegroundService.stop(app)
+            c.sentry.disarm()
+            return ok("kapatıldı")
+        }
+        if (c.sentry.armed.value) return ok("zaten açık")
+        // Android 12: arka plandan ön plan servisi başlatma reddedilebilir → yine de süreç yaşadıkça izle.
+        val service = runCatching { com.bivaydi.premium.SentryForegroundService.start(app) }.isSuccess
+        if (service) return ok("açıldı")
+        return if (c.sentry.arm()) ok("açıldı (servis başlatılamadı; uygulama açık kaldıkça izler)") else fail("ivmeölçer yok")
+    }
+
+    // ---- en yakın şarj istasyonu
+
+    private suspend fun navigateCharger(radiusKm: Int): StepResult {
+        val g = c.vehicle.state.value.gps ?: return fail("GPS yok")
+        val list = withContext(Dispatchers.IO) {
+            runCatching { com.bivaydi.premium.feature.navigation.OverpassClient.chargingStations(g.latitude, g.longitude, radiusKm * 1_000) }
+        }.getOrElse { return fail("arama başarısız: ${it.message ?: it.javaClass.simpleName}") }
+        val st = list.firstOrNull() ?: return fail("$radiusKm km içinde şarj istasyonu yok")
+        RouteInbox.submit(RouteRequest(st.latitude, st.longitude, st.name.ifBlank { "Şarj istasyonu" }))
+        bringToFront("navigation")
+        return ok("rota: ${st.name.ifBlank { "şarj istasyonu" }}")
     }
 
     // ---- CarLink

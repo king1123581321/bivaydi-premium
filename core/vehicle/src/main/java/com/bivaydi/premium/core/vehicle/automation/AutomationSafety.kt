@@ -16,7 +16,7 @@ object AutomationSafety {
     /** Şemadaki tek geçerli eylem türleri. */
     val ALLOWED_ACTIONS: List<String> = listOf(
         "open_screen", "home_layout", "split", "notify", "sound", "media", "open_music", "navigate",
-        "http", "dashcam", "launch_app", "carlink_event",
+        "http", "dashcam", "launch_app", "carlink_event", "speak", "sentry", "navigate_charger", "app_theme",
     )
 
     /**

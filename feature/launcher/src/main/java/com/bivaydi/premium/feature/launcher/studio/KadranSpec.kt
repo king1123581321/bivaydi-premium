@@ -23,9 +23,14 @@ sealed interface KColor {
 }
 
 object KColors {
-    /** Paletten gelen yerleşik adlar (uygulamanın gece/gündüz paleti ve duvar kâğıdı tonunu izler). */
+    /**
+     * Paletten gelen yerleşik adlar (uygulamanın gece/gündüz paleti ve "Kadran temayı izlesin" açıkken seçili temayı izler):
+     * `@accent` tema vurgusu, `@accent2` ikincil vurgu, `@glow` vurgu parıltısı (%28), `@surface`/`@material` kart ve cam,
+     * `@canvas` zemin. Anlam renkleri (`@green`, `@orange`, `@red`) temadan bağımsızdır.
+     */
     val BUILTIN = listOf(
-        "accent", "label", "secondary", "tertiary", "fill", "surface", "separator",
+        "accent", "accent2", "glow", "canvas", "material",
+        "label", "secondary", "tertiary", "fill", "surface", "separator",
         "blue", "green", "orange", "red", "indigo", "purple", "teal", "pink", "gray", "white", "black", "transparent",
     )
     private val HEX = Regex("^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
