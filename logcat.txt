@@ -1,0 +1,300 @@
+12-14 22:17:19.663  6175  6209 D BivaydiIptv: DEAD TLS hatası: https://edge1.socialsmart.tv/altastv/bant1/playlist.m3u8
+12-14 22:17:19.663  6175  6209 D BivaydiIptv: DEAD zaman aşımı: http://185.234.111.229:8000/play/a05u
+12-14 22:17:24.109  6175  6175 D BivaydiWeb: LOG tanı: pencere 758x288, harita 758x288, zoom 12, yüklü karo 12, css absolute @68
+12-14 22:17:28.595  6175  6212 D BivaydiIptv: DEAD alan adı çözülemedi: https://win1.yayin.com.tr/bursatv/bursatv/playlist.m3u8
+12-14 22:17:28.595  6175  6212 D BivaydiIptv: DEAD TLS hatası: https://edge1.socialsmart.tv/caytv/bant1/playlist.m3u8
+12-14 22:17:28.595  6175  6212 D BivaydiIptv: DEAD TLS hatası: https://cdn-cekmekoybeltv.yayin.com.tr/cekmekoybeltv/cekmekoybeltv_1080p/playlist.m3u8
+12-14 22:17:30.089   550  1346 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:17:37.794   550  1346 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:17:38.912  6175  6209 D BivaydiIptv: DEAD TLS hatası: https://edge1.socialsmart.tv/kanal32/bant1/playlist.m3u8
+12-14 22:17:38.912  6175  6209 D BivaydiIptv: DEAD TLS hatası: https://edge1.socialsmart.tv/kanal33/bant1/playlist.m3u8
+12-14 22:17:38.912  6175  6209 D BivaydiIptv: DEAD alan adı çözülemedi: https://vdo.digitalbox.xyz:3266/live/kanal34tvlive.m3u8
+12-14 22:17:39.813   550  1346 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:17:40.235  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:17:40.266  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:17:45.233  6175  6175 D BivaydiWeb: LOG tanı: pencere 858x572, harita 858x572, zoom 12, yüklü karo 12, css absolute @68
+12-14 22:17:49.844  6175  7945 D BivaydiIptv: DEAD boş yanıt: https://customer-9vqui33qma2rownb.cloudflarestream.com/7792e558fe54e23bdd4b462ec275cdba/manifest/video.m3u8
+12-14 22:17:49.844  6175  7945 D BivaydiIptv: DEAD HTTP 404: https://tele1-live.ercdn.net/tele1/tele1.m3u8
+12-14 22:17:49.844  6175  7945 D BivaydiIptv: DEAD bölüm: HTTP 404: https://tv-e-okul00.medya.trt.com.tr/master.m3u8
+12-14 22:17:53.356   550  4334 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:17:59.156  6175  6213 D BivaydiIptv: DEAD HTTP 404: https://tvnet-live.lg.mncdn.com/tvnet/tvnet/playlist.m3u8
+12-14 22:17:59.156  6175  6213 D BivaydiIptv: DEAD HTTP 404: https://yayin1.canlitv.fun/live/kibrisadatv.stream/playlist.m3u8
+12-14 22:17:59.156  6175  6213 D BivaydiIptv: DEAD varyant: HTTP 404: https://5a3ed7a72ed4b.streamlock.net/live/SMIL:myStream.smil/playlist.m3u8
+12-14 22:17:59.158  6175  6213 I BivaydiIptv: kanal denetimi bitti: 111 kanal çalışmıyor
+12-14 22:18:03.170   550   584 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:18:03.710   550   593 I WindowManager: Screen frozen for +710ms due to Window{e75fe8b u0 com.bivaydi.premium/com.bivaydi.premium.MainActivity}
+12-14 22:18:14.875   550  1062 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:18:30.172   550  1062 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:18:38.491   550  1072 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:18:38.744  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:18:38.781  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:18:40.517   550  1072 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:18:41.043  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:18:41.155  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:18:46.044  6175  6175 D BivaydiWeb: LOG tanı: pencere 592x332, harita 592x332, zoom 12, yüklü karo 9, css absolute @68
+12-14 22:18:50.188   550  1072 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:18:50.549  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:18:50.554  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:18:55.549  6175  6175 D BivaydiWeb: LOG tanı: pencere 286x161, harita 286x161, zoom 12, yüklü karo 2, css absolute @68
+12-14 22:19:01.642   550   584 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:19:01.860  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:19:02.017  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:19:06.858  6175  6175 D BivaydiWeb: LOG tanı: pencere 286x239, harita 286x239, zoom 12, yüklü karo 2, css absolute @68
+12-14 22:19:13.240   550   584 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:19:13.614  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:19:13.742  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:19:18.615  6175  6175 D BivaydiWeb: LOG tanı: pencere 334x358, harita 334x358, zoom 12, yüklü karo 6, css absolute @68
+12-14 22:19:24.601   550   584 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:19:34.149   550   584 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:19:34.220   550  1062 D ConnectivityService: requestNetwork for uid/pid:10145/6175 activeRequest: null callbackRequest: 146 [NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]] callback flags: 0 priority: 2147483647
+12-14 22:19:34.222   550   760 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]
+12-14 22:19:34.222   550   760 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]
+12-14 22:19:34.222   550   760 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]
+12-14 22:19:34.242   550   601 I ActivityManager: Start proc 8307:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1/u0i1 for  {com.bivaydi.premium/org.chromium.content.app.SandboxedProcessService0:1}
+12-14 22:19:34.699  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:19:34.748  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:19:39.699  6175  6175 D BivaydiWeb: LOG tanı: pencere 1144x430, harita 1144x430, zoom 12, yüklü karo 15, css absolute @68
+12-14 22:19:45.792   550  4334 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:19:46.009  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:19:46.019  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:19:50.991  6175  6175 D BivaydiWeb: LOG tanı: pencere 286x161, harita 286x161, zoom 12, yüklü karo 2, css absolute @68
+12-14 22:19:55.334   550  5126 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:04.639   550  1346 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:11.970   550  1346 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:19.421   550  5126 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:20.125  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 654823(11MB) AllocSpace objects, 2(104KB) LOS objects, 49% free, 11MB/23MB, paused 137us,4.259ms total 113.340ms
+12-14 22:20:26.737   550  5126 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:26.799   550  5126 D ConnectivityService: requestNetwork for uid/pid:10145/6175 activeRequest: null callbackRequest: 150 [NetworkRequest [ REQUEST id=151, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]] callback flags: 0 priority: 2147483647
+12-14 22:20:26.802   550   760 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=151, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]
+12-14 22:20:26.802   550   760 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=151, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]
+12-14 22:20:26.802   550   760 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=151, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10145 RequestorUid: 10145 RequestorPkg: com.bivaydi.premium] ]
+12-14 22:20:26.809   550   601 I ActivityManager: Start proc 8472:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2/u0i2 for  {com.bivaydi.premium/org.chromium.content.app.SandboxedProcessService0:2}
+12-14 22:20:27.262  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:20:27.345  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:20:28.794   550   584 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:30.272  6175  8054 I BivaydiVision: Model indirildi: 4602795 bayt, etag="cebf64af6c35e5abd734494685064842"
+12-14 22:20:31.504  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:20:31.505  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:20:31.516  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:20:31.716  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 584456(10207KB) AllocSpace objects, 8(448KB) LOS objects, 41% free, 13MB/23MB, paused 3.567ms,117us total 102.154ms
+12-14 22:20:31.769  6175  6175 D BivaydiWeb: WARNING Image "office" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:31.769  6175  6175 D BivaydiWeb: WARNING Image "ferry_terminal" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:31.771  6175  6175 D BivaydiWeb: WARNING Image "gate" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:32.295  6175  6175 D BivaydiWeb: WARNING Image "swimming_pool" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:33.871  6175  6175 D BivaydiWeb: LOG [map3d] hazır, maplibre 4.7.1 @36
+12-14 22:20:37.015  6175  6184 I bivaydi.premiu: Compiler allocated 4462KB to compile java.lang.Object s3.O.e(java.lang.Object, java.lang.Object, java.lang.Object)
+12-14 22:20:42.422   550  5126 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:42.965  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:20:43.028  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:20:47.966  6175  6175 D BivaydiWeb: LOG tanı: pencere 646x616, harita 646x616, zoom 12, yüklü karo 9, css absolute @68
+12-14 22:20:55.910   550  2702 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:20:57.321  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:20:57.321  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:20:57.321  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:20:57.321  6175  6175 D BivaydiWeb: WARNING Image "ferry_terminal" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:57.321  6175  6175 D BivaydiWeb: WARNING Image "office" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:57.321  6175  6175 D BivaydiWeb: WARNING Image "gate" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:20:58.240  6175  6175 D BivaydiWeb: WARNING Image "swimming_pool" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:00.397  6175  6175 D BivaydiWeb: LOG [map3d] hazır, maplibre 4.7.1 @36
+12-14 22:21:11.521   550  5126 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:12.073  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:21:12.107  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:21:13.553   550  2702 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:15.881  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 668591(11MB) AllocSpace objects, 6(200KB) LOS objects, 49% free, 11MB/22MB, paused 15us,17us total 145.684ms
+12-14 22:21:16.729  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:21:16.730  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:21:16.730  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:21:16.730  6175  6175 D BivaydiWeb: WARNING Image "ferry_terminal" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:16.731  6175  6175 D BivaydiWeb: WARNING Image "office" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:16.731  6175  6175 D BivaydiWeb: WARNING Image "gate" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:17.769  6175  6175 D BivaydiWeb: WARNING Image "swimming_pool" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:24.183  6175  6175 D BivaydiWeb: LOG [map3d] hazır, maplibre 4.7.1 @36
+12-14 22:21:29.131  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 529164(10MB) AllocSpace objects, 0(0B) LOS objects, 47% free, 11MB/22MB, paused 22us,24us total 140.839ms
+12-14 22:21:29.903   550   585 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:30.724  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:21:30.762  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:21:31.957   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:34.642  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:21:34.642  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:21:34.642  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:21:34.643  6175  6175 D BivaydiWeb: WARNING Image "ferry_terminal" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:34.643  6175  6175 D BivaydiWeb: WARNING Image "office" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:34.643  6175  6175 D BivaydiWeb: WARNING Image "gate" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:35.890  6175  6175 D BivaydiWeb: WARNING Image "swimming_pool" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:21:38.568  6175  6185 W bivaydi.premiu: Suspending all threads took: 10.792ms
+12-14 22:21:38.632  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 483762(10MB) AllocSpace objects, 4(152KB) LOS objects, 49% free, 12MB/24MB, paused 22us,12.806ms total 134.908ms
+12-14 22:21:42.755  6175  6175 D BivaydiWeb: LOG [map3d] hazır, maplibre 4.7.1 @36
+12-14 22:21:43.347   550  1013 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:44.997  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:21:45.085  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:21:45.378   550  1013 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:54.830   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:21:55.060   815   815 D MediaPlayerList: onActiveSessionsChanged: controller: com.bivaydi.premium
+12-14 22:21:55.060   815   815 I MediaPlayerList: Adding wrapped media player: com.bivaydi.premium at key: 1
+12-14 22:22:04.122   550   585 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:11.461   550  1013 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:26.834   550   585 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:33.153   550   585 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:39.648   550   585 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:45.993   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:57.316   550   585 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:22:57.319   550  2243 I ActivityTaskManager: START u0 {cmp=com.bivaydi.premium/.surround.SurroundViewActivity} from uid 10145
+12-14 22:22:57.509   550   589 I ActivityTaskManager: Displayed com.bivaydi.premium/.surround.SurroundViewActivity: +180ms
+12-14 22:23:12.986   550  1013 W InputManager-JNI: Input channel object '2f80560 com.bivaydi.premium/com.bivaydi.premium.surround.SurroundViewActivity (client)' was disposed without first being removed with the input manager!
+12-14 22:23:17.686   550  1013 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:23:18.228  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:23:18.337  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:23:23.175  6175  6175 D BivaydiWeb: LOG tanı: pencere 1144x500, harita 1144x500, zoom 12, yüklü karo 15, css absolute @68
+12-14 22:23:33.381   550  4876 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:23:33.399   550  4876 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:23:33.968  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:23:34.168  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:23:38.968  6175  6175 D BivaydiWeb: LOG tanı: pencere 597x224, harita 597x224, zoom 12, yüklü karo 3, css absolute @68
+12-14 22:23:43.008   550   881 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:23:50.436   550  4876 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:23:58.034   550  1013 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:24:00.060   550  1013 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:24:00.508  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:24:00.653  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:24:05.509  6175  6175 D BivaydiWeb: LOG tanı: pencere 1144x500, harita 1144x500, zoom 12, yüklü karo 15, css absolute @68
+12-14 22:24:13.701   550   881 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:24:23.353   550  4876 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:24:23.454   550  4876 I MediaFocusControl: requestAudioFocus() from uid/pid 10145/6175 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE clientId=android.media.AudioManager@dba60f6t1.b@62a6cf7 callingPack=com.bivaydi.premium req=1 flags=0x0 sdk=31
+12-14 22:24:24.959  6175  6184 I bivaydi.premiu: Compiler allocated 4333KB to compile y1.i y1.o.d(y1.l, y1.i, A1.I, java.lang.String)
+12-14 22:24:25.121  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 774932(14MB) AllocSpace objects, 3(124KB) LOS objects, 50% free, 18MB/36MB, paused 68us,107us total 173.497ms
+12-14 22:24:26.402   550   550 D MediaSessionService: Media button session is changed to com.bivaydi.premium/androidx.media3.session.id.bivaydi-music (userId=0)
+12-14 22:24:26.403   815   815 I MediaPlayerList: onMediaKeyEventSessionChanged: token=com.bivaydi.premium
+12-14 22:24:26.405   815   815 D MediaPlayerList: setActivePlayer(): setting player to com.bivaydi.premium
+12-14 22:24:26.407   815   815 D MediaPlayerList: onActiveSessionsChanged: controller: com.bivaydi.premium
+12-14 22:24:26.408   815   815 D MediaPlayerList: Already have a controller for the player: com.bivaydi.premium, updating instead
+12-14 22:24:26.459  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 786452(16MB) AllocSpace objects, 7(264KB) LOS objects, 49% free, 20MB/41MB, paused 112us,71us total 114.759ms
+12-14 22:24:28.730  6175  6185 I bivaydi.premiu: NativeAlloc concurrent copying GC freed 556438(16MB) AllocSpace objects, 3(156KB) LOS objects, 46% free, 27MB/51MB, paused 5.614ms,20us total 542.411ms
+12-14 22:24:32.837  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 586979(13MB) AllocSpace objects, 0(0B) LOS objects, 3% free, 49MB/51MB, paused 42us,20us total 442.797ms
+12-14 22:24:33.739  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 734148(22MB) AllocSpace objects, 1(68KB) LOS objects, 33% free, 48MB/72MB, paused 26.197ms,93us total 809.237ms
+12-14 22:24:35.537  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 697461(19MB) AllocSpace objects, 1(20KB) LOS objects, 25% free, 53MB/72MB, paused 16us,52us total 328.766ms
+12-14 22:24:42.220  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1285127(34MB) AllocSpace objects, 4(176KB) LOS objects, 31% free, 52MB/76MB, paused 25us,24us total 877.821ms
+12-14 22:24:45.556   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:24:48.239  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 1382899(25MB) AllocSpace objects, 8(224KB) LOS objects, 31% free, 52MB/76MB, paused 30us,107us total 287.315ms
+12-14 22:24:48.890  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1043391(29MB) AllocSpace objects, 2(40KB) LOS objects, 33% free, 48MB/72MB, paused 115us,115us total 128.176ms
+12-14 22:24:53.428  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 767206(17MB) AllocSpace objects, 1(68KB) LOS objects, 13% free, 62MB/72MB, paused 26us,22us total 427.213ms
+12-14 22:24:55.935  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 695705(20MB) AllocSpace objects, 7(244KB) LOS objects, 27% free, 64MB/88MB, paused 24us,24us total 993.022ms
+12-14 22:24:56.615   550   881 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:24:57.717  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 838981(25MB) AllocSpace objects, 1(20KB) LOS objects, 22% free, 68MB/88MB, paused 71us,23us total 534.369ms
+12-14 22:24:57.726  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:24:57.726  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:25:01.667  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1216989(38MB) AllocSpace objects, 15(304KB) LOS objects, 30% free, 54MB/78MB, paused 159us,95us total 591.095ms
+12-14 22:25:02.610  6175  6175 D BivaydiWeb: LOG tanı: pencere 646x616, harita 646x616, zoom 12, yüklü karo 9, css absolute @68
+12-14 22:25:07.932  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 1064840(21MB) AllocSpace objects, 0(0B) LOS objects, 17% free, 64MB/78MB, paused 26us,21us total 522.117ms
+12-14 22:25:07.991   550  2702 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:10.051   550  2702 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:10.672  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 653953(12MB) AllocSpace objects, 9(364KB) LOS objects, 27% free, 21MB/29MB, paused 2.536ms,125us total 130.136ms
+12-14 22:25:27.435   550  1062 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:36.815   550  2998 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:36.921   550  2998 I MediaFocusControl: requestAudioFocus() from uid/pid 10145/6175 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE clientId=android.media.AudioManager@dba60f6t1.b@aa03ed9 callingPack=com.bivaydi.premium req=1 flags=0x0 sdk=31
+12-14 22:25:38.355  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 564190(16MB) AllocSpace objects, 86(1720KB) LOS objects, 46% free, 27MB/51MB, paused 29us,95us total 110.398ms
+12-14 22:25:38.875   550  1072 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:39.848  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:25:40.055  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:25:40.922   550  1072 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:43.043  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 803301(17MB) AllocSpace objects, 24(776KB) LOS objects, 29% free, 36MB/51MB, paused 117us,27us total 519.646ms
+12-14 22:25:45.299  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 881290(29MB) AllocSpace objects, 38(1540KB) LOS objects, 41% free, 34MB/58MB, paused 2.083ms,29us total 1.053s
+12-14 22:25:45.525  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:25:45.525  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:25:47.205  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 682550(23MB) AllocSpace objects, 11(1036KB) LOS objects, 0% free, 83MB/83MB, paused 44.276ms,54us total 1.064s
+12-14 22:25:48.396  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1469497(49MB) AllocSpace objects, 48(1432KB) LOS objects, 37% free, 39MB/63MB, paused 29us,33us total 1.185s
+12-14 22:25:49.960  6175  6175 D BivaydiWeb: LOG tanı: pencere 405x340, harita 405x340, zoom 12, yüklü karo 9, css absolute @68
+12-14 22:25:52.784   550  1062 W InputManager-JNI: Input channel object 'f5dde8b com.bivaydi.premium/com.bivaydi.premium.MainActivity (client)' was disposed without first being removed with the input manager!
+12-14 22:25:53.592   550  2998 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:25:54.235  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 566274(18MB) AllocSpace objects, 26(3796KB) LOS objects, 0% free, 71MB/71MB, paused 28us,51us total 1.252s
+12-14 22:25:55.682  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 932334(32MB) AllocSpace objects, 34(680KB) LOS objects, 36% free, 42MB/66MB, paused 18us,26us total 1.444s
+12-14 22:26:00.542  6175  6185 I bivaydi.premiu: NativeAlloc concurrent copying GC freed 849772(29MB) AllocSpace objects, 23(572KB) LOS objects, 32% free, 50MB/74MB, paused 109us,25us total 1.037s
+12-14 22:26:03.133   550  2998 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:26:05.296  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:26:05.296  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:26:05.363  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 688684(22MB) AllocSpace objects, 8(368KB) LOS objects, 22% free, 57MB/74MB, paused 52us,29us total 817.330ms
+12-14 22:26:08.618  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 893152(31MB) AllocSpace objects, 9(280KB) LOS objects, 27% free, 63MB/87MB, paused 72us,46us total 1.653s
+12-14 22:26:09.991  6175  6175 D BivaydiWeb: LOG tanı: pencere 531x298, harita 531x298, zoom 12, yüklü karo 9, css absolute @68
+12-14 22:26:14.334   550   646 W InputManager-JNI: Input channel object '44d07c9 com.bivaydi.premium/com.bivaydi.premium.MainActivity (client)' was disposed without first being removed with the input manager!
+12-14 22:26:15.094  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 635553(20MB) AllocSpace objects, 3(108KB) LOS objects, 10% free, 78MB/87MB, paused 32us,40us total 1.023s
+12-14 22:26:15.230   550   646 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:26:18.471  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 860213(29MB) AllocSpace objects, 4(128KB) LOS objects, 29% free, 57MB/81MB, paused 31us,34us total 130.360ms
+12-14 22:26:22.980   550   646 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:26:23.469  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:26:23.469  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:26:27.886  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 493193(10MB) AllocSpace objects, 0(0B) LOS objects, 7% free, 75MB/81MB, paused 28us,106us total 223.068ms
+12-14 22:26:28.410  6175  6175 D BivaydiWeb: LOG tanı: pencere 286x161, harita 286x161, zoom 12, yüklü karo 2, css absolute @68
+12-14 22:26:29.103  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 559212(19MB) AllocSpace objects, 3(220KB) LOS objects, 26% free, 66MB/90MB, paused 25us,33us total 927.978ms
+12-14 22:26:34.560   550  1062 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:26:34.659  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 430610(10MB) AllocSpace objects, 0(0B) LOS objects, 7% free, 83MB/90MB, paused 27us,3.153ms total 100.267ms
+12-14 22:26:35.195  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 443451(16MB) AllocSpace objects, 5(212KB) LOS objects, 23% free, 76MB/100MB, paused 95us,126us total 255.188ms
+12-14 22:26:41.965  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 760016(16MB) AllocSpace objects, 0(0B) LOS objects, 12% free, 87MB/100MB, paused 27us,28us total 121.311ms
+12-14 22:26:45.293   550  2492 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:26:46.631  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 662411(20MB) AllocSpace objects, 15(520KB) LOS objects, 23% free, 79MB/103MB, paused 26us,130us total 965.816ms
+12-14 22:26:47.227  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:26:47.227  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:26:51.970  6175  6175 D BivaydiWeb: LOG tanı: pencere 592x332, harita 592x332, zoom 12, yüklü karo 9, css absolute @68
+12-14 22:26:54.193  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 638542(18MB) AllocSpace objects, 1(20KB) LOS objects, 17% free, 85MB/103MB, paused 49us,41us total 788.830ms
+12-14 22:26:57.545  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 645313(21MB) AllocSpace objects, 2(136KB) LOS objects, 22% free, 83MB/107MB, paused 60us,29us total 975.264ms
+12-14 22:26:58.650   550  1062 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:00.877   550  2492 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:02.488  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:27:02.492  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:27:03.083   550  2492 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:05.435  6175  6184 I bivaydi.premiu: Compiler allocated 4559KB to compile void s3.j0.a(com.bivaydi.premium.core.vehicle.model.VehicleState, s3.A1, M2.G, M2.k, s3.e2, g4.a, V.o, boolean, boolean, boolean, boolean, J.m, int, int)
+12-14 22:27:05.457  6175  6184 I bivaydi.premiu: Compiler allocated 4443KB to compile java.lang.Object s3.O.e(java.lang.Object, java.lang.Object, java.lang.Object)
+12-14 22:27:05.626  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 541904(17MB) AllocSpace objects, 9(436KB) LOS objects, 15% free, 90MB/107MB, paused 23us,27us total 297.957ms
+12-14 22:27:09.920  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:27:09.920  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:27:09.920  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:27:10.437  6175  6175 D BivaydiWeb: WARNING Image "ferry_terminal" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:27:10.437  6175  6175 D BivaydiWeb: WARNING Image "office" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:27:10.437  6175  6175 D BivaydiWeb: WARNING Image "gate" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:27:10.795  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1409595(34MB) AllocSpace objects, 6(228KB) LOS objects, 21% free, 87MB/111MB, paused 33us,28us total 952.072ms
+12-14 22:27:19.871  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 579036(19MB) AllocSpace objects, 5(196KB) LOS objects, 15% free, 94MB/111MB, paused 24us,18us total 1.618s
+12-14 22:27:19.873   550   646 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:22.775   550  2492 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:24.076   550   593 I WindowManager: Screen frozen for +2s20ms due to Window{e75fe8b u0 com.bivaydi.premium/com.bivaydi.premium.MainActivity}
+12-14 22:27:24.550  6175  6185 I bivaydi.premiu: ThreadFlipBegin blocked for 118.327ms
+12-14 22:27:25.855  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 873416(25MB) AllocSpace objects, 13(448KB) LOS objects, 18% free, 104MB/128MB, paused 48us,26us total 1.750s
+12-14 22:27:29.736  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:27:29.736  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:27:32.441  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 909124(26MB) AllocSpace objects, 1(68KB) LOS objects, 19% free, 101MB/125MB, paused 25us,54us total 640.943ms
+12-14 22:27:34.666  6175  6175 D BivaydiWeb: LOG tanı: pencere 604x215, harita 604x215, zoom 12, yüklü karo 3, css absolute @68
+12-14 22:27:38.410   550  1168 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:40.095  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:27:40.485  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:27:41.519  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 902819(31MB) AllocSpace objects, 7(212KB) LOS objects, 20% free, 93MB/117MB, paused 21us,28us total 1.586s
+12-14 22:27:45.090  6175  6175 D BivaydiWeb: LOG tanı: pencere 688x304, harita 688x304, zoom 12, yüklü karo 12, css absolute @68
+12-14 22:27:50.440  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 623631(18MB) AllocSpace objects, 3(60KB) LOS objects, 15% free, 99MB/117MB, paused 62us,167us total 500.582ms
+12-14 22:27:53.231   550  2492 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:53.962  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 744059(25MB) AllocSpace objects, 1(20KB) LOS objects, 20% free, 94MB/118MB, paused 19us,1.353ms total 1.019s
+12-14 22:27:54.925  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:27:54.925  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:27:55.350   550  2492 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:27:57.470  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:27:57.556  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:28:02.505  6175  6175 D BivaydiWeb: LOG tanı: pencere 688x459, harita 688x459, zoom 12, yüklü karo 12, css absolute @68
+12-14 22:28:03.296  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 594346(18MB) AllocSpace objects, 4(148KB) LOS objects, 15% free, 100MB/118MB, paused 16us,27us total 193.930ms
+12-14 22:28:08.104  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 823235(25MB) AllocSpace objects, 1(24KB) LOS objects, 19% free, 96MB/120MB, paused 34us,29us total 1.231s
+12-14 22:28:09.958   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:28:16.176  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 617164(18MB) AllocSpace objects, 3(60KB) LOS objects, 14% free, 103MB/120MB, paused 30us,25us total 506.342ms
+12-14 22:28:21.245  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 877537(27MB) AllocSpace objects, 2(44KB) LOS objects, 19% free, 97MB/121MB, paused 26us,25us total 675.383ms
+12-14 22:28:22.267   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:28:28.896  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 549958(18MB) AllocSpace objects, 1(24KB) LOS objects, 0% free, 121MB/121MB, paused 37us,27us total 1.220s
+12-14 22:28:31.485  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 700606(26MB) AllocSpace objects, 4(128KB) LOS objects, 20% free, 94MB/118MB, paused 41us,32us total 1.877s
+12-14 22:28:31.771   550   646 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:28:33.942   550   646 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:28:34.031  6175  6175 D BivaydiWeb: LOG bivaydi map ready, leaflet 1.9.4 @63
+12-14 22:28:34.032  6175  6175 D BivaydiWeb: LOG karo yüklendi: 1 (night) @54
+12-14 22:28:36.358  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 530394(17MB) AllocSpace objects, 5(216KB) LOS objects, 12% free, 104MB/118MB, paused 2.735ms,37us total 827.297ms
+12-14 22:28:39.368  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1269441(27MB) AllocSpace objects, 4(184KB) LOS objects, 17% free, 111MB/135MB, paused 196us,30us total 1.241s
+12-14 22:28:39.564  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:28:39.573  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:28:39.573  6175  6175 D BivaydiWeb: WARNING Expected value to be of type number, but found null instead. @1
+12-14 22:28:39.745  6175  6175 D BivaydiWeb: WARNING Image "office" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:28:39.748  6175  6175 D BivaydiWeb: WARNING Image "ferry_terminal" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:28:40.043  6175  6175 D BivaydiWeb: WARNING Image "gate" could not be loaded. Please make sure you have added the image with map.addImage() or a "sprite" property in your style. You can provide missing images by listening for the "styleimagemissing" map event. @42
+12-14 22:28:42.054  6175  6185 I bivaydi.premiu: Background young concurrent copying GC freed 1324112(32MB) AllocSpace objects, 0(0B) LOS objects, 18% free, 104MB/128MB, paused 24us,57us total 779.664ms
+12-14 22:28:49.382  6175  6175 D BivaydiWeb: LOG [map3d] hazır, maplibre 4.7.1 @36
+12-14 22:28:50.263   550  2243 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.bivaydi.premium/.MainActivity (has extras)} from uid 2000
+12-14 22:28:53.567  6175  6185 I bivaydi.premiu: Background concurrent copying GC freed 1116104(39MB) AllocSpace objects, 8(304KB) LOS objects, 18% free, 105MB/129MB, paused 20us,24us total 1.758s
