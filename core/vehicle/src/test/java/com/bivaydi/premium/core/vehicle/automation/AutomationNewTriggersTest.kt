@@ -230,7 +230,10 @@ class AutomationNewTriggersTest {
             assertNotNull("şablon yok: $k", t)
             assertTrue(t!!.title.isNotBlank() && t.subtitle.length >= 20)
         }
-        assertEquals("Kilit/klima gibi araç komutları güvenlik nedeniyle desteklenmez.", AutomationTemplates.VEHICLE_COMMAND_NOTE)
+        assertEquals(
+            "Klima/kilit gibi araç konfor komutları yalnız Ayarlar → Araç konfor kontrolleri açıkken çalışır; sürüş komutları hiç yoktur.",
+            AutomationTemplates.VEHICLE_COMMAND_NOTE,
+        )
     }
 
     @Test fun everyTemplatePassesAutomationSafety() {

@@ -6,7 +6,7 @@ package com.bivaydi.premium.core.vehicle.automation
  * Kit yalnız metindir; uygulama hiçbir yapay zekâ servisine kendiliğinden bağlanmaz.
  */
 object AutomationPromptKit {
-    fun build(userRequest: String = ""): String = buildString {
+    fun build(userRequest: String = "", comfortEnabled: Boolean = false): String = buildString {
         appendLine("Bir araç ana ekran uygulaması (bivaydi) için otomasyon JSON'u yaz. YALNIZ JSON döndür, açıklama yazma.")
         appendLine()
         appendLine("ŞEMA (sürüm ${AutomationCodec.VERSION}):")
@@ -52,9 +52,21 @@ object AutomationPromptKit {
         appendLine("""- {"type":"sentry","on":true}  uygulamanın Nöbetçi/dashcam izlemesi (araca komut değil)""")
         appendLine("""- {"type":"navigate_charger","radiusKm":15}  en yakın şarj istasyonuna rota""")
         appendLine("""- {"type":"app_theme","theme":"night|day|auto"}  uygulama teması""")
-        appendLine()
-        appendLine("YASAK (araca yazma komutu, uygulama bunları REDDEDER): klima/ısıtma/buz çözme, koltuk, cam, bagaj, sunroof, kilit/kapı,")
-        appendLine("sürüş modu, rejenerasyon, ışıklar, korna, direksiyon/fren/gaz/vites komutu, ADAS, şarj kapağı/şarj başlatma, CAN, aracı çalıştırma.")
+        if (comfortEnabled) {
+            appendLine("""- {"type":"comfort","command":KOMUT,...}  araç KONFOR komutu (kullanıcı Ayarlar'da açtı). KOMUT yalnız şunlar:""")
+            appendLine("""  climate_power {"on":true} · climate_temp {"celsius":22} · climate_temp_step {"up":true} · ac {"on":true} · fan {"level":3} · fan_step {"up":true}""")
+            appendLine("""  defrost {"target":"front|rear","on":true} · seat_heat / seat_vent {"seat":"driver|passenger","level":0-3}""")
+            appendLine("""  window {"which":"driver|passenger|rear_left|rear_right|all","open":true} · sunroof / sunshade / trunk {"open":true}""")
+            appendLine("""  interior_light {"on":true} · ambient_light {"color":"#RRGGBB","brightness":0-100} · door_lock {"lock":true}""")
+            appendLine("  Cam/sunroof/bagaj/kilit yalnız P'de ve araç dururken çalışır; kilit açma (lock:false) ayrıca kullanıcı onayı ister.")
+            appendLine()
+            appendLine("YASAK (uygulama REDDEDER): sürüş modu, rejenerasyon, korna, dış ışıklar, direksiyon/fren/gaz/vites komutu, ADAS,")
+            appendLine("şarj kapağı/şarj başlatma, CAN, aracı çalıştırma. Konfor komutları YALNIZ \"comfort\" türüyle yazılır.")
+        } else {
+            appendLine()
+            appendLine("YASAK (araca yazma komutu, uygulama bunları REDDEDER): klima/ısıtma/buz çözme, koltuk, cam, bagaj, sunroof, kilit/kapı,")
+            appendLine("sürüş modu, rejenerasyon, ışıklar, korna, direksiyon/fren/gaz/vites komutu, ADAS, şarj kapağı/şarj başlatma, CAN, aracı çalıştırma.")
+        }
         appendLine("Bunlardan biri istenirse o eylemi YAZMA; yerine notify ile hatırlatma koy.")
         appendLine()
         appendLine("ÖRNEK:")

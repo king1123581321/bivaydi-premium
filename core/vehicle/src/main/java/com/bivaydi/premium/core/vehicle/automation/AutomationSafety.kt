@@ -5,9 +5,12 @@ import java.net.InetAddress
 import java.net.URI
 
 /**
- * Otomasyonların güvenlik sınırları (CLAUDE.md: araca hiçbir yazma komutu yok).
+ * Otomasyonların güvenlik sınırları (CLAUDE.md: sürüş dinamiğine yazma yok; konfor yalnız ana anahtarla).
  *  - Yalnız beyaz listedeki uygulama içi eylem türleri kabul edilir.
- *  - Araca yazma çağrıştıran tür adları (klima, cam, kilit, sürüş modu, CAN…) AÇIKÇA reddedilir.
+ *  - Araç konfor komutları YALNIZ tek tür altında ([COMFORT_ACTION] = "comfort", kapalı komut listesi) ve YALNIZ
+ *    "Araç konfor kontrolleri" ana anahtarı açıkken kabul edilir ([comfortProblem]).
+ *  - Araca yazma çağrıştıran diğer tür adları (klima, cam, kilit, sürüş modu, CAN…) AÇIKÇA reddedilir; sürüş
+ *    dinamiği konfor komutu adı olarak da reddedilir ([com.bivaydi.premium.core.vehicle.control.DrivingDynamicsFilter]).
  *  - HTTP eylemi aracın kendi yerel servislerine (OverDrive 127.0.0.1:8080, ADB) ulaşamaz: loopback / link-local /
  *    "her yer" adresleri yasak; yönlendirme izlenmez; çözümlenen adres de bağlanmadan önce yeniden denetlenir.
  *  - Uygulama başlatma, HUD/CAN köprüsü ya da autoservice paketlerini açamaz.
@@ -40,10 +43,22 @@ object AutomationSafety {
         .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
         .replace(Regex("[\\s\\-.]+"), "_")
 
-    /** Araca yazma çağrıştıran tür mü? (beyaz listedeki türler asla yasak sayılmaz) */
-    fun isForbiddenActionType(type: String): Boolean {
+    /** Konfor komutlarının tek eylem türü (ana anahtara bağlı; [ALLOWED_ACTIONS]'ta DEĞİL). */
+    const val COMFORT_ACTION = "comfort"
+
+    /** Konfor eylemi bu koşulda kabul edilmez mi? Sorun yoksa null. */
+    fun comfortProblem(comfortEnabled: Boolean): String? =
+        if (comfortEnabled) null
+        else "Araç konfor eylemi: Ayarlar'da \"Araç konfor kontrolleri (deneysel)\" kapalı. Reddedildi."
+
+    /**
+     * Araca yazma çağrıştıran tür mü? (beyaz listedeki türler asla yasak sayılmaz). [comfortEnabled] açıkken yalnız
+     * "comfort" türü serbest kalır; içindeki komut ayrıca kapalı listeden ve sürüş dinamiği süzgecinden geçer.
+     */
+    fun isForbiddenActionType(type: String, comfortEnabled: Boolean = false): Boolean {
         val n = normalizeType(type)
         if (n in ALLOWED_ACTIONS) return false
+        if (n == COMFORT_ACTION) return !comfortEnabled
         if (n in FORBIDDEN_EXACT) return true
         val padded = n + "_"
         if (n.split('_').any { it in FORBIDDEN_EXACT }) return true

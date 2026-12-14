@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Cable
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -299,6 +300,8 @@ fun VehicleHubScreen(
         HubTile("extras", "Modlar ve ayarlar", "Vale, yıkama, mola, sesli komut", Icons.Rounded.Tune, p.gray),
         HubTile("memory", "Bellek temizle", ramText, Icons.Rounded.Memory, p.orange),
         HubTile("automations", "Otomasyonlar", "Tetik, koşul, kısayol", Icons.Rounded.Bolt, p.purple),
+        // Araç konfor kontrolleri (deneysel; ana anahtar kapalıysa sayfa Ayarlar'a yönlendirir).
+        HubTile("comfort", "Araç kontrolleri", "Klima, cam, kilit · deneysel", Icons.Rounded.DirectionsCar, p.orange),
         HubTile("devchat", "Geliştiriciye yaz", if (devChatUnread > 0) "$devChatUnread yeni yanıt" else "Sorun, istek, fikir", Icons.Rounded.ChatBubble, p.blue),
     )
     val hero: @Composable (Modifier, Boolean) -> Unit = { m, wide ->

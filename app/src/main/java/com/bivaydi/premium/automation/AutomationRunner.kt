@@ -59,7 +59,8 @@ data class AutomationBanner(val title: String, val text: String, val atMs: Long)
  * Verimlilik: yalnız sinyal tetiği olan ETKİN akış varken saniyede bir değerlendirir; konum için paylaşılan GPS
  * kaynağı (container.vehicle.state) kullanılır, ayrı konum isteği açılmaz. Vale modunda hiçbir akış çalışmaz.
  *
- * GÜVENLİK: eylemler yalnız uygulama içidir ([AutomationActions]); araca hiçbir komut gönderilmez.
+ * GÜVENLİK: eylemler uygulama içidir ([AutomationActions]); tek istisna konfor eylemi (ComfortController, ana anahtar +
+ * ComfortControlPolicy). Sürüş dinamiği komutu yoktur.
  */
 class AutomationRunner(private val app: Application, private val c: AppContainer) {
     val store = AutomationStore(app)
@@ -114,6 +115,9 @@ class AutomationRunner(private val app: Application, private val c: AppContainer
     }
 
     private fun valet() = c.modes.valet.value
+
+    /** "Araç konfor kontrolleri (deneysel)" açık mı (içe aktarma / düzenleyici doğrulaması / şablonlar). */
+    fun comfortEnabled(): Boolean = c.settings.comfortControls.value
 
     private fun place(ref: String): Pair<Double, Double>? {
         if (valet()) return null

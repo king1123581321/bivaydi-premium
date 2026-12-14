@@ -26,28 +26,39 @@ import com.bivaydi.premium.core.ui.textStyle
 import com.bivaydi.premium.core.vehicle.settings.AppSettings
 
 /**
- * "Tüm sürüş kilitlerini kaldır" açıkken kalıcı turuncu kapsül. Varsayılan: içerik alanının sağ üst köşesi (kart
+ * "Tüm sürüş kilitlerini kaldır" ve/veya "Araç konfor kontrolleri (deneysel)" açıkken kalıcı turuncu kapsül(ler). Varsayılan: içerik alanının sağ üst köşesi (kart
  * köşesinin kavsine oturur; üst ortadaki segment seçicileri ve bölünmüş ekran noktalarını örtmez). Tam ekran
  * katmanlarda çağıran [alignment] verir.
  */
 @Composable
 fun LocksOffBadge(settings: AppSettings, alignment: Alignment = Alignment.TopEnd) {
     val off by settings.allLocksOff.collectAsStateWithLifecycle()
-    if (!off) return
+    val comfort by settings.comfortControls.collectAsStateWithLifecycle()
+    if (!off && !comfort) return
     val p = LocalApplePalette.current
     Box(Modifier.fillMaxSize().padding(TopBadgeTokens.Inset), contentAlignment = alignment) {
-        Row(
-            Modifier.height(TopBadgeTokens.Height).clip(RoundedCornerShape(50)).background(p.orange)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StatusDot(Color.White, 6.dp)
-            Text(
-                "Kilitler kapalı",
-                style = textStyle(TopBadgeTokens.Text, FontWeight.SemiBold, Color.White),
-                maxLines = 1, modifier = Modifier.padding(start = 8.dp),
-            )
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            if (off) OrangeCapsule("Kilitler kapalı")
+            // Konfor komutları açık (CLAUDE.md 2026-12-14: açıkken turuncu rozet).
+            if (comfort) OrangeCapsule("Araç komutları açık")
         }
+    }
+}
+
+@Composable
+private fun OrangeCapsule(text: String) {
+    val p = LocalApplePalette.current
+    Row(
+        Modifier.height(TopBadgeTokens.Height).clip(RoundedCornerShape(50)).background(p.orange)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(Color.White, 6.dp)
+        Text(
+            text,
+            style = textStyle(TopBadgeTokens.Text, FontWeight.SemiBold, Color.White),
+            maxLines = 1, modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 
@@ -59,15 +70,26 @@ fun LocksOffBadge(settings: AppSettings, alignment: Alignment = Alignment.TopEnd
 @Composable
 fun LocksOffDockBadge(settings: AppSettings, vertical: Boolean) {
     val off by settings.allLocksOff.collectAsStateWithLifecycle()
-    if (!off) return
+    val comfort by settings.comfortControls.collectAsStateWithLifecycle()
+    if (!off && !comfort) return
     val p = LocalApplePalette.current
     val shape = RoundedCornerShape(if (vertical) 12.dp else 50.dp)
+    // İkisi birden açıksa kısa ortak metin; dock dar.
+    val label = when {
+        off && comfort -> if (vertical) "Kilit yok\nKomut" else "Kilit yok · Komut"
+        off -> if (vertical) "Kilit\nyok" else "Kilit yok"
+        else -> if (vertical) "Araç\nkomut" else "Araç komut"
+    }
     Text(
-        if (vertical) "Kilit\nyok" else "Kilit yok",
+        label,
         style = textStyle(TopBadgeTokens.Text, FontWeight.SemiBold, Color.White),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         maxLines = 2,
-        modifier = Modifier.semantics { contentDescription = "Tüm sürüş kilitleri kapalı" }
+        modifier = Modifier.semantics {
+            contentDescription = listOfNotNull(
+                "Tüm sürüş kilitleri kapalı".takeIf { off }, "Araç konfor komutları açık".takeIf { comfort },
+            ).joinToString(", ")
+        }
             .clip(shape).background(p.orange)
             .padding(horizontal = if (vertical) 10.dp else 12.dp, vertical = 4.dp),
     )

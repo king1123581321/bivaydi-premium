@@ -156,7 +156,8 @@ data class CockpitMetrics(
  * Kokpit ana ekranı (Tesla Model 3 düzeni, Apple dili ile): solda sürüş paneli (%33), sağda tam kenar harita +
  * yüzen kartlar, altta tam genişlik dock. Yalnız yatay ekranda kullanılır (dikeyde klasik düzen).
  *
- * Güvenlik: araca HİÇBİR yazma komutu yoktur. "Klima" BYD'nin kendi ekranını açar; ses düğmeleri ünitenin
+ * Güvenlik: bu ekran araca kendisi yazmaz. "Klima" BYD'nin kendi ekranını açar (konfor kontrolleri açık ve araç destekliyorsa
+ * kök [onClimate] ile bivaydi'nin Araç kontrolleri sayfasını açar; komutlar orada ComfortController'dan geçer); ses düğmeleri ünitenin
  * medya akışını (AudioManager) değiştirir. Otopilot / hız sabitleyici simgesi yoktur (veri yok, uydurulmaz).
  */
 @Composable
@@ -170,6 +171,8 @@ fun CockpitHome(
     onClassic: () -> Unit,
     modifier: Modifier = Modifier,
     climatePackage: String = "",
+    /** "Klima" düğmesi: null = BYD'nin klima ekranı (varsayılan); dolu = kökün verdiği eylem (Araç kontrolleri sayfası). */
+    onClimate: (() -> Unit)? = null,
     mediaSlot: (@Composable (Modifier) -> Unit)? = null,
     /** Dock'un sağında bas-konuş mikrofon düğmesi (56dp); null = gizli (ayar kapalı / tanıma servisi yok). */
     voiceSlot: (@Composable () -> Unit)? = null,
@@ -259,6 +262,7 @@ fun CockpitHome(
                 }
                 CockpitDock(
                     state, panelP, cm, climatePackage, showCar,
+                    onClimate = onClimate,
                     onToggleCar = { showCar = !showCar }, onOpen = onOpen, onClassic = onClassic, onDrawer = { drawer = true },
                     voiceSlot = voiceSlot,
                     cleanSlot = cleanSlot,
@@ -818,6 +822,7 @@ private fun InfoLine(label: String, value: String, valueColor: Color?, p: AppleP
 @Composable
 private fun CockpitDock(
     s: CockpitHomeState, p: ApplePalette, cm: CockpitMetrics, climatePackage: String, showCar: Boolean,
+    onClimate: (() -> Unit)? = null,
     onToggleCar: () -> Unit, onOpen: (String) -> Unit, onClassic: () -> Unit, onDrawer: () -> Unit,
     voiceSlot: (@Composable () -> Unit)? = null,
     cleanSlot: (@Composable () -> Unit)? = null,
@@ -844,7 +849,7 @@ private fun CockpitDock(
             val shape = RoundedCornerShape(m.innerCorner)
             Row(
                 Modifier.height(TouchTarget)
-                    .styledButton(com.bivaydi.premium.core.ui.ButtonRole.Secondary, shape, { CockpitLaunchers.openClimate(ctx, climatePackage) })
+                    .styledButton(com.bivaydi.premium.core.ui.ButtonRole.Secondary, shape, { onClimate?.invoke() ?: CockpitLaunchers.openClimate(ctx, climatePackage) })
                     .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {

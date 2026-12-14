@@ -1,5 +1,6 @@
 package com.bivaydi.premium.core.vehicle.automation
 
+import com.bivaydi.premium.core.vehicle.control.ComfortCommandCodec
 import com.bivaydi.premium.core.vehicle.model.Gear
 
 /**
@@ -9,6 +10,10 @@ import com.bivaydi.premium.core.vehicle.model.Gear
  * ya da akış dizisi. Yapay zekâ yanıtındaki ```json çitleri ve açıklama metni [MiniJson.extract] ile atılır.
  *
  * Herhangi bir HATA (özellikle araca yazma eylemi) varsa belge BÜTÜNÜYLE reddedilir: [DecodeResult.ok] false.
+ *
+ * Konfor eylemi (`"type":"comfort"`) yalnız [decode]'a `comfortEnabled = true` verilirse kabul edilir: içe aktarma ve
+ * düzenleyici bunu Ayarlar'daki ana anahtardan alır; kayıtlı akışların yüklenmesi (AutomationStore) true verir ki anahtar
+ * kapatılınca akışlar silinmesin; yürütme anında ana anahtar ayrıca denetlenir (ComfortController).
  */
 object AutomationCodec {
     const val SCHEMA = "bivaydi.automation"
@@ -27,13 +32,13 @@ object AutomationCodec {
 
     // ------------------------------------------------------------------ çözme
 
-    fun decode(text: String, newId: () -> String = ::randomId): DecodeResult {
+    fun decode(text: String, newId: () -> String = ::randomId, comfortEnabled: Boolean = false): DecodeResult {
         val root = try {
             MiniJson.parse(MiniJson.extract(text))
         } catch (e: MiniJson.ParseError) {
             return DecodeResult(emptyList(), listOf(Issue("", "JSON okunamadı: ${e.message}")), emptyList())
         }
-        val ctx = Ctx(newId)
+        val ctx = Ctx(newId, comfortEnabled)
         val flowsRaw: List<Any?> = when (root) {
             is Map<*, *> -> {
                 val schema = root["schema"] as? String
@@ -64,7 +69,7 @@ object AutomationCodec {
 
     fun randomId(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(10)
 
-    private class Ctx(val newId: () -> String) {
+    private class Ctx(val newId: () -> String, val comfortEnabled: Boolean) {
         val errors = ArrayList<Issue>()
         val warnings = ArrayList<Issue>()
         fun err(p: String, m: String, forbidden: Boolean = false) { errors += Issue(p, m, forbidden) }
@@ -295,7 +300,14 @@ object AutomationCodec {
         fun action(p: String, raw: Any?): Action? {
             val m = obj(p, raw) ?: return null
             val type = str(m, "type") ?: run { err("$p.type", "Eylem türü gerekli"); return null }
-            if (AutomationSafety.isForbiddenActionType(type)) {
+            if (AutomationSafety.normalizeType(type) == AutomationSafety.COMFORT_ACTION) {
+                AutomationSafety.comfortProblem(comfortEnabled)?.let { err("$p.type", it); return null }
+                return when (val d = ComfortCommandCodec.decode(m)) {
+                    is ComfortCommandCodec.Decoded.Ok -> Action.Comfort(d.command)
+                    is ComfortCommandCodec.Decoded.Error -> { err("$p.${d.field}", d.message, forbidden = d.drivingDynamics); null }
+                }
+            }
+            if (AutomationSafety.isForbiddenActionType(type, comfortEnabled)) {
                 err("$p.type", "\"$type\" araca yazma eylemidir; bivaydi araca komut göndermez. Reddedildi.", forbidden = true)
                 return null
             }
@@ -452,5 +464,6 @@ object AutomationCodec {
         is Action.Sentry -> linkedMapOf("type" to "sentry", "on" to a.on)
         is Action.NavigateCharger -> linkedMapOf("type" to "navigate_charger", "radiusKm" to a.radiusKm)
         is Action.AppTheme -> linkedMapOf("type" to "app_theme", "theme" to a.theme.id)
+        is Action.Comfort -> linkedMapOf<String, Any?>("type" to AutomationSafety.COMFORT_ACTION).apply { putAll(ComfortCommandCodec.encode(a.command)) }
     }
 }

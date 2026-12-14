@@ -89,6 +89,11 @@ import com.bivaydi.premium.core.vehicle.automation.StartupSource
 import com.bivaydi.premium.core.vehicle.automation.ThemeChoice
 import com.bivaydi.premium.core.vehicle.automation.Tone
 import com.bivaydi.premium.core.vehicle.automation.Trigger
+import com.bivaydi.premium.core.vehicle.control.ComfortCommand
+import com.bivaydi.premium.core.vehicle.control.ComfortCommandCodec
+import com.bivaydi.premium.core.vehicle.control.DefrostTarget
+import com.bivaydi.premium.core.vehicle.control.SeatPos
+import com.bivaydi.premium.core.vehicle.control.WindowPos
 import com.bivaydi.premium.core.vehicle.model.Gear
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -119,7 +124,7 @@ fun AutomationsScreen(runner: AutomationRunner, modifier: Modifier = Modifier) {
         when (val pg = page) {
             AutoPage.List -> ListPage(runner, onOpen = { page = it })
             is AutoPage.Editor -> EditorPage(runner, pg.flow, pg.original, onClose = { page = AutoPage.List })
-            AutoPage.Templates -> TemplatesPage(onBack = { page = AutoPage.List }) { f -> page = AutoPage.Editor(f, null) }
+            AutoPage.Templates -> TemplatesPage(onBack = { page = AutoPage.List }, comfort = runner.comfortEnabled()) { f -> page = AutoPage.Editor(f, null) }
             AutoPage.Ai -> AiPage(runner, onBack = { page = AutoPage.List }) { f -> page = AutoPage.Editor(f, null) }
             AutoPage.Log -> LogPage(runner, onBack = { page = AutoPage.List })
         }
@@ -325,6 +330,8 @@ private val ACTION_NEW: List<NewItem<Action>> = listOf(
     "Nöbetçi" to { Action.Sentry(on = true) },
     "Yakın şarj istasyonu" to { Action.NavigateCharger(15) },
     "Uygulama teması" to { Action.AppTheme(ThemeChoice.NIGHT) },
+    // Ana anahtar kapalıyken eklenebilir ama Özet adımında "kapalı" hatası verir ve kaydedilemez.
+    "Araç konfor komutu (deneysel)" to { Action.Comfort(ComfortCommand.ClimatePower(true)) },
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -667,6 +674,84 @@ private fun ActionEditor(a: Action, set: (Action) -> Unit) {
             Choice("Tema", ThemeChoice.entries, a.theme, { it.label }) { set(a.copy(theme = it)) }
             Hint("Yalnız uygulama teması değişir; ekran parlaklığına dokunulmaz.")
         }
+        is Action.Comfort -> ComfortActionEditor(a.command) { set(Action.Comfort(it)) }
+    }
+}
+
+/** Konfor komutu türleri (düzenleyici seçicisi); her biri varsayılan bir komut üretir. */
+private val COMFORT_KINDS: List<Pair<String, () -> ComfortCommand>> = listOf(
+    "Klima aç/kapat" to { ComfortCommand.ClimatePower(true) },
+    "Sıcaklık" to { ComfortCommand.SetTemperature(22f) },
+    "Sıcaklık ±" to { ComfortCommand.StepTemperature(true) },
+    "A/C" to { ComfortCommand.AirConditioning(true) },
+    "Fan kademesi" to { ComfortCommand.SetFan(3) },
+    "Fan ±" to { ComfortCommand.StepFan(true) },
+    "Buz çözme" to { ComfortCommand.Defrost(DefrostTarget.FRONT, true) },
+    "Koltuk ısıtma" to { ComfortCommand.SeatHeat(SeatPos.DRIVER, 2) },
+    "Koltuk havalandırma" to { ComfortCommand.SeatVent(SeatPos.DRIVER, 2) },
+    "Cam" to { ComfortCommand.Window(WindowPos.ALL, false) },
+    "Sunroof" to { ComfortCommand.Sunroof(false) },
+    "Güneş perdesi" to { ComfortCommand.Sunshade(false) },
+    "Bagaj" to { ComfortCommand.Trunk(false) },
+    "İç ışık" to { ComfortCommand.InteriorLight(false) },
+    "Ortam ışığı" to { ComfortCommand.AmbientLight(null, 50) },
+    "Kapı kilidi" to { ComfortCommand.DoorLock(true) },
+)
+
+@Composable
+private fun ComfortActionEditor(c: ComfortCommand, set: (ComfortCommand) -> Unit) {
+    val kinds = COMFORT_KINDS.map { it.first }
+    val current = COMFORT_KINDS.indexOfFirst { it.second()::class == c::class }.coerceAtLeast(0)
+    Choice("Komut", kinds, kinds[current], { it }) { label -> COMFORT_KINDS.firstOrNull { it.first == label }?.let { set(it.second()) } }
+    // Tür değişince alanların iç durumu (NumField/TextFieldRow) sıfırlansın.
+    androidx.compose.runtime.key(current) { ComfortParams(c, set) }
+    Hint(
+        "Yalnız Ayarlar → Araç konfor kontrolleri açıkken ve araç bu özelliği destekliyorsa çalışır. Cam/sunroof/bagaj ve " +
+            "otomasyonla kilitleme yalnız P'de ve araç dururken; kilit açma ayrıca Ayarlar'da ek onay ister. Sonuç günlüğe yazılır.",
+    )
+}
+
+@Composable
+private fun ComfortParams(c: ComfortCommand, set: (ComfortCommand) -> Unit) {
+    val onOff = listOf(true, false)
+    when (c) {
+        is ComfortCommand.ClimatePower -> Choice("Durum", onOff, c.on, { if (it) "Aç" else "Kapat" }) { set(c.copy(on = it)) }
+        is ComfortCommand.SetTemperature -> NumField("Sıcaklık", c.celsius.toDouble(), "°C") { v ->
+            v?.let { set(c.copy(celsius = it.toFloat().coerceIn(ComfortCommand.TEMP_MIN_C, ComfortCommand.TEMP_MAX_C))) }
+        }
+        is ComfortCommand.StepTemperature -> Choice("Yön", onOff, c.up, { if (it) "Artır (+0,5 °C)" else "Azalt (−0,5 °C)" }) { set(c.copy(up = it)) }
+        is ComfortCommand.AirConditioning -> Choice("Durum", onOff, c.on, { if (it) "Aç" else "Kapat" }) { set(c.copy(on = it)) }
+        is ComfortCommand.SetFan -> NumField("Kademe", c.level.toDouble(), "") { v ->
+            v?.let { set(c.copy(level = it.toInt().coerceIn(0, ComfortCommand.FAN_LEVEL_MAX))) }
+        }
+        is ComfortCommand.StepFan -> Choice("Yön", onOff, c.up, { if (it) "Artır" else "Azalt" }) { set(c.copy(up = it)) }
+        is ComfortCommand.Defrost -> {
+            Choice("Cam", DefrostTarget.entries, c.target, { it.label }) { set(c.copy(target = it)) }
+            Choice("Durum", onOff, c.on, { if (it) "Aç" else "Kapat" }) { set(c.copy(on = it)) }
+        }
+        is ComfortCommand.SeatHeat -> {
+            Choice("Koltuk", SeatPos.entries, c.seat, { it.label }) { set(c.copy(seat = it)) }
+            Choice("Kademe", (0..ComfortCommand.SEAT_LEVEL_MAX).toList(), c.level, { if (it == 0) "Kapalı" else "$it" }) { set(c.copy(level = it)) }
+        }
+        is ComfortCommand.SeatVent -> {
+            Choice("Koltuk", SeatPos.entries, c.seat, { it.label }) { set(c.copy(seat = it)) }
+            Choice("Kademe", (0..ComfortCommand.SEAT_LEVEL_MAX).toList(), c.level, { if (it == 0) "Kapalı" else "$it" }) { set(c.copy(level = it)) }
+        }
+        is ComfortCommand.Window -> {
+            Choice("Cam", WindowPos.entries, c.which, { it.label }) { set(c.copy(which = it)) }
+            Choice("Durum", onOff, c.open, { if (it) "Aç" else "Kapat" }) { set(c.copy(open = it)) }
+        }
+        is ComfortCommand.Sunroof -> Choice("Durum", onOff, c.open, { if (it) "Aç" else "Kapat" }) { set(c.copy(open = it)) }
+        is ComfortCommand.Sunshade -> Choice("Durum", onOff, c.open, { if (it) "Aç" else "Kapat" }) { set(c.copy(open = it)) }
+        is ComfortCommand.Trunk -> Choice("Durum", onOff, c.open, { if (it) "Aç" else "Kapat" }) { set(c.copy(open = it)) }
+        is ComfortCommand.InteriorLight -> Choice("Durum", onOff, c.on, { if (it) "Aç" else "Kapat" }) { set(c.copy(on = it)) }
+        is ComfortCommand.AmbientLight -> {
+            TextFieldRow("Renk", c.rgb?.let { "#%06X".format(it and 0xFFFFFF) }.orEmpty(), "#FF8800") { t ->
+                set(c.copy(rgb = if (t.isBlank()) null else ComfortCommandCodec.parseColor(t) ?: c.rgb))
+            }
+            NumField("Parlaklık", c.brightnessPct?.toDouble(), "%") { v -> set(c.copy(brightnessPct = v?.toInt()?.coerceIn(0, 100))) }
+        }
+        is ComfortCommand.DoorLock -> Choice("İşlem", onOff, c.lock, { if (it) "Kilitle" else "Kilidi aç" }) { set(c.copy(lock = it)) }
     }
 }
 
@@ -705,7 +790,7 @@ private fun SummaryStep(
     onSave: (AutomationFlow) -> Unit, onCopy: (AutomationFlow) -> Unit,
 ) {
     val p = LocalApplePalette.current
-    val check = remember(f) { AutomationCodec.decode(AutomationCodec.encodeFlow(f)) { f.id } }
+    val check = remember(f) { AutomationCodec.decode(AutomationCodec.encodeFlow(f), { f.id }, comfortEnabled = runner.comfortEnabled()) }
     GroupedSection(header = "Özet") {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(f.name.ifBlank { "Adsız" }, style = textStyle(22.sp, FontWeight.SemiBold, p.label))
@@ -742,7 +827,7 @@ private fun SummaryLine(label: String, text: String) {
 // ============================================================ şablonlar
 
 @Composable
-private fun TemplatesPage(onBack: () -> Unit, onPick: (AutomationFlow) -> Unit) {
+private fun TemplatesPage(onBack: () -> Unit, comfort: Boolean = false, onPick: (AutomationFlow) -> Unit) {
     val p = LocalApplePalette.current
     InnerHeader("Şablonlar", onBack)
     // "Telefonla yaklaşınca kilidi aç" gibi istekler araca yazma komutudur: şemada yok.
@@ -758,6 +843,19 @@ private fun TemplatesPage(onBack: () -> Unit, onPick: (AutomationFlow) -> Unit) 
         AutomationTemplates.all.forEachIndexed { i, t ->
             GroupedRow(t.title, t.subtitle, icon = Icons.Rounded.Bolt, iconTint = p.indigo, divider = i < AutomationTemplates.all.lastIndex,
                 onClick = { onPick(t.build(AutomationCodec.randomId())) })
+        }
+    }
+    // Konfor şablonları yalnız ana anahtar açıkken (CLAUDE.md 2026-12-14).
+    if (comfort) {
+        GroupedSection(
+            header = "Araç konfor (deneysel)",
+            footer = "Araç destekliyorsa çalışır; her komut Ayarlar → Araç konfor kontrolleri → Komut günlüğü'ne yazılır. " +
+                "Kilit açma şablonu PASİF eklenir ve ayrıca Ayarlar'da ek onay ister.",
+        ) {
+            AutomationTemplates.comfort.forEachIndexed { i, t ->
+                GroupedRow(t.title, t.subtitle, icon = Icons.Rounded.Bolt, iconTint = p.orange, divider = i < AutomationTemplates.comfort.lastIndex,
+                    onClick = { onPick(t.build(AutomationCodec.randomId())) })
+            }
         }
     }
 }
@@ -777,7 +875,7 @@ private fun AiPage(runner: AutomationRunner, onBack: () -> Unit, onEdit: (Automa
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CupertinoTextField(wish, { wish = it }, placeholder = "ör. Hafta içi 18:00'de işten çıkınca eve rota ve Spotify", maxLines = 3, modifier = Modifier.fillMaxWidth())
             PillButton("İstem kitini kopyala", {
-                clip.setText(AnnotatedString(AutomationPromptKit.build(wish)))
+                clip.setText(AnnotatedString(AutomationPromptKit.build(wish, runner.comfortEnabled())))
                 runner.showBanner("İstem kopyalandı", "Sohbet yapay zekânıza yapıştırın")
             }, primary = true)
         }
@@ -787,7 +885,7 @@ private fun AiPage(runner: AutomationRunner, onBack: () -> Unit, onEdit: (Automa
             CupertinoTextField(answer, { answer = it; result = null }, placeholder = "{ \"schema\": \"bivaydi.automation\", … }", maxLines = 10, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PillButton("Panodan yapıştır", { clip.getText()?.text?.let { answer = it; result = null } })
-                PillButton("Doğrula", { result = AutomationCodec.decode(answer) }, primary = true, enabled = answer.isNotBlank())
+                PillButton("Doğrula", { result = AutomationCodec.decode(answer, comfortEnabled = runner.comfortEnabled()) }, primary = true, enabled = answer.isNotBlank())
             }
         }
     }
@@ -809,7 +907,7 @@ private fun AiPage(runner: AutomationRunner, onBack: () -> Unit, onEdit: (Automa
     } else {
         GroupedSection(header = if (r.forbidden) "Reddedildi: araca yazma eylemi" else "Geçersiz") {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (r.forbidden) Text("bivaydi araca komut göndermez (klima, cam, kilit, sürüş modu, CAN…). Bu eylemler kaldırılmadan içe aktarılamaz.",
+                if (r.forbidden) Text("Sürüş dinamiği komutu (sürüş modu, rejen, direksiyon/fren/gaz/vites, ADAS, CAN…) hiçbir koşulda gönderilmez; konfor komutları yalnız \"comfort\" türüyle ve ana anahtar açıkken. Bu eylemler kaldırılmadan içe aktarılamaz.",
                     style = textStyle(15.sp, FontWeight.SemiBold, p.red))
                 r.errors.forEach { Text("• $it", style = textStyle(15.sp, FontWeight.Medium, p.red)) }
             }

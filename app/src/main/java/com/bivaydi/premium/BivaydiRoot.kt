@@ -128,6 +128,7 @@ private val SUBPAGE_PARENT = mapOf(
     "devchat" to "vehicle",
     "memory" to "vehicle",
     "automations" to "vehicle",
+    "comfort" to "vehicle",
     "scene" to "ar",
 )
 private val SUBPAGE_TITLE = mapOf(
@@ -140,6 +141,7 @@ private val SUBPAGE_TITLE = mapOf(
     "devchat" to "Geliştirici",
     "memory" to "Bellek ve Depolama",
     "automations" to "Otomasyonlar",
+    "comfort" to "Araç kontrolleri",
     "scene" to "Sürüş sahnesi",
     "weather" to "Hava",
 )
@@ -206,6 +208,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val dockMetrics = com.bivaydi.premium.core.ui.CarLayoutMetrics.fromHeight(LocalConfiguration.current.screenHeightDp.dp)
     val dockReserve = dockMetrics.floatingDockReserve
     val climatePkg by st.climatePackage.collectAsStateWithLifecycle()
+    val comfortOn by st.comfortControls.collectAsStateWithLifecycle()
+    val comfortDiag by container.comfort.diagnostics.collectAsStateWithLifecycle()
     val hour = rememberHour()
     // "Tema duvar kâğıdını izlesin" (varsayılan açık): vurgu, kart/cam tonu, kontrast seçili duvar kâğıdından; anlam renkleri sabit.
     val palette = com.bivaydi.premium.core.ui.rememberThemedPalette(paletteFor(appearance, hour))
@@ -847,6 +851,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             "iptv" -> com.bivaydi.premium.feature.media.tv.TvHubScreen(container.tv, state, onMini = iptvToMini, modifier = m)
             "extras" -> subPage { sm -> com.bivaydi.premium.extras.ExtrasSettingsScreen(extras, state, sm) }
             "automations" -> subPage { sm -> com.bivaydi.premium.automation.AutomationsScreen(container.automation, sm) }
+            // Araç konfor kontrolleri (deneysel): ana anahtar kapalıysa yalnız Ayarlar'a yönlendirme kartı.
+            "comfort" -> subPage { sm ->
+                com.bivaydi.premium.comfort.VehicleControlsScreen(container, state, onOpenSettings = { selected = "extras" }, modifier = sm)
+            }
             // Hava (widget'lara dokununca / otomasyon "open_screen weather"): salt okunur.
             "weather" -> subPage { sm ->
                 val unitsRaw by container.settings.units.collectAsStateWithLifecycle()
@@ -951,6 +959,10 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                     if (homeStyle == LauncherStyle.COCKPIT) st.setLayout(homeMode.ordinal, LauncherStyle.SPLIT.ordinal)
                 },
                 climatePackage = climatePkg,
+                // Konfor açık ve klima yazılabilirse Kokpit "Klima" düğmesi bivaydi'nin Araç kontrolleri sayfasını açar.
+                onClimate = if (comfortOn && comfortDiag.writable(com.bivaydi.premium.core.vehicle.control.ComfortFeature.CLIMATE_TEMP)) {
+                    { selected = "comfort" }
+                } else null,
                 mediaSlot = { mod ->
                     NowPlayingStrip(mod, onOpenMedia = {
                         com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.NOW); selected = "media"
@@ -1132,6 +1144,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         onAppLibrary = { appLibrary = true },
         onSplit = { appLibrary = false; split.toggle() },
         onSettings = { appLibrary = false; selected = "extras" },
+        onVehicleControls = { appLibrary = false; selected = "comfort" },
     )
     }
     }

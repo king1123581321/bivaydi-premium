@@ -45,6 +45,12 @@
     <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
     <uses-permission android:name="android.car.permission.CAR_EXTERIOR_LIGHTS" />
     <uses-permission android:name="android.car.permission.READ_CAR_STEERING" />
+    <!-- Konfor komutları (CLAUDE.md 2026-12-14; ana anahtar varsayılan KAPALI). Büyük olasılıkla signature|privileged:
+         yandan yüklenen uygulamaya verilmez; tanılama "izin yok" gösterir. Sürüş dinamiği izni YOK. -->
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_CLIMATE" />
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_WINDOWS" />
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_DOORS" />
+    <uses-permission android:name="android.car.permission.CONTROL_CAR_INTERIOR_LIGHTS" />
     <!-- Müzik (media3-session): kütüphane bildirildiyse Android 13/14'e özel izinler birleşik manifestten ÇIKARILIR
          (targetSdk 31; CI bu izinleri reddeder). Bu satırlar izin EKLEMEZ, yalnız kaldırır. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove" />

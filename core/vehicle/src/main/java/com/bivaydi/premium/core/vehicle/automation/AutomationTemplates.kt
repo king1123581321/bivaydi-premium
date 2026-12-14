@@ -1,5 +1,6 @@
 package com.bivaydi.premium.core.vehicle.automation
 
+import com.bivaydi.premium.core.vehicle.control.ComfortCommand
 import com.bivaydi.premium.core.vehicle.model.Gear
 
 /** Hazır şablonlar. Eklenince düzenleyicide açılır; kullanıcı kaydedene kadar çalışmaz. */
@@ -7,10 +8,10 @@ object AutomationTemplates {
     data class Template(val key: String, val title: String, val subtitle: String, val build: (id: String) -> AutomationFlow)
 
     /**
-     * Şablonlar ekranındaki not. "Telefonla yaklaşınca kilidi aç / uzaklaşınca kilitle" gibi istekler araca yazma
-     * komutudur; şemada yoktur ve eklenemez ([AutomationSafety]).
+     * Şablonlar ekranındaki not. Konfor komutları (klima, kilit…) yalnız Ayarlar'daki ana anahtar açıkken ve araç
+     * destekliyorsa çalışır ([comfort]); sürüş dinamiği komutu hiçbir koşulda yoktur ([AutomationSafety]).
      */
-    const val VEHICLE_COMMAND_NOTE = "Kilit/klima gibi araç komutları güvenlik nedeniyle desteklenmez."
+    const val VEHICLE_COMMAND_NOTE = "Klima/kilit gibi araç konfor komutları yalnız Ayarlar → Araç konfor kontrolleri açıkken çalışır; sürüş komutları hiç yoktur."
 
     private val WEEKDAYS = setOf(1, 2, 3, 4, 5)
 
@@ -216,6 +217,43 @@ object AutomationTemplates {
                 id, "Gece teması", cooldownSec = 6 * 3_600,
                 triggers = listOf(Trigger.Threshold(Signal.SUN_ELEV_DEG, -0.8, Direction.DOWN)),
                 actions = listOf(Action.AppTheme(ThemeChoice.NIGHT)),
+            )
+        },
+    )
+
+    /**
+     * Konfor şablonları: yalnız "Araç konfor kontrolleri (deneysel)" açıkken gösterilir. Koşullar yürütmede de
+     * ComfortControlPolicy ile yeniden denetlenir (P + duruş, kilit açma ek onayı).
+     */
+    val comfort: List<Template> = listOf(
+        Template("comfort_climate22", "Araca binince klimayı 22 °C aç", "Araç açılınca klimayı aç ve sürücü sıcaklığını 22 °C yap (araç destekliyorsa)") { id ->
+            AutomationFlow(
+                id, "Klima 22 °C", cooldownSec = 1_800,
+                triggers = listOf(Trigger.Startup(StartupSource.VEHICLE)),
+                actions = listOf(Action.Comfort(ComfortCommand.ClimatePower(true)), Action.Comfort(ComfortCommand.SetTemperature(22f))),
+            )
+        },
+        Template(
+            "comfort_lock_on_leave", "Telefon ayrılınca kilitle",
+            "Telefonun Bluetooth bağlantısı kopunca kapıları kilitle. Yalnız P'de ve araç dururken çalışır",
+        ) { id ->
+            AutomationFlow(
+                id, "Ayrılınca kilitle", cooldownSec = 120,
+                triggers = listOf(Trigger.Bluetooth(connected = false)),
+                conditions = listOf(Condition.GearIn(setOf(Gear.P)), Condition.Range(Signal.SPEED_KMH, max = 1.0)),
+                actions = listOf(Action.Comfort(ComfortCommand.DoorLock(true))),
+            )
+        },
+        Template(
+            "comfort_unlock_on_connect", "Telefon bağlanınca kilidi aç (pasif)",
+            "PASİF eklenir. Ayarlar'da \"Kilit açma otomasyonu\" ek onayı + P + duruş gerekir. Araç uyurken multimedya " +
+                "kapalı olduğundan bivaydi çalışmaz; bu akış çoğu zaman tetiklenmeyebilir, anahtarınızı yanınızda bulundurun",
+        ) { id ->
+            AutomationFlow(
+                id, "Bağlanınca kilidi aç", enabled = false, cooldownSec = 300,
+                triggers = listOf(Trigger.Bluetooth(connected = true)),
+                conditions = listOf(Condition.GearIn(setOf(Gear.P)), Condition.Range(Signal.SPEED_KMH, max = 1.0)),
+                actions = listOf(Action.Comfort(ComfortCommand.DoorLock(false))),
             )
         },
     )

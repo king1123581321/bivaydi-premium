@@ -42,7 +42,7 @@ import com.bivaydi.premium.feature.navigation.voice.VoiceCommandSettings
 
 /**
  * "Modlar ve akıllı özellikler" ayar sayfası (Araç → Ayarlar). Vale açıkken kök bu sayfayı PIN'in arkasına alır.
- * Hiçbir satır araca yazmaz; hepsi uygulama içidir.
+ * "Araç konfor kontrolleri" bölümü dışında hiçbir satır araca yazmaz; o bölüm yalnız ana anahtarı ve tanılamayı yönetir.
  */
 @Composable
 fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Modifier = Modifier) {
@@ -138,6 +138,9 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
                 },
             )
         }
+
+        // Araç konfor kontrolleri (deneysel; CLAUDE.md 2026-12-14): ana anahtar, kilit açma otomasyonu, tanılama, günlük.
+        com.bivaydi.premium.comfort.ComfortSettingsSection(c)
 
         GroupedSection(
             header = "Sürüş",

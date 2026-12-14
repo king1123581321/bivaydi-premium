@@ -1,13 +1,16 @@
 package com.bivaydi.premium.core.vehicle.automation
 
+import com.bivaydi.premium.core.vehicle.control.ComfortCommand
+import com.bivaydi.premium.core.vehicle.control.ComfortText
 import com.bivaydi.premium.core.vehicle.model.Gear
 
 /**
  * Otomasyon akışları: "Ne zaman (tetik, herhangi biri) · Hangi koşulda (hepsi) · Ne yapsın (eylemler)".
  *
- * GÜVENLİK: eylemler YALNIZ UYGULAMA İÇİDİR. Araca yazan hiçbir eylem (klima, cam, bagaj, kilit, sürüş modu,
- * rejen, ışık, CAN, aracı çalıştırma…) bu modelde YOKTUR ve şemaya eklenemez; [AutomationCodec] böyle bir
- * JSON'u reddeder. Tetik/koşullar yalnız DOĞRULANMIŞ veriyle çalışır: demo (isDemo) kaynağın pil/vites gibi
+ * GÜVENLİK: eylemler uygulama içidir; TEK istisna [Action.Comfort] (CLAUDE.md 2026-12-14): yalnız konfor komutları,
+ * yalnız Ayarlar'daki "Araç konfor kontrolleri" ana anahtarı açıkken ve [com.bivaydi.premium.core.vehicle.control.ComfortControlPolicy]
+ * koşullarıyla. Sürüş dinamiği (sürüş modu, rejen, direksiyon/fren/gaz/vites, ADAS, CAN, aracı çalıştırma…) bu modelde
+ * YOKTUR ve şemaya eklenemez; [AutomationCodec] böyle bir JSON'u reddeder. Tetik/koşullar yalnız DOĞRULANMIŞ veriyle çalışır: demo (isDemo) kaynağın pil/vites gibi
  * değerleri motora hiç girmez ([AutomationSignals]).
  */
 data class AutomationFlow(
@@ -172,7 +175,7 @@ enum class ThemeChoice(val id: String, val label: String, val appearance: Int) {
     companion object { fun of(s: String?) = entries.firstOrNull { it.id == s } }
 }
 
-/** YALNIZ UYGULAMA İÇİ eylemler. Bu listeye araca yazan bir eylem EKLENMEZ. */
+/** Uygulama içi eylemler + tek araç eylemi [Comfort] (konfor). Sürüş dinamiği eylemi EKLENMEZ. */
 sealed interface Action {
     /** Ekran aç: sekme/alt sayfa kimliği (home, navigation, media, iptv, telemetry…). */
     data class OpenScreen(val route: String) : Action
@@ -199,6 +202,11 @@ sealed interface Action {
     data class NavigateCharger(val radiusKm: Int = 15) : Action
     /** Uygulama temasını değiştir (gece/gündüz/otomatik). */
     data class AppTheme(val theme: ThemeChoice) : Action
+    /**
+     * Araç KONFOR komutu (klima, koltuk, cam, bagaj, ışık, kilit). Yalnız ana anahtar açıkken içe aktarılır/çalışır;
+     * cam/bagaj/kilit için P + duruş, kilit açma için ayrıca ek onay (ComfortControlPolicy).
+     */
+    data class Comfort(val command: ComfortCommand) : Action
 }
 
 /** Kullanıcıya gösterilen kısa metinler (Özet adımı, günlük, liste). */
@@ -259,5 +267,6 @@ object AutomationText {
         is Action.Sentry -> if (a.on) "Nöbetçiyi aç" else "Nöbetçiyi kapat"
         is Action.NavigateCharger -> "En yakın şarj istasyonuna rota (${a.radiusKm} km içinde)"
         is Action.AppTheme -> "Uygulama teması: ${a.theme.label}"
+        is Action.Comfort -> "Araç: ${ComfortText.label(a.command)}"
     }
 }

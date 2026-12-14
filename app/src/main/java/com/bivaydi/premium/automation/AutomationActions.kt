@@ -44,7 +44,8 @@ import java.net.URL
 
 /**
  * Akış eylemlerinin Android yürütücüsü. HEPSİ UYGULAMA İÇİ: ekran/düzen, mesaj, ses, medya oturumu, uygulama başlatma,
- * kullanıcının kendi sunucusuna HTTP, CarLink olayı. Araca hiçbir komut yoktur.
+ * kullanıcının kendi sunucusuna HTTP, CarLink olayı. Tek araç eylemi [Action.Comfort]: ComfortController üzerinden (ana anahtar +
+ * politika); sürüş dinamiği komutu yoktur.
  */
 class AutomationActions(private val app: Application, private val c: AppContainer, private val runner: AutomationRunner) {
     data class StepResult(val ok: Boolean, val detail: String)
@@ -79,6 +80,11 @@ class AutomationActions(private val app: Application, private val c: AppContaine
         is Action.Sentry -> sentry(a.on)
         is Action.NavigateCharger -> navigateCharger(a.radiusKm)
         is Action.AppTheme -> { c.settings.setAppearance(a.theme.appearance); ok("tema: ${a.theme.label}") }
+        // Tek araç eylemi: konfor. Ana anahtar, P/duruş, kilit açma ek onayı ve sıklık ComfortController'da denetlenir.
+        is Action.Comfort -> {
+            val r = c.comfort.send(a.command, com.bivaydi.premium.core.vehicle.control.ComfortOrigin.AUTOMATION)
+            StepResult(r.ok, "${r.kind}: ${r.detail}")
+        }
     }
 
     // ---- ekran

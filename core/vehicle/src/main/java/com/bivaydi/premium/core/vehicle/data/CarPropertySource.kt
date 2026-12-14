@@ -139,7 +139,8 @@ class TurnSignalLatch(private val holdMs: Long = HOLD_MS) {
 /**
  * Android Automotive `CarPropertyManager` üzerinden SALT OKUNUR araç verisi (hız, vites, sinyal, direksiyon açısı).
  *
- * - Yalnız `getCarPropertyConfig` / `getProperty` çağrılır; hiçbir `set*Property` YOKTUR ve eklenemez (CLAUDE.md).
+ * - Yalnız `getCarPropertyConfig` / `getProperty` çağrılır; bu sınıfta hiçbir `set*Property` YOKTUR. Konfor yazmaları
+ *   (CLAUDE.md 2026-12-14) ayrı sınıftadır: `control/CarPropertyComfortBackend` (ana anahtar + ComfortControlPolicy).
  * - `android.car` derleme bağımlılığı yoktur: sınıflar yansıma ile aranır; manifestte
  *   `<uses-library android:name="android.car" android:required="false"/>` var. AAOS olmayan DiLink'te
  *   kütüphane yoksa (ClassNotFound / NoClassDefFound) ya da izin yoksa (SecurityException) yalnız tanılamada görünür.

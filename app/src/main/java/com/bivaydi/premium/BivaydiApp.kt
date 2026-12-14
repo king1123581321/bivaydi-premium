@@ -64,6 +64,11 @@ class AppContainer(app: Application) {
     val routes = com.bivaydi.premium.core.vehicle.extras.RouteHistoryStore(app)
     /** Otomasyonlar ve kısayollar (yalnız uygulama içi eylemler; araca yazma yok). */
     val automation by lazy { com.bivaydi.premium.automation.AutomationRunner(app, this) }
+    /**
+     * Araç konfor komutları (CLAUDE.md 2026-12-14): ana anahtar varsayılan KAPALI; yalnız OEM arayüzü (CarPropertyManager),
+     * ComfortControlPolicy koşulları, her komut günlükte. Sürüş dinamiği komutu yok.
+     */
+    val comfort by lazy { com.bivaydi.premium.core.vehicle.control.ComfortController(app, scope, settings, vehicle.state) }
 
     /** Uzaktan Tanılama Bağlantısı (varsayılan kapalı; yalnız sahibi açar, 3 sa sonra / Vale'de kapanır). */
     val carLink by lazy { com.bivaydi.premium.carlink.CarLinkManager(app, this) }
@@ -101,6 +106,7 @@ class AppContainer(app: Application) {
     fun deferredSteps(): List<Pair<String, () -> Unit>> = listOf(
         startupStep("dashcam") { dashcamCoordinator.start() },
         startupStep("tripComputer") { tripComputer.start() },
+        startupStep("comfort") { comfort.start() },
         startupStep("automation") { automation.start() },
         startupStep("cabinSound") { cabinSound.start() },
         startupStep("routeServer") { routeServer.start() },

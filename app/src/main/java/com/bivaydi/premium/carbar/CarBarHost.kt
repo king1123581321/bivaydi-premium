@@ -24,6 +24,11 @@ import com.bivaydi.premium.core.ui.CarControlBar
 import com.bivaydi.premium.core.ui.appleSpring
 import com.bivaydi.premium.core.ui.barHeightDp
 import com.bivaydi.premium.core.ui.rememberCarBarStore
+import com.bivaydi.premium.core.vehicle.control.ComfortCommand
+import com.bivaydi.premium.core.vehicle.control.ComfortFeature
+import com.bivaydi.premium.core.vehicle.control.ComfortOrigin
+import com.bivaydi.premium.core.vehicle.control.DefrostTarget
+import com.bivaydi.premium.core.vehicle.control.SeatPos
 import com.bivaydi.premium.feature.launcher.cockpit.BydScreen
 import com.bivaydi.premium.feature.launcher.cockpit.BydScreens
 import com.bivaydi.premium.feature.launcher.cockpit.CockpitLaunchers
@@ -37,8 +42,10 @@ import kotlinx.coroutines.withContext
  * uzun basınca "Kontrol çubuğunu düzenle" sayfasını açar. Kökte tüm içeriğin ALTINDA, tam genişlikte durur
  * (yan/alt dock ve Kokpit'in kendi çubuğu onun üstünde kalır).
  *
- * ARACA HİÇBİR KOMUT YOK (CLAUDE.md): klima/koltuk/buğu/fan/araç yalnız BYD'nin kendi ekranını AÇAR; sıcaklık
- * değiştirilmez. Medya: etkin medya oturumu / medya tuşu (uygulama düzeyi) ve ünitenin medya sesi (AudioManager).
+ * Klima/koltuk/buğu/fan/araç: "Araç konfor kontrolleri (deneysel)" açık VE araç ilgili özelliği yazılabilir bildiriyorsa
+ * gerçek konfor komutu (ComfortController: politika + geri okuma + günlük; CLAUDE.md 2026-12-14); değilse eskisi gibi
+ * BYD'nin kendi ekranını AÇAR. Mevcut değer okunamıyorsa (koltuk kademesi, buz çözme durumu) tahmin edilmez, ekran açılır.
+ * Medya: etkin medya oturumu / medya tuşu (uygulama düzeyi) ve ünitenin medya sesi (AudioManager).
  */
 @Composable
 fun CarBarHost(
@@ -52,6 +59,8 @@ fun CarBarHost(
     onAppLibrary: () -> Unit,
     onSplit: () -> Unit,
     onSettings: () -> Unit,
+    /** "Araç" düğmesi, konfor kontrolleri açıkken: bivaydi'nin Araç kontrolleri sayfası. */
+    onVehicleControls: () -> Unit = {},
     /** İçerik tam ekranken (Medya web / tarayıcı "Tam ekran") çubuk yayla çekilir. */
     hidden: Boolean = false,
 ) {
@@ -60,13 +69,22 @@ fun CarBarHost(
     val config by store.config.collectAsStateWithLifecycle()
     val climatePkg by container.settings.climatePackage.collectAsStateWithLifecycle()
     val nowPlaying by NowPlaying.state.collectAsStateWithLifecycle()
+    val comfortOn by container.settings.comfortControls.collectAsStateWithLifecycle()
+    val comfortDiag by container.comfort.diagnostics.collectAsStateWithLifecycle()
+    val comfortState by container.comfort.state.collectAsStateWithLifecycle()
+    fun canSend(f: ComfortFeature) = comfortOn && comfortDiag.writable(f)
+    fun send(cmd: ComfortCommand) {
+        container.comfort.sendAsync(cmd, ComfortOrigin.USER) { r ->
+            if (!r.ok) android.os.Handler(android.os.Looper.getMainLooper()).post { CockpitLaunchers.toast(ctx, "${r.kind}: ${r.detail}") }
+        }
+    }
     var editing by remember { mutableStateOf(false) }
     // İlk dokunuşta gecikme olmasın: BYD ekran adayları arka planda bir kez okunur.
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { BydScreens.prewarm(ctx.applicationContext) } }
 
     val live = CarBarLive(
-        // Kabin sıcaklığının doğrulanmış bir kaynağı yok → null (uydurma değer gösterilmez; klima simgesi görünür).
-        cabinTempC = null,
+        // Kabin sıcaklığı yalnız aracın kendi bildirdiği (HVAC_TEMPERATURE_CURRENT, konfor açık ve okunabiliyorsa); yoksa null.
+        cabinTempC = if (comfortOn) comfortState.cabinTempC?.let { Math.round(it) } else null,
         outsideTempC = outsideTempC,
         playing = nowPlaying?.playing == true,
         homeSelected = homeSelected,
@@ -77,11 +95,22 @@ fun CarBarHost(
             CarBarItem.BACK -> onBack()
             CarBarItem.HOME -> onHome()
             CarBarItem.BYD_HOME -> CarBarActions.openSystemHome(ctx)
-            CarBarItem.CLIMATE_LOWER, CarBarItem.CLIMATE_TEMP, CarBarItem.CLIMATE_RAISE -> CarBarActions.openClimate(ctx, climatePkg)
-            CarBarItem.SEAT -> BydScreens.open(ctx, BydScreen.SEAT, climatePkg)
-            CarBarItem.DEFROST -> BydScreens.open(ctx, BydScreen.DEFROST, climatePkg)
-            CarBarItem.FAN -> BydScreens.open(ctx, BydScreen.FAN, climatePkg)
-            CarBarItem.VEHICLE -> BydScreens.open(ctx, BydScreen.VEHICLE, climatePkg)
+            CarBarItem.CLIMATE_LOWER ->
+                if (canSend(ComfortFeature.CLIMATE_TEMP)) send(ComfortCommand.StepTemperature(up = false)) else CarBarActions.openClimate(ctx, climatePkg)
+            CarBarItem.CLIMATE_RAISE ->
+                if (canSend(ComfortFeature.CLIMATE_TEMP)) send(ComfortCommand.StepTemperature(up = true)) else CarBarActions.openClimate(ctx, climatePkg)
+            CarBarItem.CLIMATE_TEMP -> if (canSend(ComfortFeature.CLIMATE_TEMP)) onVehicleControls() else CarBarActions.openClimate(ctx, climatePkg)
+            CarBarItem.SEAT -> {
+                val cmd = if (canSend(ComfortFeature.SEAT_HEAT)) container.comfort.nextSeatHeat(SeatPos.DRIVER) else null
+                if (cmd != null) send(cmd) else BydScreens.open(ctx, BydScreen.SEAT, climatePkg)
+            }
+            CarBarItem.DEFROST -> {
+                val cmd = if (canSend(ComfortFeature.DEFROST_FRONT)) container.comfort.toggleDefrost(DefrostTarget.FRONT) else null
+                if (cmd != null) send(cmd) else BydScreens.open(ctx, BydScreen.DEFROST, climatePkg)
+            }
+            CarBarItem.FAN ->
+                if (canSend(ComfortFeature.FAN)) send(ComfortCommand.StepFan(up = true, wrap = true)) else BydScreens.open(ctx, BydScreen.FAN, climatePkg)
+            CarBarItem.VEHICLE -> if (comfortOn && comfortDiag.anyWritable) onVehicleControls() else BydScreens.open(ctx, BydScreen.VEHICLE, climatePkg)
             CarBarItem.PLAY_PAUSE -> { NowPlaying.attach(ctx); NowPlaying.playPause() }
             CarBarItem.NEXT -> { NowPlaying.attach(ctx); NowPlaying.next() }
             CarBarItem.VOLUME_DOWN -> CockpitLaunchers.adjustMediaVolume(ctx, up = false)
@@ -103,7 +132,7 @@ fun CarBarHost(
     if (editing) CarBarEditorSheet(config, store::update, onDismiss = { editing = false }, live = live)
 }
 
-/** Çubuğun dış eylemleri (yalnız ekran açar). */
+/** Çubuğun dış eylemleri (yalnız ekran açar; konfor komutları CarBarHost'ta ComfortController'a gider). */
 internal object CarBarActions {
     /** BYD klima ekranı: sıcaklığı biz değiştirmeyiz, ‹ › oklar da yalnız bu ekranı açar. */
     fun openClimate(ctx: Context, climatePkg: String) {

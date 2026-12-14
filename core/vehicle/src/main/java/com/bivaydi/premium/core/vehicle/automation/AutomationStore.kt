@@ -25,13 +25,15 @@ class AutomationStore(context: Context) {
     private fun load(): List<AutomationFlow> {
         val raw = prefs.getString(KEY_FLOWS, null) ?: return emptyList()
         // Kayıtlı veri de aynı doğrulayıcıdan geçer; tek tek bozuk akışlar atlanır.
-        val all = AutomationCodec.decode(raw)
+        // comfortEnabled = true: ana anahtar kapatılınca konfor akışları silinmesin (yürütmede ayrıca denetlenir).
+        val all = AutomationCodec.decode(raw, comfortEnabled = true)
         if (all.ok) return all.flows
         val list = (runCatching { MiniJson.parse(raw) }.getOrNull() as? Map<*, *>)?.get("flows") as? List<*> ?: return emptyList()
         return list.mapNotNull { f -> decodeOne(MiniJson.write(f)) }
     }
 
-    private fun decodeOne(json: String): AutomationFlow? = AutomationCodec.decode(json).takeIf { it.ok }?.flows?.firstOrNull()
+    private fun decodeOne(json: String): AutomationFlow? =
+        AutomationCodec.decode(json, comfortEnabled = true).takeIf { it.ok }?.flows?.firstOrNull()
 
     private fun persist(list: List<AutomationFlow>) {
         prefs.edit().putString(KEY_FLOWS, AutomationCodec.encodeDocument(list, pretty = false)).apply()

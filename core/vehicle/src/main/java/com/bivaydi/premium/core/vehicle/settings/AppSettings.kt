@@ -266,6 +266,24 @@ class AppSettings(context: Context) {
         com.bivaydi.premium.core.vehicle.SafetyOverride.allLocksOff = v
     }
 
+    /**
+     * "Araç konfor kontrolleri (deneysel)" ana anahtarı (CLAUDE.md 2026-12-14). Varsayılan KAPALI; açılması onay
+     * diyaloğu ister; açıkken turuncu rozet. Kapanınca kilit açma otomasyonu onayı da düşer. Bkz. control/ComfortController.
+     */
+    private val _comfortControls = boolFlow("comfort_controls", false)
+    val comfortControls: StateFlow<Boolean> = _comfortControls.asStateFlow()
+    fun setComfortControls(v: Boolean) {
+        prefs.edit().putBoolean("comfort_controls", v).apply(); _comfortControls.value = v
+        if (!v) setComfortUnlockAutomation(false)
+    }
+
+    /** Otomasyonların kapı kilidini AÇABİLMESİ için ayrı ek onay (varsayılan KAPALI). */
+    private val _comfortUnlockAutomation = boolFlow("comfort_unlock_automation", false)
+    val comfortUnlockAutomation: StateFlow<Boolean> = _comfortUnlockAutomation.asStateFlow()
+    fun setComfortUnlockAutomation(v: Boolean) {
+        prefs.edit().putBoolean("comfort_unlock_automation", v).apply(); _comfortUnlockAutomation.value = v
+    }
+
     private val _voiceCommandsEnabled = boolFlow("voice_commands", false)
     val voiceCommandsEnabled: StateFlow<Boolean> = _voiceCommandsEnabled.asStateFlow()
     fun setVoiceCommandsEnabled(v: Boolean) { prefs.edit().putBoolean("voice_commands", v).apply(); _voiceCommandsEnabled.value = v }
