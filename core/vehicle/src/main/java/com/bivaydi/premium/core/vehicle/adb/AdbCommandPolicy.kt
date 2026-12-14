@@ -1,5 +1,6 @@
 package com.bivaydi.premium.core.vehicle.adb
 
+import com.bivaydi.premium.core.vehicle.data.BydAutoPermissions
 import com.bivaydi.premium.core.vehicle.memory.AnimationScales
 import com.bivaydi.premium.core.vehicle.memory.PackageNames
 import com.bivaydi.premium.core.vehicle.memory.SmartCleanPolicy
@@ -62,7 +63,9 @@ class AdbCommandPolicy(
             }
             "pm" -> ok(
                 (t.size == 3 && t[1] == "trim-caches" && TRIM_SIZE.matches(t[2])) ||
-                    t == listOf("pm", "list", "packages", "-3"),
+                    t == listOf("pm", "list", "packages", "-3") ||
+                    // Yalnız KENDİ paketimize, yalnız bildirilen BYDAuto okuma izinleri (+ klima SET) — BydAutoPermissions.DECLARED.
+                    (t.size == 4 && t[1] == "grant" && t[2] == ownPackage && BydAutoPermissions.isGrantable(t[3])),
             )
             "dumpsys" -> ok(t in DUMPSYS_READS)
             "cat" -> ok(t == listOf("cat", "/proc/meminfo"))
@@ -105,6 +108,8 @@ class AdbCommandPolicy(
         fun disallowListener(ownPackage: String, cls: String = NOTIFICATION_LISTENER_CLASS) = "cmd notification disallow_listener $ownPackage/$cls"
         fun allowUsageStats(ownPackage: String) = "appops set $ownPackage GET_USAGE_STATS allow"
         fun allowOverlay(ownPackage: String) = "appops set $ownPackage SYSTEM_ALERT_WINDOW allow"
+        /** BYDAuto çalışma anı izni (yalnız [BydAutoPermissions.isGrantable] adlar); geçersiz adda null. */
+        fun grantBydAuto(ownPackage: String, perm: String): String? = BydAutoPermissions.grantCommand(ownPackage, perm)
 
         /** Varsayılan HOME etkinliğini SORGULAR (yazma yok). Çıktı: HomeLauncherParser.parseResolveActivity. */
         const val RESOLVE_HOME = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME"

@@ -51,6 +51,30 @@
     <uses-permission android:name="android.car.permission.CONTROL_CAR_WINDOWS" />
     <uses-permission android:name="android.car.permission.CONTROL_CAR_DOORS" />
     <uses-permission android:name="android.car.permission.CONTROL_CAR_INTERIOR_LIGHTS" />
+    <!-- BYD çerçeve API'si android.hardware.bydauto.* (yansıma): OKUMA izinleri (COMMON = getInstance, GET = getter) +
+         yalnız klima SET (konfor; ana anahtar varsayılan KAPALI). Adlar birden çok kaynakta doğrulandı
+         (docs/vehicle-controls-research.md §3). Aygıtta tanımsızsa etkisiz; "normal" olanlar kurulumda verilir,
+         "dangerous" olanlar yerel ADB ile "pm grant" (Tanılama → Araç verisi kaynakları → İzin ver). Sürüş dinamiği
+         cihazlarının (GEARBOX vb.) SET izni BİLDİRİLMEZ. Liste = BydAutoPermissions.DECLARED. -->
+    <uses-permission android:name="android.permission.BYDAUTO_SPEED_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_SPEED_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_GEARBOX_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_GEARBOX_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_STATISTIC_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_STATISTIC_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_TYRE_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_TYRE_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_INSTRUMENT_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_INSTRUMENT_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_LIGHT_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_LIGHT_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_BODYWORK_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_BODYWORK_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_DOOR_LOCK_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_DOOR_LOCK_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_AC_COMMON" />
+    <uses-permission android:name="android.permission.BYDAUTO_AC_GET" />
+    <uses-permission android:name="android.permission.BYDAUTO_AC_SET" />
     <!-- Müzik (media3-session): kütüphane bildirildiyse Android 13/14'e özel izinler birleşik manifestten ÇIKARILIR
          (targetSdk 31; CI bu izinleri reddeder). Bu satırlar izin EKLEMEZ, yalnız kaldırır. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove" />
@@ -92,6 +116,9 @@
         <package android:name="com.byd.airconditioning" />
         <package android:name="com.byd.ac" />
         <package android:name="com.byd.hvac" />
+        <!-- BYDAuto sınıflarını taşıyabilen BYD sistem paketleri (BydAutoReflect.CANDIDATE_PACKAGES) -->
+        <package android:name="com.byd.data.collect" />
+        <package android:name="com.byd.autoservice" />
         <package android:name="com.byd.climate" />
         <package android:name="com.byd.bydac" />
         <package android:name="com.byd.autoac" />

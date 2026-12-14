@@ -46,12 +46,17 @@ data class FeatureSupport(
     val detail: String,
 )
 
+/** Taranan her arka ucun tek satırlık özeti (tanılama: hangi yol neden seçildi / seçilmedi). */
+data class ComfortBackendSummary(val name: String, val summary: String, val writable: Int, val selected: Boolean)
+
 /** Arka uç tanılaması (Ayarlar → Araç konfor kontrolleri → Arka uç tanılama). */
 data class ComfortDiagnostics(
     val backend: String,
     val summary: String,
     val features: List<FeatureSupport>,
     val probedAtMs: Long,
+    /** Taranan tüm arka uçlar, öncelik sırasıyla (BYDAuto > CarProperty). */
+    val backends: List<ComfortBackendSummary> = emptyList(),
 ) {
     fun level(f: ComfortFeature): SupportLevel = features.firstOrNull { it.feature == f }?.level ?: SupportLevel.UNSUPPORTED
     fun writable(f: ComfortFeature): Boolean = level(f) == SupportLevel.WRITABLE
@@ -88,6 +93,32 @@ interface ComfortBackend {
     suspend fun probe(): ComfortDiagnostics
     suspend fun execute(cmd: ComfortCommand): ComfortResult
     suspend fun readState(): ComfortReadState
+}
+
+/**
+ * Arka uç seçimi (saf, testli): öncelik sırasındaki ilk, en az bir özelliği yazılabilir arka uç. Yoksa null
+ * (→ [UnsupportedComfortBackend]). Sıra: BYDAuto > CarProperty > desteklenmiyor.
+ */
+object ComfortBackendSelection {
+    fun choose(diags: List<ComfortDiagnostics>): Int? = diags.indexOfFirst { it.anyWritable }.takeIf { it >= 0 }
+
+    /** Seçilenin tanılamasına tüm arka uçların özetini ekler; hiçbiri yazılabilir değilse birleşik "desteklenmiyor". */
+    fun combine(diags: List<ComfortDiagnostics>, nowMs: Long): ComfortDiagnostics {
+        val idx = choose(diags)
+        val summaries = diags.mapIndexed { i, d ->
+            ComfortBackendSummary(d.backend, d.summary, d.features.count { it.level == SupportLevel.WRITABLE }, i == idx)
+        }
+        if (idx != null) return diags[idx].copy(backends = summaries)
+        val first = diags.firstOrNull()
+        // Hiçbiri yazılabilir değil: özellik satırları öncelikli ilk arka uçtan (ör. BYDAuto "izin yok" ayrıntısı).
+        return ComfortDiagnostics(
+            "Desteklenmiyor",
+            diags.joinToString(" · ") { "${it.backend}: ${it.summary}" }.ifBlank { "Arka uç yok" },
+            first?.features ?: emptyList(),
+            first?.probedAtMs ?: nowMs,
+            summaries,
+        )
+    }
 }
 
 /** Hiçbir gerçek yol yoksa: her şey "desteklenmiyor"; UI özellikleri gizler, eski davranış (BYD ekranı) sürer. */

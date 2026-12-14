@@ -2,25 +2,41 @@ package com.bivaydi.premium.feature.launcher
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.bivaydi.premium.core.ui.CupertinoSwitch
 import com.bivaydi.premium.core.ui.GroupedRow
 import com.bivaydi.premium.core.ui.GroupedSection
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.PillButton
-import com.bivaydi.premium.core.vehicle.data.CarPropertySource
+import com.bivaydi.premium.core.ui.StatusBadge
+import com.bivaydi.premium.core.vehicle.VehicleTelemetryRepository
+import com.bivaydi.premium.core.vehicle.adb.AdbCommandPolicy
+import com.bivaydi.premium.core.vehicle.adb.LocalAdb
+import com.bivaydi.premium.core.vehicle.data.BydAutoPermissions
+import com.bivaydi.premium.core.vehicle.data.SourceLine
+import com.bivaydi.premium.core.vehicle.data.SourceTone
+import com.bivaydi.premium.core.vehicle.data.VehicleSourceStatus
 import com.bivaydi.premium.core.vehicle.nav.CarPlayGuidanceHub
 import com.bivaydi.premium.core.vehicle.settings.AppSettings
 import kotlinx.coroutines.launch
@@ -29,53 +45,161 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Tanılama: Android Automotive CarPropertyManager okunabiliyor mu (özellik başına sonuç + SecurityException).
- * Sahibi bu bölümün fotoğrafını çekip paylaşabilsin diye tüm ayrıntı açıkça yazılır. Yalnız okuma denenir.
+ * Tanılama → "Araç verisi kaynakları": her kaynak (OverDrive / BYDAuto / CarProperty / ADB / Demo) için bir durum satırı.
+ * Bir kaynağın bu araçta olmaması hata değildir (gri bilgi satırı); turuncu yalnız kullanıcının bir şey yapabildiği durumdur.
+ * Sahibi bu bölümün fotoğrafını paylaşabilsin diye ayrıntı açıkça yazılır. Hiçbir kaynakta araca yazma yoktur.
  */
 @Composable
-fun CarPropertyDiagnosticsSection(carProperty: CarPropertySource) {
+fun VehicleDataSourcesSection(vehicle: VehicleTelemetryRepository) {
     val p = LocalApplePalette.current
-    val probe by carProperty.probe.collectAsState()
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val header = when {
-        !probe.tried -> "Henüz denenmedi"
-        !probe.libraryPresent -> "android.car yok"
-        !probe.connected -> "Bağlanamadı"
-        probe.anyReadable -> "Bağlı · okunuyor"
-        else -> "Bağlı · okunamıyor"
+    val active by vehicle.activeSource.collectAsState()
+    val byd by vehicle.bydAuto.probe.collectAsState()
+    val car by vehicle.carProperty.probe.collectAsState()
+    var grantMsg by remember { mutableStateOf<String?>(null) }
+    var granting by remember { mutableStateOf(false) }
+
+    fun tint(t: SourceTone) = when (t) {
+        SourceTone.OK -> p.green
+        SourceTone.WARN -> p.orange
+        SourceTone.INFO -> p.gray
     }
+
     GroupedSection(
-        header = "Araç verisi · CarPropertyManager",
-        footer = "Yalnız okuma (hız, vites, sinyal, direksiyon açısı); araca hiçbir değer yazılmaz. " +
-            "DiLink Android Automotive değilse burada \"android.car yok\" görünmesi normaldir. " +
-            "Öncelik: OverDrive > CarProperty > ADB > demo. " +
-            (probe.error ?: "") +
-            (if (probe.probedAtMs > 0) " · Son deneme " + clock(probe.probedAtMs) else ""),
+        header = "Araç verisi kaynakları",
+        footer = VehicleSourceStatus.PRIORITY + ". Tüm kaynaklar yalnız okunur; araca hiçbir değer yazılmaz. " +
+            "Bu araçta olmayan kaynak gri görünür ve normaldir." +
+            (if (byd.probedAtMs > 0) " · BYDAuto son tarama " + clock(byd.probedAtMs) else ""),
     ) {
-        GroupedRow(
-            "Durum", icon = Icons.Rounded.DirectionsCar, iconTint = if (probe.anyReadable) p.green else p.orange,
-            subtitle = "Kütüphane: ${yesNo(probe.libraryPresent)} · Otomotiv özelliği: ${yesNo(probe.automotiveFeature)} · " +
-                "Bağlı: ${yesNo(probe.connected)}",
-            value = header,
-            trailing = {
-                PillButton("Yeniden dene", { scope.launch { runCatching { carProperty.probeNow() } } })
-            },
-        )
-        probe.props.forEachIndexed { i, r ->
-            val perm = when (r.permissionGranted) {
-                true -> "izin verildi"
-                false -> "izin YOK"
-                null -> "izin tanımsız"
-            }
-            GroupedRow(
-                r.name,
-                subtitle = listOfNotNull("${r.permission.substringAfterLast('.')} · $perm", r.detail).joinToString(" · "),
-                value = r.status.label,
-                divider = i < probe.props.lastIndex,
-            )
+        val act = VehicleSourceStatus.active(active)
+        SourceRow(act, tint(act.tone), Icons.Rounded.DirectionsCar)
+        val od = VehicleSourceStatus.overDrive(active)
+        SourceRow(od, tint(od.tone))
+        val bl = VehicleSourceStatus.bydAuto(byd, active)
+        SourceRow(bl, tint(bl.tone)) {
+            PillButton("Yeniden dene", { vehicle.restartBydAuto(resetProbe = true) })
         }
-        if (probe.props.isEmpty()) GroupedRow("Özellik sonucu yok", divider = false)
+        val cl = VehicleSourceStatus.carProperty(car)
+        SourceRow(cl, tint(cl.tone), Icons.Rounded.Info) {
+            PillButton("Yeniden dene", { scope.launch { runCatching { vehicle.carProperty.probeNow() } } })
+        }
+        val al = VehicleSourceStatus.adb(active)
+        SourceRow(al, tint(al.tone))
+        val dl = VehicleSourceStatus.demo(active)
+        SourceRow(dl, tint(dl.tone), divider = false)
     }
+
+    // ---- BYDAuto ayrıntısı (yalnız sınıflar bulunduysa; yoksa yukarıdaki gri satır yeterli)
+    if (byd.classesFound) {
+        val missing = byd.missingGrants
+        GroupedSection(
+            header = "BYDAuto ayrıntısı · ${byd.classSource ?: "—"}",
+            footer = "Okunan değerler ham değerlerdir (ölçek ve kodlama bu araçta doğrulanmadı). \"İzin ver\" yalnız bu uygulamaya, " +
+                "yalnız BYDAUTO okuma izinlerini (ve klima SET) yerel ADB ile \"pm grant\" eder; önce yukarıdaki ADB bağlantısını kurun.",
+        ) {
+            if (missing.isNotEmpty()) {
+                GroupedRow(
+                    "Eksik izin: ${missing.size}", subtitle = (grantMsg ?: missing.joinToString { it.removePrefix(BydAutoPermissions.PREFIX) }),
+                    icon = Icons.Rounded.VpnKey, iconTint = p.orange,
+                    trailing = {
+                        PillButton("İzin ver (ADB)", {
+                            granting = true
+                            scope.launch {
+                                val adb = LocalAdb.get(context)
+                                val pkg = context.packageName
+                                var ok = 0
+                                val errors = mutableListOf<String>()
+                                for (perm in missing) {
+                                    val cmd = AdbCommandPolicy.grantBydAuto(pkg, perm) ?: continue
+                                    val res = adb.shell(cmd)
+                                    val out = res.getOrNull()
+                                    when {
+                                        out == null -> errors.add(res.exceptionOrNull()?.message ?: "ADB hatası")
+                                        out.isBlank() -> ok += 1
+                                        else -> errors.add("${perm.removePrefix(BydAutoPermissions.PREFIX)}: ${out.trim().take(80)}")
+                                    }
+                                }
+                                grantMsg = "Verildi: $ok/${missing.size}" + (if (errors.isEmpty()) "" else " · " + errors.distinct().take(3).joinToString(" · "))
+                                granting = false
+                                vehicle.restartBydAuto(resetProbe = true)
+                            }
+                        }, primary = true, enabled = !granting)
+                    },
+                )
+            }
+            val shown = byd.devices.filter { it.classFound }
+            shown.forEachIndexed { i, d ->
+                val permText = d.permissions.joinToString(" · ") { s ->
+                    val k = s.name.substringAfterLast('_')
+                    when {
+                        !s.defined -> "$k tanımsız"
+                        s.granted == true -> "$k ✓"
+                        else -> "$k ✗ (${s.protection})"
+                    }
+                }
+                val sampleText = d.samples.joinToString(" · ") { "${it.first}: ${it.second}" }.ifBlank { null }
+                GroupedRow(
+                    d.device.label,
+                    subtitle = listOfNotNull(
+                        d.device.simpleName,
+                        permText,
+                        sampleText,
+                        d.error?.let { "Hata: $it" },
+                        d.unverifiedSetters.takeIf { it.isNotEmpty() }?.let { "Bulundu ama doğrulanmadı (çağrılmaz): ${it.joinToString()}" },
+                    ).joinToString("\n"),
+                    divider = i < shown.lastIndex,
+                    trailing = {
+                        when {
+                            d.readable -> StatusBadge("Okunuyor", p.green)
+                            d.instanceOk -> StatusBadge("Değer yok", p.gray)
+                            d.permissions.any { it.needsAdbGrant } -> StatusBadge("İzin gerekli", p.orange)
+                            else -> StatusBadge("Okunamıyor", p.gray)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    // ---- CarProperty ayrıntısı yalnız kütüphane varsa (AAOS değilse gri satır yeterli)
+    if (car.libraryPresent && car.props.isNotEmpty()) {
+        GroupedSection(header = "CarPropertyManager ayrıntısı") {
+            car.props.forEachIndexed { i, r ->
+                val perm = when (r.permissionGranted) {
+                    true -> "izin verildi"
+                    false -> "izin YOK"
+                    null -> "izin tanımsız"
+                }
+                GroupedRow(
+                    r.name,
+                    subtitle = listOfNotNull("${r.permission.substringAfterLast('.')} · $perm", r.detail).joinToString(" · "),
+                    value = r.status.label,
+                    divider = i < car.props.lastIndex,
+                )
+            }
+        }
+    }
+}
+
+/** Kaynak satırı: durum rozeti + isteğe bağlı düğme. Gri = normal/bilgi, turuncu = kullanıcı bir şey yapabilir. */
+@Composable
+private fun SourceRow(
+    l: SourceLine,
+    color: Color,
+    icon: ImageVector? = null,
+    divider: Boolean = true,
+    extra: (@Composable () -> Unit)? = null,
+) {
+    GroupedRow(
+        l.title, subtitle = l.detail, icon = icon, iconTint = if (icon != null) color else null, divider = divider,
+        trailing = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                StatusBadge(l.status, color)
+                extra?.invoke()
+            }
+        },
+    )
 }
 
 /**
@@ -133,7 +257,5 @@ fun CarPlayNotificationsSection(settings: AppSettings) {
         }
     }
 }
-
-private fun yesNo(b: Boolean) = if (b) "var" else "yok"
 
 private fun clock(ms: Long): String = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ms))

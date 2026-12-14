@@ -75,7 +75,7 @@ fun ComfortSettingsSection(c: AppContainer) {
 
     GroupedSection(
         header = "Araç konfor kontrolleri (deneysel)",
-        footer = "Açıkken klima, koltuk, cam, sunroof, bagaj, iç ışık ve kilit komutları aracın kendi arayüzüyle (CarPropertyManager) " +
+        footer = "Açıkken konfor komutları aracın kendi arayüzüyle (önce BYDAuto — şimdilik yalnız klima; sonra CarPropertyManager) " +
             "gönderilir — araç izin veriyorsa. Cam/sunroof/bagaj yalnız P'de ve araç dururken. Sürüş komutları (direksiyon, fren, " +
             "gaz, vites, sürüş modu, rejen, ADAS) hiçbir koşulda yoktur. Her komut aşağıdaki günlüğe yazılır.",
     ) {
@@ -102,9 +102,21 @@ fun ComfortSettingsSection(c: AppContainer) {
         ) {
             GroupedRow(
                 diag.summary, subtitle = if (diag.probedAtMs > 0) "Tarama: ${fmt(diag.probedAtMs)}" else null,
-                icon = Icons.Rounded.Science, iconTint = p.indigo, divider = diag.features.isNotEmpty(),
+                icon = Icons.Rounded.Science, iconTint = p.indigo, divider = diag.features.isNotEmpty() || diag.backends.isNotEmpty(),
                 trailing = { PillButton("Yeniden tara", { scope.launch { c.comfort.probe() } }) },
             )
+            // Arka uç sırası: BYDAuto > CarPropertyManager > desteklenmiyor. Olmayan arka uç gri (hata değil).
+            diag.backends.forEachIndexed { i, b ->
+                GroupedRow(
+                    "${i + 1}. ${b.name}", subtitle = b.summary, divider = true,
+                    trailing = {
+                        StatusBadge(
+                            when { b.selected -> "Seçili"; b.writable > 0 -> "${b.writable} yazılabilir"; else -> "Kullanılmıyor" },
+                            when { b.selected -> p.green; b.writable > 0 -> p.blue; else -> p.gray },
+                        )
+                    },
+                )
+            }
             diag.features.forEachIndexed { i, f ->
                 val tint = when (f.level) {
                     SupportLevel.WRITABLE -> p.green

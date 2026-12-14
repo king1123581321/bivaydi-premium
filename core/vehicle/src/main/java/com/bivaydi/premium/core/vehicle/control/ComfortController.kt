@@ -16,13 +16,15 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Konfor komutlarının tek giriş noktası: politika ([ComfortControlPolicy]) → arka uç → geri okuma → günlük.
  * Ana anahtar kapalıyken hiçbir arka uç çağrılmaz (tanılama taraması dahil). Komutlar sırayla (tek tek) gider.
+ * Arka uç sırası: **BYDAuto (klima) > CarPropertyManager > desteklenmiyor** ([ComfortBackendSelection]).
  */
 class ComfortController(
     context: Context,
     private val scope: CoroutineScope,
     private val settings: AppSettings,
     private val vehicle: StateFlow<VehicleState>,
-    private val primary: ComfortBackend = CarPropertyComfortBackend(context),
+    /** Öncelik sırasıyla. */
+    private val backends: List<ComfortBackend> = listOf(BydAutoComfortBackend(context), CarPropertyComfortBackend(context)),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val prefs = context.applicationContext.getSharedPreferences("bivaydi_comfort", Context.MODE_PRIVATE)
@@ -40,7 +42,8 @@ class ComfortController(
     private val _log = MutableStateFlow(ComfortLog.decode(prefs.getString(KEY_LOG, null)))
     val log: StateFlow<List<ComfortLogEntry>> = _log.asStateFlow()
 
-    private val active: ComfortBackend get() = if (_diagnostics.value.anyWritable) primary else fallback
+    @Volatile private var selected: ComfortBackend? = null
+    private val active: ComfortBackend get() = selected?.takeIf { _diagnostics.value.anyWritable } ?: fallback
 
     /** Ana anahtar açık VE özellik bu araçta yazılabilir mi (UI bunu görmezse özelliği gizler / eski davranışa döner). */
     fun available(f: ComfortFeature): Boolean = settings.comfortControls.value && _diagnostics.value.writable(f)
@@ -52,7 +55,12 @@ class ComfortController(
             _diagnostics.value = d
             return d
         }
-        val d = runCatching { primary.probe() }.getOrElse { ComfortDiagnostics(primary.name, "Tarama hatası: ${it.message}", emptyList(), clock()) }
+        val all: List<ComfortDiagnostics> = backends.map { b ->
+            runCatching { b.probe() }.getOrElse { ComfortDiagnostics(b.name, "Tarama hatası: ${it.message}", emptyList(), clock()) }
+        }
+        val idx = ComfortBackendSelection.choose(all)
+        selected = idx?.let { backends[it] }
+        val d = ComfortBackendSelection.combine(all, clock())
         _diagnostics.value = d
         refreshState()
         return d
@@ -62,7 +70,8 @@ class ComfortController(
 
     suspend fun refreshState() {
         if (!settings.comfortControls.value || !_diagnostics.value.features.any { it.readable }) return
-        _state.value = runCatching { primary.readState() }.getOrElse { ComfortReadState() }
+        val b = selected ?: return
+        _state.value = runCatching { b.readState() }.getOrElse { ComfortReadState() }
     }
 
     /** Komutu politikadan geçirip gönderir; sonuç her durumda günlüğe yazılır. */
@@ -129,6 +138,7 @@ class ComfortController(
                 if (on) probe() else {
                     _diagnostics.value = ComfortDiagnostics.NotProbed
                     _state.value = ComfortReadState()
+                    selected = null
                 }
             }
         }

@@ -874,7 +874,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 CarPlayBridgeScreen(
                     container.connectivity, container.mdns, container.settings, hevcAvailable,
                     onMirrorToCluster = ::mirrorToCluster, modifier = sm,
-                    carProperty = container.vehicle.carProperty,
+                    vehicle = container.vehicle,
                     topSection = {
                         val valet by container.modes.valet.collectAsStateWithLifecycle()
                         com.bivaydi.premium.carlink.CarLinkSection(container.carLink, valet)

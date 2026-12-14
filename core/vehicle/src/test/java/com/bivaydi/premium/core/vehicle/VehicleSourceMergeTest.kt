@@ -1,6 +1,10 @@
 package com.bivaydi.premium.core.vehicle
 
+import com.bivaydi.premium.core.vehicle.data.BydAutoMapping
+import com.bivaydi.premium.core.vehicle.data.BydAutoReading
 import com.bivaydi.premium.core.vehicle.data.CarPropertyReading
+import com.bivaydi.premium.core.vehicle.data.snapshotOf
+import com.bivaydi.premium.core.vehicle.model.DoorStates
 import com.bivaydi.premium.core.vehicle.data.VehicleSourceMerge
 import com.bivaydi.premium.core.vehicle.model.CarPropertyField
 import com.bivaydi.premium.core.vehicle.model.DataSourceKind
@@ -111,5 +115,73 @@ class VehicleSourceMergeTest {
         )
         assertEquals(TurnSignalState.NONE, m.turnSignalState)
         assertTrue(CarPropertyField.TURN_SIGNAL !in m.carPropertyFields)
+    }
+
+    // ---------------------------------------------------------------- BYDAuto (OverDrive > BYDAuto > CarProperty > ADB > demo)
+
+    private fun byd(
+        speed: Float? = 60f, gear: Gear? = Gear.R, signal: TurnSignalState? = TurnSignalState.RIGHT, soc: Float? = 55f,
+        locked: Boolean? = true, at: Long = now,
+    ) = BydAutoReading(
+        speedKmh = speed, gear = gear, socPercent = soc, rangeKm = 300f, turnSignal = signal, outsideTempC = 12f,
+        doors = DoorStates(frontLeft = false), locked = locked, timestampMs = at,
+    )
+
+    @Test fun overDriveBeatsBydWhereItKnows() {
+        val m = VehicleSourceMerge.merge(snap(DataSourceKind.OVERDRIVE, gear = Gear.D), byd(), car(), now)
+        assertEquals(Gear.D, m.gear) // OverDrive
+        assertEquals(60f, m.oemSpeedKmh!!, 0.01f) // OverDrive hız yok → BYDAuto (CarProperty'nin 50'si değil)
+        assertEquals(TurnSignalState.RIGHT, m.turnSignalState) // BYDAuto > CarProperty (LEFT)
+        assertEquals(70f, m.socPercent!!, 0.01f) // OverDrive SoC'si korunur
+        assertEquals(300f, m.rangeKm!!, 0.01f) // OverDrive menzil yok → BYDAuto
+        assertEquals(12f, m.outsideTempC!!, 0.01f)
+        assertEquals(true, m.locked)
+        assertEquals(setOf(CarPropertyField.SPEED, CarPropertyField.TURN_SIGNAL), m.bydAutoFields)
+        assertEquals(setOf(CarPropertyField.STEERING), m.carPropertyFields) // direksiyon yalnız CarProperty'de
+        assertEquals(DataSourceKind.OVERDRIVE, m.source)
+    }
+
+    @Test fun bydBeatsCarPropertyAndAdb() {
+        val m = VehicleSourceMerge.merge(snap(DataSourceKind.ADB_BRIDGE, gear = Gear.D, speed = 20f), byd(gear = Gear.P, speed = 0f), car(speed = 30f, gear = Gear.N), now)
+        assertEquals(Gear.P, m.gear)
+        assertEquals(0f, m.oemSpeedKmh!!, 0.01f)
+        assertTrue(CarPropertyField.GEAR in m.bydAutoFields)
+        assertTrue(CarPropertyField.GEAR !in m.carPropertyFields)
+    }
+
+    @Test fun bydMissingFieldFallsToCarPropertyThenPrimary() {
+        val m = VehicleSourceMerge.merge(snap(DataSourceKind.ADB_BRIDGE, gear = Gear.D, speed = 20f), byd(speed = null, gear = null, signal = null), car(speed = 30f, gear = null, signal = null), now)
+        assertEquals(30f, m.oemSpeedKmh!!, 0.01f) // CarProperty
+        assertEquals(Gear.D, m.gear) // ADB
+        assertTrue(m.bydAutoFields.isEmpty())
+    }
+
+    @Test fun staleBydIsIgnored() {
+        val m = VehicleSourceMerge.merge(snap(DataSourceKind.ADB_BRIDGE, gear = Gear.D), byd(at = now - 3_001), null, now)
+        assertEquals(Gear.D, m.gear)
+        assertNull(m.locked)
+        assertTrue(m.bydAutoFields.isEmpty())
+    }
+
+    @Test fun bydNeverMixesIntoDemo() {
+        val m = VehicleSourceMerge.merge(snap(DataSourceKind.MOCK, gear = Gear.D, speed = 99f), byd(), null, now)
+        assertEquals(DataSourceKind.MOCK, m.source)
+        assertTrue(m.bydAutoFields.isEmpty())
+        assertNull(m.locked)
+        val st = VehicleState(m, null, null)
+        assertTrue(st.isDemo)
+        assertEquals(0f, st.displaySpeedKmh, 0.0f)
+    }
+
+    @Test fun bydAsPrimaryIsNotDemoAndCarPropertyStillFillsGaps() {
+        val primary = BydAutoMapping.snapshotOf(byd(signal = null))
+        val m = VehicleSourceMerge.merge(primary, byd(signal = TurnSignalState.LEFT), car(signal = TurnSignalState.HAZARD), now)
+        assertEquals(DataSourceKind.BYD_AUTO, m.source)
+        assertEquals(TurnSignalState.HAZARD, m.turnSignalState) // birincil BYDAuto sinyal bilmiyor → CarProperty
+        assertTrue(m.bydAutoFields.isEmpty()) // birincil zaten BYDAuto
+        assertEquals(60f, m.oemSpeedKmh!!, 0.01f) // BYDAuto (birincil) > CarProperty (50)
+        assertEquals(Gear.R, m.gear)
+        assertTrue(CarPropertyField.SPEED !in m.carPropertyFields)
+        assertTrue(!VehicleState(m, null, null).isDemo)
     }
 }

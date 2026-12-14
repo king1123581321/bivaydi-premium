@@ -38,7 +38,7 @@ import com.bivaydi.premium.core.ui.GroupedRow
 import com.bivaydi.premium.core.ui.GroupedSection
 import com.bivaydi.premium.core.ui.LocalApplePalette
 import com.bivaydi.premium.core.ui.PillButton
-import com.bivaydi.premium.core.vehicle.data.CarPropertySource
+import com.bivaydi.premium.core.vehicle.VehicleTelemetryRepository
 import com.bivaydi.premium.core.vehicle.net.ConnectivityDiagnostics
 import com.bivaydi.premium.core.vehicle.net.ConnectivityReport
 import com.bivaydi.premium.core.vehicle.net.MdnsDiagnosticsScanner
@@ -73,8 +73,8 @@ fun CarPlayBridgeScreen(
     hevcEncoderAvailable: Boolean,
     onMirrorToCluster: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Verilirse CarPropertyManager tanılaması gösterilir (salt okunur). */
-    carProperty: CarPropertySource? = null,
+    /** Verilirse "Araç verisi kaynakları" tanılaması gösterilir (OverDrive / BYDAuto / CarProperty / ADB / demo; salt okunur). */
+    vehicle: VehicleTelemetryRepository? = null,
     /** Sol sütunun en üstüne eklenen bölüm (uygulama modülü: Uzaktan Tanılama Bağlantısı). */
     topSection: (@Composable () -> Unit)? = null,
 ) {
@@ -141,7 +141,7 @@ fun CarPlayBridgeScreen(
                 }
                 scan.errors.forEachIndexed { i, e -> GroupedRow(e, divider = i < scan.errors.lastIndex) }
             }
-            if (carProperty != null) CarPropertyDiagnosticsSection(carProperty)
+            if (vehicle != null) VehicleDataSourcesSection(vehicle)
         }
     }
 

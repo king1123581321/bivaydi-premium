@@ -211,4 +211,22 @@ class AdbCommandPolicyTest {
         assertTrue(v is AdbCommandPolicy.Verdict.Rejected)
         assertEquals(AdbCommandPolicy.Verdict.Allowed, policy.check("id -u"))
     }
+
+    @Test fun bydAutoGrantOnlyOwnPackageAndDeclaredPermissions() {
+        allowed("pm grant $own android.permission.BYDAUTO_STATISTIC_COMMON")
+        allowed("pm grant $own android.permission.BYDAUTO_GEARBOX_COMMON")
+        allowed("pm grant $own android.permission.BYDAUTO_AC_SET")
+        assertEquals("pm grant $own android.permission.BYDAUTO_TYRE_GET", AdbCommandPolicy.grantBydAuto(own, "android.permission.BYDAUTO_TYRE_GET"))
+        // Başka paket, sürüş dinamiği SET izni, bildirilmemiş izin, revoke, fazladan belirteç
+        rejected("pm grant com.other.app android.permission.BYDAUTO_STATISTIC_COMMON")
+        rejected("pm grant $own android.permission.BYDAUTO_GEARBOX_SET")
+        rejected("pm grant $own android.permission.BYDAUTO_SPEED_SET")
+        rejected("pm grant $own android.permission.BYDAUTO_ADAS_COMMON")
+        rejected("pm grant $own android.permission.BYDAUTO_TEST_SET")
+        rejected("pm revoke $own android.permission.BYDAUTO_STATISTIC_COMMON")
+        rejected("pm grant --user 0 $own android.permission.BYDAUTO_STATISTIC_COMMON")
+        rejected("pm grant $own android.permission.BYDAUTO_STATISTIC_COMMON android.permission.BYDAUTO_AC_SET")
+        rejected("pm grant $own android.permission.BYDAUTO_STATISTIC_COMMON;reboot")
+        assertEquals(null, AdbCommandPolicy.grantBydAuto(own, "android.permission.BYDAUTO_GEARBOX_SET"))
+    }
 }

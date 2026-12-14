@@ -13,8 +13,30 @@ enum class TurnSignalState { NONE, LEFT, RIGHT, HAZARD }
 /** CarPropertyManager'dan (salt okunur) gelebilen alanlar; hangisinin gerçekten oradan geldiğini işaretler. */
 enum class CarPropertyField { SPEED, GEAR, TURN_SIGNAL, STEERING }
 
-/** Verinin nereden geldiği. UI, MOCK verisini her zaman "DEMO" olarak işaretler. */
-enum class DataSourceKind { MOCK, ADB_BRIDGE, OVERDRIVE }
+/**
+ * Verinin nereden geldiği. UI, MOCK verisini her zaman "DEMO" olarak işaretler.
+ * BYD_AUTO: BYD'nin kendi çerçeve API'si `android.hardware.bydauto.*` (yansıma, salt okunur; [com.bivaydi.premium.core.vehicle.data.BydAutoSource]).
+ */
+enum class DataSourceKind { MOCK, ADB_BRIDGE, OVERDRIVE, BYD_AUTO }
+
+/** Kapı durumları (true = açık). Okunamayan kapı null; tahmin yok. */
+data class DoorStates(
+    val frontLeft: Boolean? = null,
+    val frontRight: Boolean? = null,
+    val rearLeft: Boolean? = null,
+    val rearRight: Boolean? = null,
+    val trunk: Boolean? = null,
+    val hood: Boolean? = null,
+) {
+    private val all: List<Boolean?> get() = listOf(frontLeft, frontRight, rearLeft, rearRight, trunk, hood)
+    /** En az biri açıksa true; hepsi bilinip kapalıysa false; aksi hâlde null. */
+    val anyOpen: Boolean? get() = when {
+        all.any { it == true } -> true
+        all.all { it == false } -> false
+        else -> null
+    }
+    val hasAny: Boolean get() = all.any { it != null }
+}
 
 data class Tire(val pressureKpa: Float, val temperatureC: Float?) {
     val pressureBar: Float get() = pressureKpa / 100f
@@ -61,6 +83,14 @@ data class VehicleSnapshot(
     val carPropertyFields: Set<CarPropertyField> = emptySet(),
     /** Son başarılı CarProperty okumasının duvar saati (ms); yoksa null. */
     val carPropertyAtMs: Long? = null,
+    /** Dış sıcaklık (°C); yalnız gerçek kaynaktan (BYDAuto gösterge cihazı). null = bilinmiyor. */
+    val outsideTempC: Float? = null,
+    /** Kapı / bagaj / kaput durumu (salt okunur); null = kaynak vermiyor. */
+    val doors: DoorStates? = null,
+    /** Kapı kilidi (sürücü kapısı): true = kilitli; null = bilinmiyor. */
+    val locked: Boolean? = null,
+    /** Bu anlık görüntüde değeri BYDAuto'nun GERÇEK okumasından (birincil kaynak başkayken) gelen alanlar. */
+    val bydAutoFields: Set<CarPropertyField> = emptySet(),
 )
 
 /** Gerçek `LocationManager` örneği. */

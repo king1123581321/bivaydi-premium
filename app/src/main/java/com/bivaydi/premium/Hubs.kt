@@ -320,7 +320,11 @@ fun VehicleHubScreen(
                         listOfNotNull(
                             personalRangeKm?.let { PersonalRange.value(it) },
                             state.snapshot.socPercent?.let { "${it.toInt()}% batarya" } ?: "Batarya verisi yok",
-                            if (state.snapshot.source == DataSourceKind.OVERDRIVE) "OverDrive" else null,
+                            when (state.snapshot.source) {
+                                DataSourceKind.OVERDRIVE -> "OverDrive"
+                                DataSourceKind.BYD_AUTO -> "BYD"
+                                else -> null
+                            },
                         ).joinToString(" · "),
                         style = textStyle(17.sp, FontWeight.Medium, p.secondaryLabel),
                         maxLines = if (wide) 1 else 2, overflow = TextOverflow.Ellipsis,

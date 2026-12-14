@@ -96,6 +96,7 @@ data class SignalCameraConfig(
 enum class SignalSourceStatus(val label: String) {
     CAR_PROPERTY("Araç · CarPropertyManager"),
     OVERDRIVE("OverDrive"),
+    BYD_AUTO("Araç · BYDAuto"),
     ADB("ADB köprüsü"),
     NONE("Kaynak yok");
 
@@ -110,8 +111,10 @@ enum class SignalSourceStatus(val label: String) {
             val s = state.snapshot
             if (CarPropertyField.TURN_SIGNAL in s.carPropertyFields) return CAR_PROPERTY
             if (s.turnSignalState == null) return NONE
+            if (CarPropertyField.TURN_SIGNAL in s.bydAutoFields) return BYD_AUTO
             return when (s.source) {
                 DataSourceKind.OVERDRIVE -> OVERDRIVE
+                DataSourceKind.BYD_AUTO -> BYD_AUTO
                 DataSourceKind.ADB_BRIDGE -> ADB
                 DataSourceKind.MOCK -> NONE
             }

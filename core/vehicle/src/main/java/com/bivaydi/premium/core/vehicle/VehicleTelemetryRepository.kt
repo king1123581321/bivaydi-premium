@@ -2,6 +2,8 @@ package com.bivaydi.premium.core.vehicle
 
 import android.os.SystemClock
 import com.bivaydi.premium.core.vehicle.data.AdbBridgeDataSource
+import com.bivaydi.premium.core.vehicle.data.BydAutoReading
+import com.bivaydi.premium.core.vehicle.data.BydAutoSource
 import com.bivaydi.premium.core.vehicle.data.CarPropertyReading
 import com.bivaydi.premium.core.vehicle.data.CarPropertySource
 import com.bivaydi.premium.core.vehicle.data.MockVehicleDataSource
@@ -26,8 +28,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * OEM kaynağı (OverDrive > ADB köprüsü > demo) + CarPropertyManager (salt okunur; alan bazında OverDrive'dan sonra,
- * ADB'den önce — [VehicleSourceMerge]) + gerçek GPS'i tek bir [VehicleState]'te birleştirir.
+ * OEM kaynağı (OverDrive > BYDAuto > ADB köprüsü > demo) + BYDAuto ve CarPropertyManager okumaları (salt okunur; alan
+ * bazında OverDrive > BYDAuto > CarProperty > ADB > demo — [VehicleSourceMerge]) + gerçek GPS'i tek bir [VehicleState]'te birleştirir.
  * Ayrıca grafikler için son 10 dakikalık geçmişi ve yolculuk enerji/mesafe toplamını tutar.
  */
 class VehicleTelemetryRepository(
@@ -40,6 +42,8 @@ class VehicleTelemetryRepository(
     val consumption: ConsumptionTracker = ConsumptionTracker(SharedPreferencesKeyValueStore(gps.context.applicationContext)),
     /** Android Automotive CarPropertyManager (yalnız okuma; DiLink AAOS değilse tanılamada "yok" görünür). */
     val carProperty: CarPropertySource = CarPropertySource(gps.context.applicationContext),
+    /** BYD çerçeve API'si `android.hardware.bydauto.*` (yansıma, yalnız okuma; sınıf yoksa sessizce "yok"). */
+    val bydAuto: BydAutoSource = BydAutoSource(gps.context.applicationContext),
 ) {
     private val _state = MutableStateFlow(VehicleState(mock.snapshotAt(0), null, null))
     val state: StateFlow<VehicleState> = _state.asStateFlow()
@@ -66,6 +70,8 @@ class VehicleTelemetryRepository(
 
     private var vehicleJob: Job? = null
     private var carPropertyJob: Job? = null
+    private var bydAutoJob: Job? = null
+    @Volatile private var lastBydReading: BydAutoReading? = null
     @Volatile private var lastPrimary: VehicleSnapshot = _state.value.snapshot
     @Volatile private var lastCarReading: CarPropertyReading? = null
     private var gpsJob: Job? = null
@@ -75,17 +81,18 @@ class VehicleTelemetryRepository(
     fun start() {
         if (vehicleJob == null) {
             vehicleJob = scope.launch {
-                // Öncelik: OverDrive (gerçek araç verisi) > ADB köprüsü > demo.
-                // Demo'dayken 30 sn'de bir gerçek kaynak yeniden aranır (OverDrive açılıştan geç başlayabilir);
-                // OverDrive akışı art arda hatada biter ve kaynak yeniden seçilir.
+                // Öncelik: OverDrive (gerçek araç verisi) > BYDAuto > ADB köprüsü > demo.
+                // Demo ya da BYDAuto'dayken 30 sn'de bir daha yüksek öncelikli kaynak yeniden aranır (OverDrive açılıştan
+                // geç başlayabilir); OverDrive akışı art arda hatada, BYDAuto akışı veri bayatlayınca biter.
                 while (isActive) {
                     val source: VehicleDataSource = when {
                         overDrive.isAvailable() -> overDrive
+                        bydAuto.isAvailable() -> bydAuto
                         adb.isAvailable() -> adb
                         else -> mock
                     }
                     _activeSource.value = source.kind
-                    if (source === mock) {
+                    if (source === mock || source === bydAuto) {
                         withTimeoutOrNull(30_000) { source.snapshots().collect { snap -> onSnapshot(snap) } }
                     } else {
                         source.snapshots().collect { snap -> onSnapshot(snap) }
@@ -94,6 +101,7 @@ class VehicleTelemetryRepository(
             }
         }
         if (carPropertyJob == null) restartCarProperty()
+        if (bydAutoJob == null) restartBydAuto()
         if (tickerJob == null) {
             // GPS fix yaşını güncel tutmak için.
             tickerJob = scope.launch {
@@ -125,6 +133,28 @@ class VehicleTelemetryRepository(
         }
     }
 
+    /**
+     * BYDAuto okuma döngüsü (yalnız okuma): okunabilir cihaz varsa ~2 Hz; yoksa 60 sn'de bir yeniden denenir.
+     * ADB ile izin verildikten sonra da çağrılır ([resetProbe] true → sınıf/örnek önbelleği sıfırlanır).
+     */
+    fun restartBydAuto(resetProbe: Boolean = false) {
+        bydAutoJob?.cancel()
+        bydAutoJob = scope.launch {
+            if (resetProbe) runCatching { bydAuto.probeNow(reset = true) }
+            while (isActive) {
+                runCatching {
+                    bydAuto.readings().collect { r ->
+                        lastBydReading = r
+                        publishMerged()
+                    }
+                }
+                lastBydReading = null
+                publishMerged()
+                delay(if (bydAuto.probe.value.anyReadable) 5_000L else 60_000L)
+            }
+        }
+    }
+
     /** İzin verildikten sonra çağrılır. */
     fun restartGps() {
         gpsJob?.cancel()
@@ -144,13 +174,13 @@ class VehicleTelemetryRepository(
 
     /** Son birincil anlık görüntüyü son CarProperty okumasıyla yeniden birleştirir (sinyal 2 sn beklemesin). */
     private fun publishMerged() {
-        val merged = VehicleSourceMerge.merge(lastPrimary, lastCarReading, System.currentTimeMillis())
+        val merged = VehicleSourceMerge.merge(lastPrimary, lastBydReading, lastCarReading, System.currentTimeMillis())
         _state.update { it.copy(snapshot = merged) }
     }
 
     private fun onSnapshot(primary: VehicleSnapshot) {
         lastPrimary = primary
-        val snap = VehicleSourceMerge.merge(primary, lastCarReading, System.currentTimeMillis())
+        val snap = VehicleSourceMerge.merge(primary, lastBydReading, lastCarReading, System.currentTimeMillis())
         _state.update { it.copy(snapshot = snap, gpsFixAgeMs = fixAge(it.gps)) }
         val s = _state.value
         val point = TelemetryPoint(snap.timestampMs, s.displaySpeedKmh, snap.powerKw, snap.socPercent)
