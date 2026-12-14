@@ -1,6 +1,6 @@
 package com.bivaydi.premium.feature.launcher.weather
 
-import androidx.compose.foundation.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,7 +141,7 @@ fun WeatherScreen(units: UnitPrefs, gps: Pair<Double, Double>?, driving: Boolean
             val week: @Composable (Modifier) -> Unit = { m ->
                 Section("7 GÜN", m) {
                     WeekList(
-                        r, now, units, p, Modifier.fillMaxWidth().height(7 * 52.dp),
+                        r, now, units, p, Modifier.fillMaxWidth().height(364.dp),
                         ink = p.label, sub = p.secondaryLabel, track = p.fill,
                     )
                 }
