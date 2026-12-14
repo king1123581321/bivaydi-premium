@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uygulama simgesine uzun basınca: sunucu adresini değiştirme. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="setup"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_setup"
+        android:shortcutLongLabel="@string/shortcut_setup">
+        <intent
+            android:action="com.bivaydi.companion.SETUP"
+            android:targetPackage="com.bivaydi.companion"
+            android:targetClass="com.bivaydi.companion.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -36,7 +36,7 @@ class AppContainer(app: Application) {
             app, scope, vehicle.state, settings, dashcamSettings,
             com.bivaydi.premium.core.vehicle.dashcam.DashcamClipStore(app), dashcam, cameras, sentry,
             detector = com.bivaydi.premium.feature.navigation.vision.SentryVision(app),
-            notifier = com.bivaydi.premium.dashcam.SentryEventNotifier(app) { carLink },
+            notifier = com.bivaydi.premium.dashcam.SentryEventNotifier(app, { carLink }, { phoneLink }),
             arCameraId = {
                 app.getSharedPreferences(com.bivaydi.premium.feature.navigation.ArAutoController.PREFS, android.content.Context.MODE_PRIVATE)
                     .getString(com.bivaydi.premium.feature.navigation.ArAutoController.KEY_CAMERA, null)
@@ -72,6 +72,11 @@ class AppContainer(app: Application) {
 
     /** Uzaktan Tanılama Bağlantısı (varsayılan kapalı; yalnız sahibi açar, 3 sa sonra / Vale'de kapanır). */
     val carLink by lazy { com.bivaydi.premium.carlink.CarLinkManager(app, this) }
+    /**
+     * Telefon uygulaması bağlantısı (varsayılan kapalı; sahibin Oracle sunucusu sinyal taşır, medya P2P). Uzak oturum
+     * açıkken araç ekranında görünür rozet. Komutlar beyaz liste; konfor yalnız klima ve ComfortController'dan geçer.
+     */
+    val phoneLink by lazy { com.bivaydi.premium.link.PhoneLinkManager(app, this) }
     /** Geliştiriciye Yaz (CarLink üzerinden; yalnız bağlantı açıkken gönderir/yoklar). */
     val devChat by lazy { com.bivaydi.premium.carlink.DevChatManager(app, this) }
 
@@ -111,6 +116,7 @@ class AppContainer(app: Application) {
         startupStep("cabinSound") { cabinSound.start() },
         startupStep("routeServer") { routeServer.start() },
         startupStep("carLink") { carLink.start() },
+        startupStep("phoneLink") { phoneLink.start() },
         startupStep("devChat") { devChat.start() },
         startupStep("iptvCatalog") { iptvRepository.start() },
     )

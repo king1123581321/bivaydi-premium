@@ -1078,6 +1078,8 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         com.bivaydi.premium.carlink.CarLinkChip(container.carLink, devChatUnread, { openDevChat() }) { selected = "bridge" }
         // "Kilitler kapalı" dock'ta durur (içeriğe binmez); dock çekilmişken (tam ekran web) sol üst köşede.
         if (webFull) LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopStart)
+        // Telefon uygulaması uzak oturumu: görünür rozet (gizli izleme yok). Tam ekran webde LocksOffBadge içinde.
+        if (!webFull) com.bivaydi.premium.link.PhoneLinkBadgeOverlay()
         // Kör nokta kamerası: aracın radarı uyarınca tüm sekmelerin üstünde köşede açılır (yalnız görüntü).
         com.bivaydi.premium.feature.launcher.BlindSpotCameraOverlay(state, container.settings, container.cameras, container.dashcam)
         // Nöbetçi uyarısı: üst ortada cam kart; "Olayı aç" → Nöbetçi › Olaylar.

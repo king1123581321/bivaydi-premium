@@ -16,6 +16,11 @@ tensorflowLite = "2.16.1"
 media3 = "1.3.1"
 # Baseline Profile kurucu (app/src/main/baseline-prof.txt kurulumda/arka planda AOT derlenir; minSdk 29 uyumlu)
 profileinstaller = "1.3.1"
+# Telefon uygulaması bağlantısı (araç tarafı): WebRTC (BSD-3; Google libwebrtc'nin Maven paketi, minSdk 21),
+# WebSocket istemcisi (OkHttp, Apache-2.0), eşleştirme QR'ı (ZXing çekirdek, Apache-2.0; yalnız kodlayıcı kullanılır).
+webrtc = "125.6422.04"
+okhttp = "4.12.0"
+zxing = "3.5.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -44,6 +49,9 @@ media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", versi
 media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 # Müzik: MediaSessionService (direksiyon tuşları, sistem/gösterge medya alanı, bildirim). Aynı 1.3 hattı.
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+webrtc-android = { group = "io.github.webrtc-sdk", name = "android", version.ref = "webrtc" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
 

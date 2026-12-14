@@ -25,7 +25,12 @@ import java.util.Locale
  *    + aynı adla küçük JPEG (≤ 480 px). Kimlik anahtarı/konum/kayıt dosyası gönderilmez; CarLink kapalıyken hiçbir şey
  *    kuyruğa girmez (enqueueFile false döner).
  */
-class SentryEventNotifier(private val context: Context, private val carLink: () -> CarLinkManager?) : SentryNotifier {
+class SentryEventNotifier(
+    private val context: Context,
+    private val carLink: () -> CarLinkManager?,
+    /** Telefon uygulaması: yalnız kısa olay metni sunucu üzerinden (Web Push); görüntü telefondan P2P istenir. */
+    private val phoneLink: () -> com.bivaydi.premium.link.PhoneLinkManager? = { null },
+) : SentryNotifier {
     private val nm = context.getSystemService(NotificationManager::class.java)
 
     init {
@@ -54,6 +59,7 @@ class SentryEventNotifier(private val context: Context, private val carLink: () 
             )
         }
         if (!notifyPhone) return
+        runCatching { phoneLink()?.onSentryEvent(event) }
         val link = carLink() ?: return
         if (!link.state.value.enabled) return
         val base = "${CarLinkPaths.root(link.deviceId)}/sentry/${CarLinkPaths.stamp(event.timeMs)}_${CarLinkPaths.sanitize(event.labels.firstOrNull()?.key ?: event.kind.key)}"

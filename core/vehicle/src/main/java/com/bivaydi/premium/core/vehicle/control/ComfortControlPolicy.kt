@@ -12,6 +12,11 @@ enum class ComfortOrigin(val label: String) {
     USER_CONFIRMED("Dokunuş (onaylı)"),
     /** Kullanıcının kendi kurduğu otomasyon. */
     AUTOMATION("Otomasyon"),
+    /**
+     * Eşleşmiş telefondan sahibin dokunuşu (telefon uygulaması, P2P veri kanalı). Yalnız [ComfortControlPolicy.REMOTE_ALLOWED]
+     * (klima aç/kapa, sıcaklık, A/C); kilit, cam, sunroof, bagaj, ışık uzaktan HİÇ gönderilmez.
+     */
+    REMOTE("Telefon (uzak)"),
 }
 
 /**
@@ -54,7 +59,8 @@ sealed interface ComfortDecision {
  *     okunamıyor; bu yüzden "duruş" koşulu kullanılır.)
  *  4. Otomasyonla KİLİTLEME: P + duruş (sürüş sırasında otomasyon kapıları kilitlemez/oynatmaz).
  *  5. İç ışığı AÇMA: hız biliniyorsa ≤ [INTERIOR_LIGHT_MAX_KMH] (gece sürüşte tavan lambası görüşü bozar).
- *  6. Sıklık sınırı: [windowMs] içinde en çok [maxPerWindow] komut; gövde komutları (cam/sunroof/perde/bagaj/kilit)
+ *  6. Uzak (telefon) kaynak: yalnız [REMOTE_ALLOWED]; ana anahtar kuralı aynen geçerli (kapalıysa uzaktan da yok).
+ *  7. Sıklık sınırı: [windowMs] içinde en çok [maxPerWindow] komut; gövde komutları (cam/sunroof/perde/bagaj/kilit)
  *     aynı özellikte en az [bodyGapMs] arayla.
  * "Tüm sürüş kilitlerini kaldır" (SafetyOverride) bu kuralları ETKİLEMEZ: CLAUDE.md'de ayrı koşullar olarak yazılıdır.
  */
@@ -101,6 +107,8 @@ class ComfortControlPolicy(
         const val INTERIOR_LIGHT_MAX_KMH = 10f
         val PARK_ONLY: Set<ComfortFeature> = setOf(ComfortFeature.WINDOWS, ComfortFeature.SUNROOF, ComfortFeature.SUNSHADE, ComfortFeature.TRUNK)
         val BODY: Set<ComfortFeature> = PARK_ONLY + ComfortFeature.DOOR_LOCK
+        /** Telefondan (uzak) kabul edilen tek konfor özellikleri. */
+        val REMOTE_ALLOWED: Set<ComfortFeature> = setOf(ComfortFeature.CLIMATE_POWER, ComfortFeature.CLIMATE_TEMP, ComfortFeature.AC)
 
         const val MASTER_OFF = "Araç konfor kontrolleri kapalı (Ayarlar → Araç konfor kontrolleri)"
 
@@ -121,6 +129,9 @@ class ComfortControlPolicy(
             v: ComfortVehicleContext,
         ): ComfortDecision {
             if (!masterOn) return ComfortDecision.Deny(MASTER_OFF)
+            if (origin == ComfortOrigin.REMOTE && cmd.feature !in REMOTE_ALLOWED) {
+                return ComfortDecision.Deny("${cmd.feature.label} telefondan gönderilemez (uzaktan yalnız klima)")
+            }
             if (cmd.feature in PARK_ONLY) {
                 parkProblem(v)?.let { return ComfortDecision.Deny("${cmd.feature.label} yalnız P'de ve araç dururken ($it)") }
             }

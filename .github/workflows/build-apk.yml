@@ -151,6 +151,27 @@ jobs:
           sha256sum out/bivaydi-premium-release.apk | tee out/SHA256.txt
           cp verify.txt badging.txt out/
 
+      # ---- Telefon uygulaması (Android kabuğu; ayrı bağımsız Gradle derlemesi, araç APK'sından ayrı) ----
+      # Araç APK'sı yukarıda doğrulandı ve out/'a kondu; bu adımlar başarısız olsa da araç çıktısı yayınlanır.
+      - name: Telefon uygulaması sunucu adresi (Oracle sunucusu)
+        if: runner.environment == 'self-hosted'
+        continue-on-error: true
+        run: |
+          F="$HOME/.config/bivaydi/link/url"
+          if [ -s "$F" ]; then echo "BIVAYDI_LINK_URL=$(head -c 200 "$F")" >> "$GITHUB_ENV"; else echo "Bağlantı sunucusu henüz dağıtılmamış (deploy-link.yml)."; fi
+
+      - name: Telefon uygulaması derle ve imzala (bivaydi-companion.apk)
+        continue-on-error: true
+        run: |
+          gradle -p companion/android testDebugUnitTest assembleRelease --no-daemon --stacktrace
+          SRC=companion/android/build/outputs/apk/release/bivaydi-companion-release.apk
+          [ -f "$SRC" ] || SRC=$(ls companion/android/build/outputs/apk/release/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$SRC" | head -5
+          cp "$SRC" out/bivaydi-companion.apk
+          sha256sum out/bivaydi-companion.apk | tee -a out/SHA256.txt
+          echo "Telefon APK boyutu: $(( $(stat -c%s out/bivaydi-companion.apk) / 1024 )) KB"
+
       - name: APK yükle
         uses: actions/upload-artifact@v4
         with:

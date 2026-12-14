@@ -37,6 +37,14 @@
 -dontwarn kotlin.annotations.jvm.**
 # Önbellek JSON'u elle yazılıp okunur (yansıma yok); kategori adları enum.valueOf ile okunur → yukarıdaki enum kuralı yeterli.
 
+# WebRTC (JNI: yerel kod Java sınıf/yöntem adlarını çağırır)
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
+# OkHttp kendi tüketici kurallarını getirir; isteğe bağlı TLS sağlayıcıları için uyarı kapalı.
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
 # Diğer
 -dontwarn org.jetbrains.annotations.**
 -dontwarn javax.annotation.**

@@ -1,0 +1,62 @@
+name: Bağlantı sunucusunu dağıt (bivaydi link)
+
+# Yalnız elle tetiklenir ve yalnız sahibinin Oracle sunucusunda (kendi barındırılan çalıştırıcı) koşar.
+# Gizli değerler (JWT_SECRET, TURN_SECRET, VAPID) sunucuda üretilir ve yalnız orada dosyada durur; depoya girmez.
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: "Alan adı (boş = kayıtlı ya da <ip>.sslip.io)"
+        required: false
+        default: ""
+      turn:
+        description: "TURN (coturn) aktarma sunucusunu çalıştır (mobil ağlar için önerilir)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy-link
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # BUILD_RUNNER tanımsızsa yine kendi sunucusu etiketleri: GitHub'ın makinesinde asla koşmaz.
+    runs-on: ${{ fromJSON(vars.BUILD_RUNNER || '["self-hosted","oracle"]') }}
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - name: Yalnız kendi sunucusunda
+        if: runner.environment != 'self-hosted'
+        run: |
+          echo "::error::Bu iş akışı yalnız Oracle sunucusundaki çalıştırıcıda koşar (BUILD_RUNNER)."
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Telefon uygulaması imza parmak izi (TWA doğrulaması için; gizli değer yazdırılmaz)
+        env:
+          BIVAYDI_KEYSTORE_B64: ${{ secrets.BIVAYDI_KEYSTORE_B64 }}
+          BIVAYDI_KEYSTORE_PASSWORD: ${{ secrets.BIVAYDI_KEYSTORE_PASSWORD }}
+          BIVAYDI_KEY_ALIAS: ${{ secrets.BIVAYDI_KEY_ALIAS }}
+        run: |
+          command -v keytool >/dev/null || { echo "keytool yok; assetlinks atlandı"; exit 0; }
+          KS=keystore/bivaydi-release.jks
+          if [ -n "$BIVAYDI_KEYSTORE_B64" ]; then
+            KS="$RUNNER_TEMP/release.jks"; echo "$BIVAYDI_KEYSTORE_B64" | base64 -d > "$KS"
+          fi
+          FP=$(keytool -list -v -keystore "$KS" -storepass "${BIVAYDI_KEYSTORE_PASSWORD:-bivaydi-seal-2026}" \
+                 -alias "${BIVAYDI_KEY_ALIAS:-bivaydi}" 2>/dev/null | grep -m1 -E '^\s*SHA256:' | sed -E 's/^\s*SHA256:\s*//' || true)
+          [ -n "$BIVAYDI_KEYSTORE_B64" ] && rm -f "$KS"
+          if [[ "$FP" =~ ^([0-9A-F]{2}:){31}[0-9A-F]{2}$ ]]; then echo "ANDROID_CERT_SHA256=$FP" >> "$GITHUB_ENV"; echo "Parmak izi bulundu."; else echo "Parmak izi okunamadı; TWA adres çubuğuyla açılır."; fi
+
+      - name: Sunucu testleri (node:test)
+        run: |
+          if command -v node >/dev/null; then cd server/link && node --test test/*.test.js; else echo "node yok; testler kapsayıcıda değil, atlandı"; fi
+
+      - name: Dağıt (docker compose)
+        env:
+          LINK_DOMAIN_INPUT: ${{ inputs.domain }}
+          LINK_TURN: ${{ inputs.turn }}
+        run: bash server/link/deploy.sh

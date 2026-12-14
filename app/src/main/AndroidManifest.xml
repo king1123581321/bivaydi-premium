@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Telefon uygulaması iki yönlü sesi (WebRTC ses aygıtı; normal izin, Android 13/14'e özel değil).
+         Ses yalnız P'de ve uzak oturum/nöbetçi açıkken; açıkken ekranda görünür rozet. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Telefon ve Rehber (hepsi API 29–31 çalışma zamanı izinleri; Android 13/14'e özgü değil). Rehber / arama kaydı
          YALNIZ OKUNUR; arama Android Telecom'a bırakılır (DiLink'te Bluetooth HFP ile bağlı telefon arar).
          READ_PHONE_STATE yalnız "aramada mı" bilgisi (arama kartını kapatmak) için; numara okunmaz. -->

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Companion" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/blue</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <color name="bg">#FF0A0B0E</color>
+    <color name="card">#FF15171C</color>
+    <color name="blue">#FF0A84FF</color>
+    <color name="text2">#FFA3AAB6</color>
+</resources>

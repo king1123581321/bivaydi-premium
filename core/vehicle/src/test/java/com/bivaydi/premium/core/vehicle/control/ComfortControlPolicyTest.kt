@@ -133,4 +133,23 @@ class ComfortControlPolicyTest {
         assertEquals(Gear.P, ComfortVehicleContext.from(state(DataSourceKind.OVERDRIVE, Gear.P, 0f)).gear)
         assertNull(ComfortVehicleContext.from(state(DataSourceKind.OVERDRIVE, Gear.UNKNOWN, 0f)).gear)
     }
+
+    @Test fun remotePhoneOnlyClimate() {
+        val remote = ComfortOrigin.REMOTE
+        // Klima aç/kapa, sıcaklık, A/C: sürüşte bile izinli (klima sürüş dinamiği değildir).
+        assertTrue(allowed(rules(ComfortCommand.ClimatePower(true), driving, remote)))
+        assertTrue(allowed(rules(ComfortCommand.SetTemperature(21f), parked, remote)))
+        assertTrue(allowed(rules(ComfortCommand.StepTemperature(true), parked, remote)))
+        assertTrue(allowed(rules(ComfortCommand.AirConditioning(false), parked, remote)))
+        // Kilit (açma VE kilitleme), cam, bagaj, sunroof, ışık, koltuk: uzaktan hiçbir koşulda.
+        val forbidden = listOf(
+            ComfortCommand.DoorLock(false), ComfortCommand.DoorLock(true), ComfortCommand.Window(WindowPos.ALL, true),
+            ComfortCommand.Trunk(true), ComfortCommand.Sunroof(true), ComfortCommand.InteriorLight(true),
+            ComfortCommand.SeatHeat(SeatPos.DRIVER, 1), ComfortCommand.SetFan(3),
+        )
+        for (c in forbidden) assertTrue(c.toString(), denied(rules(c, parked, remote)))
+        // Ana anahtar kapalıysa uzaktan da yok.
+        val d = rules(ComfortCommand.ClimatePower(true), parked, remote, master = false)
+        assertEquals(ComfortControlPolicy.MASTER_OFF, (d as ComfortDecision.Deny).reason)
+    }
 }

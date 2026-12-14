@@ -14,12 +14,20 @@ Sahibi Türkçe konuşur: yanıtlar Türkçe.
   HUD ok/mesafe/sokak adı paketleri (`BydHudPackets`) `com.byd.clusterdebug` alıcısına gider (alıcı bunları CAN'a yazar).
   Başka hiçbir özellik kimliği, başka hiçbir alıcı eklenemez; gösterge projeksiyon modu komutları (autoservice) eklenmez.
 - CarPlay görüntüsünü DiPlay alır (Apple MFi); bu uygulama onunla birlikte çalışır, iPhone USB olayını üstlenmez.
+- **Telefon uygulaması (sahibin isteği 2026-12-15):** `app/.../link/` + `server/link/` (sahibin Oracle sunucusu) + `companion/`.
+  Varsayılan KAPALI, sunucu adresi varsayılan boş. Sunucudan yalnız sinyal ve kısa olay metni geçer; görüntü/ses/durum P2P
+  (WebRTC). Telefon komutları kapalı beyaz liste (`PhoneCommandParser`); sürüş dinamiği komutu yok. Uzaktan konfor yalnız
+  klima (`ComfortOrigin.REMOTE`, `ComfortControlPolicy.REMOTE_ALLOWED`; ana anahtar kapalıysa uzaktan da yok). İki yönlü ses
+  yalnız doğrulanmış P + duruşta (`AudioGate`; SafetyOverride etkilemez). Uzak oturumda araç ekranında görünür rozet
+  (`PhoneLinkIndicator`). Gizli değerler (JWT/TURN/VAPID) yalnız sunucuda üretilir/saklanır. Ayrıntı: `docs/companion-security.md`.
 - 3D araç görünümü kullanıcı isteğiyle kaldırıldı (2026-12-05): Filament ve model indirme yok. Geri eklenmeden önce sahibine sorulmalı.
 
 ## Modüller
 `core:ui` (Apple dili: `AppleDesign.kt`, `CupertinoKit.kt`, Inter fontları), `core:vehicle` (GPS, kamera, sensör, ayarlar, HUD),
 `feature:launcher` (ana ekran düzenleri, 4 gösterge tasarımı, `BydClusterWindow` aracın göstergesi), `feature:navigation` (Leaflet/CARTO harita, OSRM, AR, TTS),
-`feature:media` (Şimdi Çalınıyor), `feature:telemetry`, `feature:sentry`, `app` (kök, dock, CarPlay/Araç merkezleri).
+`feature:media` (Şimdi Çalınıyor), `feature:telemetry`, `feature:sentry`, `app` (kök, dock, CarPlay/Araç merkezleri; `link/` telefon bağlantısı).
+Gradle dışı: `server/link` (Node 20, bağımlılıksız sinyal sunucusu + Caddy + coturn), `companion/web` (iPhone/Android PWA),
+`companion/android` (AYRI bağımsız Gradle derlemesi `com.bivaydi.companion`, targetSdk 34 — telefon uygulaması; DiLink kuralları ona uygulanmaz).
 
 ## Komutlar (Oracle sunucusunda)
 ```bash
@@ -28,10 +36,14 @@ gradle assembleRelease                # imzalı release (v1'i CI'daki apksigner 
 gradle assembleRelease -PextraAbi=x86_64   # emülatörde denemek için
 bash tools/screens.sh app/build/outputs/apk/release/app-release.apk screens   # emülatör açıkken ekran görüntüleri
 emulator -avd dilink -no-window -gpu swiftshader_indirect &                    # KVM varsa
+gradle -p companion/android testDebugUnitTest assembleRelease                  # telefon APK'sı (ayrı derleme)
+(cd server/link && node --test test/*.test.js)                                 # sinyal sunucusu testleri
 ```
+Bağlantı sunucusu dağıtımı: Actions → "Bağlantı sunucusunu dağıt" (yalnız elle, yalnız BUILD_RUNNER) → `server/link/deploy.sh`.
 Leaflet CI'da `assets/leaflet/` içine gömülür; yerelde yoksa harita CDN'e düşer.
 
 ## İş akışı
 - Dal: `claude/bivaydi-ultra`. `main`'e dokunma.
-- Push → GitHub Actions (`BUILD_RUNNER` değişkeni varsa bu sunucuda koşar) → `apk-builds` dalına `bivaydi-premium-release.apk`.
+- Push → GitHub Actions (`BUILD_RUNNER` değişkeni varsa bu sunucuda koşar) → `apk-builds` dalına `bivaydi-premium-release.apk`
+  (+ `bivaydi-companion.apk`; telefon APK'sı adımı `continue-on-error`, araç APK'sını bozmaz).
 - Commit mesajında `[screens]` → emülatörde ekran görüntüleri → `screens` dalı.

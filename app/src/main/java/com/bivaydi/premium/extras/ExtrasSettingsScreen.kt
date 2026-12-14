@@ -141,6 +141,8 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
 
         // Araç konfor kontrolleri (deneysel; CLAUDE.md 2026-12-14): ana anahtar, kilit açma otomasyonu, tanılama, günlük.
         com.bivaydi.premium.comfort.ComfortSettingsSection(c)
+        // Telefon uygulaması (iPhone PWA / Android): sunucu adresi, telefon ekleme (kod + QR), eşleşmiş telefonlar.
+        com.bivaydi.premium.link.PhoneLinkSection(c.phoneLink)
 
         GroupedSection(
             header = "Sürüş",

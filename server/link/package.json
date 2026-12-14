@@ -1,0 +1,13 @@
+{
+  "name": "bivaydi-link",
+  "version": "1.0.0",
+  "private": true,
+  "description": "bivaydi araç ↔ telefon sinyalleşme sunucusu (WebSocket sinyal, eşleştirme, Web Push). Medya P2P (WebRTC); sunucu görüntü/ses taşımaz.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {}
+}

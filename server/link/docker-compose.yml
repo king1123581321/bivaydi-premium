@@ -1,0 +1,72 @@
+# bivaydi link — Oracle sunucusunda: Caddy (otomatik HTTPS, PWA) + link (sinyalleşme) + isteğe bağlı coturn (TURN).
+# deploy.sh çalıştırır: değişkenler $LINK_HOME/.env'den (gizli olmayan), gizli değerler $LINK_SECRETS'tan gelir.
+#   docker compose --profile turn up -d --build     (TURN ile)
+#   docker compose up -d --build                    (yalnız STUN)
+name: bivaydi-link
+
+services:
+  link:
+    build: .
+    restart: unless-stopped
+    user: "${LINK_UID:-1000}:${LINK_GID:-1000}"
+    env_file:
+      - ${LINK_SECRETS:?LINK_SECRETS tanımlı değil}
+    environment:
+      PORT: "8080"
+      DATA_DIR: /data
+      LINK_DOMAIN: ${LINK_DOMAIN:?LINK_DOMAIN tanımlı değil}
+      TURN_HOST: ${LINK_DOMAIN}
+      TURN_PORT: "3478"
+      TURN_ENABLED: ${TURN_ENABLED:-false}
+      TRUST_PROXY: "true"
+      ALLOW_CAR_REGISTRATION: ${ALLOW_CAR_REGISTRATION:-true}
+      MAX_CARS: ${MAX_CARS:-3}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+    volumes:
+      - ${LINK_DATA:?LINK_DATA tanımlı değil}:/data
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [link]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      LINK_DOMAIN: ${LINK_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${LINK_WEB:?LINK_WEB tanımlı değil}:/srv/web:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+  # NAT arkasındaki araç/telefon için aktarma (TURN). Medya DTLS-SRTP ile uçtan uca şifreli kalır; coturn çözemez.
+  coturn:
+    image: coturn/coturn:4.6
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    volumes:
+      - ${LINK_TURN_CONF:-./turnserver.conf}:/etc/coturn/turnserver.conf:ro
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  caddy_config:

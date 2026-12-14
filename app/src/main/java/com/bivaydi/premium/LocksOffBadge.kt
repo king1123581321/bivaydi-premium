@@ -34,10 +34,13 @@ import com.bivaydi.premium.core.vehicle.settings.AppSettings
 fun LocksOffBadge(settings: AppSettings, alignment: Alignment = Alignment.TopEnd) {
     val off by settings.allLocksOff.collectAsStateWithLifecycle()
     val comfort by settings.comfortControls.collectAsStateWithLifecycle()
-    if (!off && !comfort) return
+    // Telefon uygulaması uzak oturumu: "Telefon bağlı · kamera izleniyor" (gizli izleme yok; her üst katmanda görünür).
+    val phone by com.bivaydi.premium.link.PhoneLinkIndicator.text.collectAsStateWithLifecycle()
+    if (!off && !comfort && phone == null) return
     val p = LocalApplePalette.current
     Box(Modifier.fillMaxSize().padding(TopBadgeTokens.Inset), contentAlignment = alignment) {
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            phone?.let { OrangeCapsule(it, p.blue) }
             if (off) OrangeCapsule("Kilitler kapalı")
             // Konfor komutları açık (CLAUDE.md 2026-12-14: açıkken turuncu rozet).
             if (comfort) OrangeCapsule("Araç komutları açık")
@@ -46,10 +49,10 @@ fun LocksOffBadge(settings: AppSettings, alignment: Alignment = Alignment.TopEnd
 }
 
 @Composable
-private fun OrangeCapsule(text: String) {
+private fun OrangeCapsule(text: String, color: Color? = null) {
     val p = LocalApplePalette.current
     Row(
-        Modifier.height(TopBadgeTokens.Height).clip(RoundedCornerShape(50)).background(p.orange)
+        Modifier.height(TopBadgeTokens.Height).clip(RoundedCornerShape(50)).background(color ?: p.orange)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

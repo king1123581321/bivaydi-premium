@@ -129,6 +129,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     // Baseline Profile (src/main/baseline-prof.txt): ilk açılış ve ana ekran/dock/kadran yolları JIT beklemeden derlenir.
     implementation(libs.androidx.profileinstaller)
+    // Telefon uygulaması bağlantısı (app/.../link): WebRTC P2P, sinyalleşme WebSocket'i, eşleştirme QR'ı.
+    implementation(libs.webrtc.android)
+    implementation(libs.okhttp)
+    implementation(libs.zxing.core)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
 

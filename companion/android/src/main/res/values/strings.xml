@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">bivaydi</string>
+    <string name="channel_events">Araç olayları</string>
+    <string name="channel_events_desc">Nöbetçi olayı, şarj bitti</string>
+    <string name="shortcut_setup">Sunucu adresi</string>
+</resources>
