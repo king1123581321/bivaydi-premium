@@ -107,7 +107,7 @@ class PhoneLinkManager(private val app: Application, private val c: AppContainer
     private val cameraToken = Any()
     private val chargeWatcher = ChargeWatcher()
 
-    private val rtc = PhoneLinkRtc(app, object : PhoneLinkRtc.Callbacks {
+    private val rtc: PhoneLinkRtc = PhoneLinkRtc(app, object : PhoneLinkRtc.Callbacks {
         override fun sendSignal(to: String, data: JSONObject) {
             scope.launch { sendServer(JSONObject().put("t", "signal").put("to", to).put("data", data)) }
         }
@@ -117,8 +117,8 @@ class PhoneLinkManager(private val app: Application, private val c: AppContainer
         }
         override fun onMessage(phoneId: String, text: String) { scope.launch { handleCommand(phoneId, text) } }
     })
-    private fun rtcHas(id: String) = rtc.has(id)
-    private fun rtcClose(id: String) = rtc.close(id)
+    private fun rtcHas(id: String): Boolean = rtc.has(id)
+    private fun rtcClose(id: String) { rtc.close(id) }
 
     // ------------------------------------------------------------------ yaşam döngüsü
 

@@ -31,7 +31,8 @@ object PhoneStatusBuilder {
     fun build(v: VehicleState, x: StatusExtras, nowMs: Long): Map<String, Any?> {
         val s = v.snapshot
         val real = !v.isDemo
-        val battery = if (real && s.socPercent != null) mapOf("soc" to r1(s.socPercent), "rangeKm" to s.rangeKm?.let { r1(it) }) else null
+        val soc = s.socPercent
+        val battery = if (real && soc != null) mapOf("soc" to r1(soc), "rangeKm" to s.rangeKm?.let { r1(it) }) else null
         val tires = if (real) s.tires?.let { t ->
             mapOf("fl" to tire(t.frontLeft), "fr" to tire(t.frontRight), "rl" to tire(t.rearLeft), "rr" to tire(t.rearRight))
         } else null
