@@ -72,8 +72,11 @@ import kotlinx.coroutines.delay
  * ya da cihazda konuşma tanıma servisi yoksa HİÇ çizilmez. Mikrofon izni yalnız ilk dokunuşta istenir.
  * Sürekli dinleme yoktur: her dokunuş tek bir söz dinler; dinlerken tekrar dokunmak iptal eder.
  */
-/** Geri bildirim baloncuğunun yeri: düğmenin yanında (satır içi), üstünde (alt dock) ya da sağında (yan dock). */
-enum class VoiceBubblePlacement { Inline, Above, End }
+/**
+ * Geri bildirim baloncuğunun yeri: düğmenin yanında (satır içi), üstünde (alt dock), altında (üst dock),
+ * sağında (sol dock) ya da solunda (sağ dock). Baloncuk her zaman içeriğe doğru açılır.
+ */
+enum class VoiceBubblePlacement { Inline, Above, Below, End, Start }
 
 /** Baloncuğu düğmenin üstüne / sağına koyar, pencereden taşırmaz (dock'un yerleşimini itmez). */
 private class VoiceBubblePosition(private val placement: VoiceBubblePlacement, private val gapPx: Int) : PopupPositionProvider {
@@ -87,7 +90,15 @@ private class VoiceBubblePosition(private val placement: VoiceBubblePlacement, p
                 (anchorBounds.right + gapPx).coerceIn(0, maxX),
                 (anchorBounds.center.y - popupContentSize.height / 2).coerceIn(0, maxY),
             )
-            else -> IntOffset(
+            VoiceBubblePlacement.Start -> IntOffset(
+                (anchorBounds.left - gapPx - popupContentSize.width).coerceIn(0, maxX),
+                (anchorBounds.center.y - popupContentSize.height / 2).coerceIn(0, maxY),
+            )
+            VoiceBubblePlacement.Below -> IntOffset(
+                (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, maxX),
+                (anchorBounds.bottom + gapPx).coerceIn(0, maxY),
+            )
+            VoiceBubblePlacement.Above, VoiceBubblePlacement.Inline -> IntOffset(
                 (anchorBounds.center.x - popupContentSize.width / 2).coerceIn(0, maxX),
                 (anchorBounds.top - gapPx - popupContentSize.height).coerceIn(0, maxY),
             )
@@ -178,7 +189,7 @@ fun VoiceCommandSettings(settings: AppSettings, currentGps: () -> GpsSample?, mo
         header = "Sesli komut (deneysel)",
         footer = buildString {
             append("Yalnız mikrofon düğmesine basınca bir söz dinlenir; sürekli dinleme yok. ")
-            append("Komutlar: müziği durdur/oynat, sonraki, önceki, eve git, işe git, AR aç, harita, kadran. ")
+            append("Komutlar: müziği durdur/oynat, sonraki, önceki, eve git, işe git, AR aç, harita, kadran, “Ahmet'i ara”, son aramalar, rehberi aç. ")
             append("Klima sesle ayarlanmaz; araç kendi ekranından ayarlanır.")
             if (!available) append("\nBu cihazda konuşma tanıma servisi bulunamadı: düğme gizli kalır.")
             else append("\nÇevrimdışı çalışması için sistemde Türkçe çevrimdışı konuşma paketi kurulu olmalı.")

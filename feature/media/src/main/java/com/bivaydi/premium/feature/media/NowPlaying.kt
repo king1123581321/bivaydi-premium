@@ -88,10 +88,25 @@ data class NowPlayingState(
     val speed: Float,
     val album: String = "",
     val source: NowPlayingSource = NowPlayingSource.SESSION,
+    /** Oturumun sahibi uygulama (SESSION: medya oturumunun paketi; Spotify yayını: Spotify; LOCAL: bu uygulama). */
+    val packageName: String? = null,
 )
 
-/** Çalan bilginin kaynağı: bildirim erişimiyle medya oturumu ya da (izinsiz) Spotify yayını. */
-enum class NowPlayingSource { SESSION, SPOTIFY_BROADCAST }
+/**
+ * Çalan bilginin kaynağı: bildirim erişimiyle medya oturumu, (izinsiz) Spotify yayını ya da bu uygulamanın kendi
+ * yerel müzik oynatıcısı ([LOCAL], Müzik → `music.MusicPlayer`; erişim gerekmez).
+ */
+enum class NowPlayingSource { SESSION, SPOTIFY_BROADCAST, LOCAL }
+
+/** Yerel müzik oynatıcısının denetimi (Müzik uygulaması bağlanınca [NowPlaying.local] olarak kaydeder). */
+interface LocalTransport {
+    fun playPause()
+    fun play()
+    fun pause()
+    fun next()
+    fun previous()
+    fun seekTo(positionMs: Long)
+}
 
 /**
  * Herhangi bir uygulamanın (YT Music, Spotify, radyo, BYD müzik…) aktif medya oturumu.
@@ -109,6 +124,12 @@ object NowPlaying {
     @Volatile private var appContext: Context? = null
     private var sessionState: NowPlayingState? = null
     private var spotifyState: NowPlayingState? = null
+    private var localState: NowPlayingState? = null
+
+    /** Yerel müzik oynatıcısı (Müzik). Gösterilen kaynak [NowPlayingSource.LOCAL] iken tüm kontroller buraya gider. */
+    @Volatile var local: LocalTransport? = null
+
+    private fun localShown(): LocalTransport? = local?.takeIf { _state.value?.source == NowPlayingSource.LOCAL }
 
     /** Medya tuşları için uygulama bağlamı ([SpotifyBridge.start] bağlar). */
     fun attach(ctx: Context) { appContext = ctx.applicationContext }
@@ -137,10 +158,12 @@ object NowPlaying {
     private fun activeController(): MediaController? {
         val c = controller ?: return null
         val shown = _state.value
+        if (shown?.source == NowPlayingSource.LOCAL) return null
         return if (shown?.source == NowPlayingSource.SPOTIFY_BROADCAST && c.packageName != SpotifyBroadcast.PACKAGE) null else c
     }
 
     fun playPause() {
+        localShown()?.let { it.playPause(); return }
         val c = activeController()
         if (c != null) {
             if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause() else c.transportControls.play()
@@ -150,16 +173,39 @@ object NowPlaying {
             SpotifyBridge.optimisticToggle()
         }
     }
-    /** Etkin medya oturumu var mı (bildirim erişimi verilmiş ve bir uygulama oturum açmış). */
-    val hasSession: Boolean get() = controller != null
+    /** Etkin medya oturumu var mı (bildirim erişimiyle bir uygulamanın oturumu ya da yerel Müzik oynatıcısı). */
+    val hasSession: Boolean get() = controller != null || localShown() != null
     /** Açık durdur / oynat (sesli komut); oturum yoksa false (çağıran medya tuşuna düşer). */
-    fun pause(): Boolean { val c = controller ?: return false; c.transportControls.pause(); return true }
-    fun play(): Boolean { val c = controller ?: return false; c.transportControls.play(); return true }
+    fun pause(): Boolean {
+        localShown()?.let { it.pause(); return true }
+        val c = activeController() ?: controller ?: return false; c.transportControls.pause(); return true
+    }
+    fun play(): Boolean {
+        localShown()?.let { it.play(); return true }
+        val c = activeController() ?: controller ?: return false; c.transportControls.play(); return true
+    }
+    /** Konuma atla (Şimdi Çalınıyor ilerleme çubuğu). Denetleyici yoksa (yalnız Spotify yayını) false. */
+    fun seekTo(positionMs: Long): Boolean {
+        localShown()?.let { it.seekTo(positionMs); return true }
+        val c = activeController() ?: return false
+        c.transportControls.seekTo(positionMs.coerceAtLeast(0L))
+        return true
+    }
+    /** İlerleme çubuğu sürüklenebilir mi (yerel ya da denetleyicisi olan oturum). */
+    val canSeek: Boolean get() = localShown() != null || activeController()?.let {
+        (it.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L
+    } == true
+    /** Gösterilen oturumun sıra listesi (uygulama yayınlıyorsa; ör. bazı müzik uygulamaları). */
+    internal fun sessionQueue(): List<android.media.session.MediaSession.QueueItem> =
+        activeController()?.let { runCatching { it.queue }.getOrNull() }.orEmpty()
+    internal fun skipToQueueItem(id: Long) { activeController()?.transportControls?.skipToQueueItem(id) }
     fun next() {
+        localShown()?.let { it.next(); return }
         val c = activeController()
         if (c != null) c.transportControls.skipToNext() else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
     }
     fun previous() {
+        localShown()?.let { it.previous(); return }
         val c = activeController()
         if (c != null) c.transportControls.skipToPrevious() else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     }
@@ -167,13 +213,24 @@ object NowPlaying {
     @Synchronized
     internal fun publish(ctx: Context, c: MediaController?) {
         sessionState = if (c == null) null else sessionOf(ctx, c)
-        _state.value = NowPlayingMerge.pick(sessionState, spotifyState)
+        merge()
     }
 
     @Synchronized
     internal fun publishSpotify(s: NowPlayingState?) {
         spotifyState = s
-        _state.value = NowPlayingMerge.pick(sessionState, spotifyState)
+        merge()
+    }
+
+    /** Yerel Müzik oynatıcısının durumu (kuyruk boşsa null). */
+    @Synchronized
+    fun publishLocal(s: NowPlayingState?) {
+        localState = s
+        merge()
+    }
+
+    private fun merge() {
+        _state.value = NowPlayingMerge.pick(sessionState, spotifyState, localState, appContext?.packageName)
     }
 
     private fun sessionOf(ctx: Context, c: MediaController): NowPlayingState {
@@ -197,6 +254,7 @@ object NowPlaying {
             speed = ps?.playbackSpeed ?: 1f,
             album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "",
             source = NowPlayingSource.SESSION,
+            packageName = c.packageName,
         )
     }
 }

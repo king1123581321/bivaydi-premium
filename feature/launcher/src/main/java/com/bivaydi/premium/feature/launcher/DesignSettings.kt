@@ -233,7 +233,7 @@ fun LayoutEditorDialog(
     onAppearance: (Int) -> Unit,
     onPaint: (Int) -> Unit,
     onDismiss: () -> Unit,
-    /** Klasik dock'un yatay ekrandaki yeri: 0 Sol, 1 Alt. [onDockPosition] null ise satır gösterilmez. */
+    /** Klasik dock'un yeri (DockPosition.index: 0 Sol, 1 Alt, 2 Üst, 3 Sağ). [onDockPosition] null ise satır gösterilmez. */
     dockPosition: Int = 0,
     onDockPosition: ((Int) -> Unit)? = null,
 ) {
@@ -323,61 +323,75 @@ private fun LibraryDesignRow(p: ApplePalette) {
     }
 }
 
-/** "Dock konumu": Sol / Alt (yalnız yatay ekran) + yayla kayan küçük canlı önizleme. */
+/** "Dock konumu": Sol / Sağ / Üst / Alt + yayla kayan küçük canlı önizleme (seçilen kenar mavi = etkileşim). */
 @Composable
 private fun DockPositionRow(p: ApplePalette, position: Int, onChange: (Int) -> Unit) {
+    val order = com.bivaydi.premium.core.ui.DockPosition.PickerOrder
+    val current = com.bivaydi.premium.core.ui.DockPosition.fromIndex(position)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Dock konumu", style = textStyle(17.sp, FontWeight.SemiBold, p.label), modifier = Modifier.widthIn(min = 80.dp))
             androidx.compose.runtime.CompositionLocalProvider(com.bivaydi.premium.core.ui.LocalApplePalette provides p) {
                 com.bivaydi.premium.core.ui.CupertinoSegmented(
-                    options = listOf("Sol", "Alt"), selected = position.coerceIn(0, 1), onSelect = onChange, large = true,
+                    options = order.map { it.title }, selected = order.indexOf(current).coerceAtLeast(0),
+                    onSelect = { i -> onChange(order[i].index) }, large = true,
                 )
             }
-            DockPositionPreview(p, bottom = position == 1)
+            DockPositionPreview(p, current)
         }
         Text(
-            "Yatay ekranda geçerlidir. Dikeyde dock her zaman alttadır; Kokpit kendi alt çubuğunu kullanır.",
+            "Dikey ekranda Sol ve Sağ alta düşer; Üst korunur. Kokpit kendi alt çubuğunu kullanır. " +
+                "\"Uygulamaların üstünde\" mini dock'u da bu kenarda durur.",
             style = textStyle(14.sp, FontWeight.Medium, p.secondaryLabel),
         )
     }
 }
 
-/** 16:9 mini ekran: içerik alanı + dock (mavi = seçim). Sol ↔ Alt geçişi uygulamadaki gibi yayla kayar. */
+/** 16:9 mini ekran: içerik alanı + dock. Kenarlar arası geçiş uygulamadaki gibi yayla kayar. */
 @Composable
-private fun DockPositionPreview(p: ApplePalette, bottom: Boolean) {
-    val anim = androidx.compose.animation.core.animateFloatAsState(
-        if (bottom) 1f else 0f, com.bivaydi.premium.core.ui.appleSpring(), label = "dockPreview",
-    )
+private fun DockPositionPreview(p: ApplePalette, position: com.bivaydi.premium.core.ui.DockPosition) {
+    val spring = com.bivaydi.premium.core.ui.appleSpring<Float>()
+    val l = androidx.compose.animation.core.animateFloatAsState(if (position == com.bivaydi.premium.core.ui.DockPosition.Left) 1f else 0f, spring, label = "pvL")
+    val r = androidx.compose.animation.core.animateFloatAsState(if (position == com.bivaydi.premium.core.ui.DockPosition.Right) 1f else 0f, spring, label = "pvR")
+    val t = androidx.compose.animation.core.animateFloatAsState(if (position == com.bivaydi.premium.core.ui.DockPosition.Top) 1f else 0f, spring, label = "pvT")
+    val b = androidx.compose.animation.core.animateFloatAsState(if (position == com.bivaydi.premium.core.ui.DockPosition.Bottom) 1f else 0f, spring, label = "pvB")
     val shape = RoundedCornerShape(12.dp)
     androidx.compose.foundation.Canvas(
         Modifier.size(width = 112.dp, height = 63.dp).clip(shape).background(p.fill).border(1.dp, p.separator, shape),
     ) {
-        val f = anim.value.coerceIn(0f, 1f)
+        val fl = l.value.coerceIn(0f, 1f); val fr = r.value.coerceIn(0f, 1f)
+        val ft = t.value.coerceIn(0f, 1f); val fb = b.value.coerceIn(0f, 1f)
         val pad = 5.dp.toPx()
         val side = 12.dp.toPx()
         val bar = 10.dp.toPx()
-        val r = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
-        // İçerik alanı: dock'un bıraktığı yeri doldurur
-        val left = pad + (side + pad) * (1f - f)
-        val contentBottom = size.height - pad - (bar + pad) * f
+        val cr = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx())
+        // İçerik alanı: dock'un bıraktığı yeri doldurur (uygulamadaki içerik payıyla aynı mantık).
+        val left = pad + (side + pad) * fl
+        val right = size.width - pad - (side + pad) * fr
+        val top = pad + (bar + pad) * ft
+        val bottom = size.height - pad - (bar + pad) * fb
         drawRoundRect(
             p.secondaryLabel.copy(alpha = 0.30f),
-            topLeft = androidx.compose.ui.geometry.Offset(left, pad),
-            size = androidx.compose.ui.geometry.Size(size.width - pad - left, contentBottom - pad),
-            cornerRadius = r,
+            topLeft = androidx.compose.ui.geometry.Offset(left, top),
+            size = androidx.compose.ui.geometry.Size(right - left, bottom - top),
+            cornerRadius = cr,
         )
-        if (f < 1f) drawRoundRect(
-            p.blue.copy(alpha = 1f - f),
-            topLeft = androidx.compose.ui.geometry.Offset(pad - (side + pad) * f, pad),
-            size = androidx.compose.ui.geometry.Size(side, size.height - pad * 2),
-            cornerRadius = r,
+        val dock = p.blue
+        if (fl > 0f) drawRoundRect(
+            dock.copy(alpha = fl), topLeft = androidx.compose.ui.geometry.Offset(pad - (side + pad) * (1f - fl), pad),
+            size = androidx.compose.ui.geometry.Size(side, size.height - pad * 2), cornerRadius = cr,
         )
-        if (f > 0f) drawRoundRect(
-            p.blue.copy(alpha = f),
-            topLeft = androidx.compose.ui.geometry.Offset(pad, size.height - pad - bar + (bar + pad) * (1f - f)),
-            size = androidx.compose.ui.geometry.Size(size.width - pad * 2, bar),
-            cornerRadius = r,
+        if (fr > 0f) drawRoundRect(
+            dock.copy(alpha = fr), topLeft = androidx.compose.ui.geometry.Offset(size.width - pad - side + (side + pad) * (1f - fr), pad),
+            size = androidx.compose.ui.geometry.Size(side, size.height - pad * 2), cornerRadius = cr,
+        )
+        if (ft > 0f) drawRoundRect(
+            dock.copy(alpha = ft), topLeft = androidx.compose.ui.geometry.Offset(pad, pad - (bar + pad) * (1f - ft)),
+            size = androidx.compose.ui.geometry.Size(size.width - pad * 2, bar), cornerRadius = cr,
+        )
+        if (fb > 0f) drawRoundRect(
+            dock.copy(alpha = fb), topLeft = androidx.compose.ui.geometry.Offset(pad, size.height - pad - bar + (bar + pad) * (1f - fb)),
+            size = androidx.compose.ui.geometry.Size(size.width - pad * 2, bar), cornerRadius = cr,
         )
     }
 }

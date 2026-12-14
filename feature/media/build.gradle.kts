@@ -42,6 +42,8 @@ dependencies {
     // IPTV: tek ExoPlayer + HLS (media3-ui kullanılmaz: yüzey TextureView, denetimler Compose → daha küçük APK)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    // Müzik (yerel kitaplık): arka planda çalma + platform medya oturumu (MediaSessionService). Ek boyut ≈ 0,5 MB (R8 sonrası).
+    implementation(libs.media3.session)
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }

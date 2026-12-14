@@ -228,12 +228,17 @@ fun CarPlayHomeScreen(
         }
     }
 
+    // Kart → Medya'daki birleşik "Şimdi Çalınıyor" (yerel / Spotify / YT Music aynı ekran).
+    val openNowPlaying = {
+        com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.NOW)
+        onOpen("media")
+    }
     BoxWithConstraints(modifier) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 mapPane(Modifier.weight(1.35f).fillMaxHeight())
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    NowPlayingCard(Modifier.fillMaxWidth().height(200.dp), onOpenMedia = { onOpen("media") })
+                    NowPlayingCard(Modifier.fillMaxWidth().height(200.dp), onOpenMedia = openNowPlaying)
                     carPlayCard(Modifier.fillMaxWidth().weight(1f))
                     bottomRow(Modifier.fillMaxWidth())
                 }
@@ -241,7 +246,7 @@ fun CarPlayHomeScreen(
         } else {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 mapPane(Modifier.fillMaxWidth().aspectRatio(1.5f))
-                NowPlayingCard(Modifier.fillMaxWidth().height(190.dp), onOpenMedia = { onOpen("media") })
+                NowPlayingCard(Modifier.fillMaxWidth().height(190.dp), onOpenMedia = openNowPlaying)
                 carPlayCard(Modifier.fillMaxWidth().height(250.dp))
                 bottomRow(Modifier.fillMaxWidth())
             }

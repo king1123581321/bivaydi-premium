@@ -11,6 +11,13 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Telefon ve Rehber (hepsi API 29–31 çalışma zamanı izinleri; Android 13/14'e özgü değil). Rehber / arama kaydı
+         YALNIZ OKUNUR; arama Android Telecom'a bırakılır (DiLink'te Bluetooth HFP ile bağlı telefon arar).
+         READ_PHONE_STATE yalnız "aramada mı" bilgisi (arama kartını kapatmak) için; numara okunmaz. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Bellek ve Depolama (hepsi API 29–31'de geçerli; Android 13/14'e özgü değil):
          - KILL_BACKGROUND_PROCESSES: normal izin; yalnız ARKA PLANDAKİ önbellekli süreçleri kapatır (force-stop değil).
@@ -23,7 +30,8 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- "Ana ekran tuşu bivaydi'yi açsın" (isteğe bağlı, varsayılan kapalı; HOME kategorisi YOK):
-         - SYSTEM_ALERT_WINDOW: Android 10+'da arka plandan etkinlik başlatma muafiyeti (kullanıcı/ADB verir).
+         - SYSTEM_ALERT_WINDOW: Android 10+'da arka plandan etkinlik başlatma muafiyeti + "Uygulamaların üstünde göster"
+           yüzen paneli (TYPE_APPLICATION_OVERLAY). Kullanıcı ya da yerel ADB verir.
          - RECEIVE_BOOT_COMPLETED: normal izin; alıcı yalnız özellik açıkken etkinleştirilir. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -33,6 +41,10 @@
     <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
     <uses-permission android:name="android.car.permission.CAR_EXTERIOR_LIGHTS" />
     <uses-permission android:name="android.car.permission.READ_CAR_STEERING" />
+    <!-- Müzik (media3-session): kütüphane bildirildiyse Android 13/14'e özel izinler birleşik manifestten ÇIKARILIR
+         (targetSdk 31; CI bu izinleri reddeder). Bu satırlar izin EKLEMEZ, yalnız kaldırır. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.external" android:required="false" />
@@ -42,6 +54,8 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.usb.accessory" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <!-- CALL_PHONE telefon donanımını zorunlu saymasın (araç ünitesinde SIM yok; HFP üzerinden arar). -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <queries>
@@ -190,6 +204,12 @@
             android:name=".home.HomeRedirectService"
             android:exported="false" />
 
+        <!-- "Uygulamaların üstünde göster" (isteğe bağlı, varsayılan kapalı): TYPE_APPLICATION_OVERLAY penceresi.
+             targetSdk 31: foregroundServiceType VERİLMEZ (Android 14 türleri yasak); klasik startForeground. -->
+        <service
+            android:name=".floating.FloatingService"
+            android:exported="false" />
+
         <!-- Yalnız özellik açıkken HomeRedirect.sync etkinleştirir (kapalıyken açılışta süreç başlatılmaz). -->
         <receiver
             android:name=".home.HomeBootReceiver"
@@ -209,6 +229,18 @@
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- Müzik: yerel çalma (Media3 MediaSessionService). Platform medya oturumu → direksiyon tuşları, sistem/gösterge
+             medya alanı. foregroundServiceType API 29 özniteliği (Media3 API 29+'da startForeground'a "mediaPlayback"
+             türünü verir; öznitelik yoksa çöker). Android 14'e özel FOREGROUND_SERVICE_MEDIA_PLAYBACK izni EKLENMEZ. -->
+        <service
+            android:name="com.bivaydi.premium.feature.media.music.MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
         <!-- Otomasyon "araç açılınca" tetiği: varsayılan KAPALI; yalnız böyle etkin bir akış varken AutomationRunner açar. -->

@@ -369,6 +369,41 @@ object WebApps {
     }
 }
 
+// ------------------------------------------------------------------ telefon kutucukları
+
+/**
+ * Uygulama içi "Telefon" ve "Rehber" kutucukları (her zaman): bivaydi'nin telefon ekranını açar (uygulama içi hedef,
+ * [AppEntry.webTarget] yolu). Öneriler'de değil, "Araç" grubunun başında durur (grup yoksa oluşturulur).
+ */
+object PhoneTiles {
+    const val PHONE = "app:phone"
+    const val CONTACTS = "app:contacts"
+
+    fun tiles(): List<AppEntry> = listOf(
+        AppEntry(packageName = PHONE, activityName = "", label = "Telefon", webTarget = PHONE),
+        AppEntry(packageName = CONTACTS, activityName = "", label = "Rehber", webTarget = CONTACTS),
+    )
+
+    fun isPhoneTile(target: String?): Boolean = target == PHONE || target == CONTACTS
+
+    /** Gizlenmemiş telefon kutucuklarını "Araç" grubunun başına ekler (grup yoksa İnternet'ten sonra/sona açılır). */
+    fun decorate(groups: List<CategoryGroup>, hidden: Set<String>): List<CategoryGroup> {
+        val tiles = tiles().filter { it.packageName !in hidden }
+        if (tiles.isEmpty()) return groups
+        val out = groups.toMutableList()
+        val i = out.indexOfFirst { it.category == LibraryCategory.VEHICLE }
+        if (i >= 0) {
+            out[i] = CategoryGroup(LibraryCategory.VEHICLE, tiles + out[i].apps.filter { a -> tiles.none { it.packageName == a.packageName } })
+        } else {
+            val after = out.indexOfLast {
+                it.category == LibraryCategory.SUGGESTIONS || it.category == LibraryCategory.RECENT || it.category == LibraryCategory.INTERNET
+            }
+            out.add(after + 1, CategoryGroup(LibraryCategory.VEHICLE, tiles))
+        }
+        return out
+    }
+}
+
 // ------------------------------------------------------------------ arşiv tasarımları
 
 /** Uygulama Arşivi'nin 5 tasarımı (başlıktaki "⋯" ve Görünüm'den). Hepsi aynı arama, rozet ve uzun basma menüsünü paylaşır. */

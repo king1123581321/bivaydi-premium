@@ -17,6 +17,12 @@ sealed interface VoiceCommand {
     data object OpenAr : VoiceCommand
     data object OpenMap : VoiceCommand
     data object OpenDial : VoiceCommand
+    /** "Ahmet'i ara" — [query] rehberde aranacak ad (ya da söylenen numara), normalleştirilmiş. */
+    data class Call(val query: String) : VoiceCommand
+    /** "son aramalar", "cevapsız aramalar". */
+    data object RecentCalls : VoiceCommand
+    /** "telefonu aç" / "rehberi aç" ([contacts] = Rehber sekmesi). */
+    data class OpenPhone(val contacts: Boolean) : VoiceCommand
     /** "klimayı 21 yap" vb. — yalnız sözlü yönlendirme; [targetC] bilgi amaçlı. */
     data class Climate(val targetC: Int?) : VoiceCommand
     data class Unknown(val text: String) : VoiceCommand
@@ -87,12 +93,15 @@ object CommandParser {
             return VoiceCommand.Navigate(PlaceKind.WORK)
         }
 
-        // 3) Ekranlar
+        // 3) Telefon: son aramalar › "X'i ara" › telefon/rehber ekranı (klima ve kayıtlı yer komutlarından sonra).
+        parsePhone(t)?.let { return it }
+
+        // 4) Ekranlar
         if (exact("ar") || norm.contains(Regex("(^| )a r( |$)")) || pre("artirilmis", "kamera")) return VoiceCommand.OpenAr
         if (pre("harita")) return VoiceCommand.OpenMap
         if (pre("kadran", "gosterge")) return VoiceCommand.OpenDial
 
-        // 4) Medya
+        // 5) Medya
         val music = pre("muzi", "sarki", "parca", "radyo", "medya")
         if (pre("sonraki", "ileri", "atla") || exact("gec", "gecir", "next")) return VoiceCommand.MediaNext
         if (pre("onceki") || exact("geri", "basa", "previous")) return VoiceCommand.MediaPrevious
@@ -101,6 +110,41 @@ object CommandParser {
             return VoiceCommand.MediaPlay
         }
         return VoiceCommand.Unknown(text)
+    }
+
+    /** "ara" fiilinin söylenişleri (normalleştirilmiş). */
+    private val CALL_VERBS = setOf(
+        "ara", "arar", "arayin", "arasana", "arayiver", "arayalim", "arayabilir", "arayabilirmisin", "aramak", "aranacak",
+    )
+    /** Ad olmayan dolgu sözcükleri. */
+    private val CALL_FILLERS = setOf(
+        "misin", "musun", "misiniz", "lutfen", "hemen", "simdi", "bir", "beni", "bana", "icin", "telefonla", "telefondan",
+        "kisisini", "kisiyi", "numarasini", "numarayi", "rehberden", "bul", "ve",
+    )
+    /** Kesme işaretinden sonra kalan belirtme/yönelme ekleri ("Ahmet'i" → "ahmet i"). */
+    private val CASE_SUFFIX_TOKENS = setOf("i", "u", "yi", "yu", "ni", "nu", "a", "e", "ya", "ye", "na", "ne", "yla", "yle", "la", "le")
+
+    /** Telefon komutları; değilse null. [t] normalleştirilmiş sözcükler. */
+    fun parsePhone(t: List<String>): VoiceCommand? {
+        val callLogWords = t.any { it.startsWith("aramalar") || it == "cagrilar" || it == "cagrilari" }
+        if (callLogWords || t.any { it.startsWith("cevapsiz") } ||
+            (t.any { it == "arama" || it.startsWith("cagri") } && t.any { it.startsWith("gecmis") || it.startsWith("kayit") || it.startsWith("liste") || it == "son" })
+        ) return VoiceCommand.RecentCalls
+        val verbAt = t.indexOfFirst { it in CALL_VERBS }
+        if (verbAt >= 0) {
+            val name = t.filterIndexed { i, w -> i != verbAt && w !in CALL_VERBS && w !in CALL_FILLERS }
+                .filterIndexed { i, w -> !(i > 0 && w in CASE_SUFFIX_TOKENS) }
+            val q = name.joinToString(" ").trim()
+            return if (q.isEmpty() || q == "telefon" || q == "telefonu") VoiceCommand.OpenPhone(contacts = false) else VoiceCommand.Call(q)
+        }
+        val open = t.any { it == "ac" || it == "acar" || it.startsWith("goster") || it == "git" }
+        if (t.any { it.startsWith("rehber") || it == "kisiler" || it == "kisileri" }) {
+            if (open || t.size <= 2) return VoiceCommand.OpenPhone(contacts = true)
+        }
+        if (t.any { it == "telefon" || it == "telefonu" || it == "tus" || it.startsWith("tuslar") }) {
+            if (open || t.size <= 2) return VoiceCommand.OpenPhone(contacts = false)
+        }
+        return null
     }
 
     private val UNITS = mapOf(

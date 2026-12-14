@@ -39,6 +39,15 @@ interface VoiceActions {
     /** BYD klima uygulamasını yalnız AÇAR (başlatma intent'i varsa); araca komut yok. */
     fun openClimateApp(): Boolean
     fun speak(text: String)
+
+    /**
+     * "X'i ara": rehberde arar; tek eşleşmede onaylı arama kartı (geri sayım + İptal), çoğunda seçim listesi açar.
+     * Dönüş: (seslendirilecek yanıt, başarılı mı); null = telefon özelliği yok.
+     */
+    fun callContact(query: String): Pair<String, Boolean>? = null
+
+    /** Telefon ekranını açar ([recents] = Son aramalar sekmesi, [contacts] = Rehber). */
+    fun openPhone(recents: Boolean, contacts: Boolean): Boolean = false
 }
 
 /** Ekranda kısa geri bildirim + seslendirilen metin. */
@@ -69,6 +78,11 @@ class VoiceCommandExecutor(private val actions: VoiceActions) {
                 actions.openClimateApp()
                 CLIMATE_REPLY to true
             }
+            is VoiceCommand.Call -> actions.callContact(cmd.query) ?: (NO_PHONE to false)
+            VoiceCommand.RecentCalls -> if (actions.openPhone(recents = true, contacts = false)) "Son aramalar" to true else NO_PHONE to false
+            is VoiceCommand.OpenPhone -> if (actions.openPhone(recents = false, contacts = cmd.contacts)) {
+                (if (cmd.contacts) "Rehber açılıyor" else "Telefon açılıyor") to true
+            } else NO_PHONE to false
             is VoiceCommand.Unknown -> "Anlayamadım" to false
         }
         actions.speak(reply)
@@ -78,5 +92,6 @@ class VoiceCommandExecutor(private val actions: VoiceActions) {
     companion object {
         const val CLIMATE_REPLY = "Klimayı araç kendi ekranından ayarlayın"
         const val NO_MEDIA = "Çalan medya bulunamadı"
+        const val NO_PHONE = "Telefon şu an kullanılamıyor"
     }
 }

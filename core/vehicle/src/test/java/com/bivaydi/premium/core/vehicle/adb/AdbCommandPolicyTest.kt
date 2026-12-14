@@ -146,6 +146,11 @@ class AdbCommandPolicyTest {
             "settings get global adb_enabled",
             "settings get secure android_id",
             "appops set com.other.app GET_USAGE_STATS allow",
+            // Yüzen panel izni yalnız kendi paketimiz için (başka uygulamaya üstte çizme izni verilemez).
+            "appops set com.other.app SYSTEM_ALERT_WINDOW allow",
+            "appops set $own SYSTEM_ALERT_WINDOW deny",
+            "appops set $own SYSTEM_ALERT_WINDOW allow com.other.app",
+            "appops set $own PROJECT_MEDIA allow",
             "appops set $own RUN_IN_BACKGROUND allow",
             "appops set $own GET_USAGE_STATS deny",
             "cmd notification allow_listener com.evil/com.evil.Listener",

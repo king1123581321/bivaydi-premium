@@ -143,6 +143,8 @@ class BivaydiApp : Application() {
             super.onCreate()
             // Arka plan döngülerinin temposu (ön plan / ekran / ısınma) — yalnız dinleyici kaydı, ucuz.
             com.bivaydi.premium.core.vehicle.perf.RuntimePace.install(this)
+            // Yüzen bivaydi: orta ekran etkinliği görünür mü (yalnız dinleyici kaydı, ucuz).
+            com.bivaydi.premium.floating.FloatingOverlay.install(this)
             container = StartupTimeline.section("AppContainer") { AppContainer(this) }
             container.startCritical()
             // İlk karede gerekmeyenler: ilk kare çizildikten sonra (ya da en geç 2,5 sn) kademeli.
@@ -161,6 +163,8 @@ class BivaydiApp : Application() {
     private fun deferredSteps(): List<Pair<String, () -> Unit>> = listOf(
         // "Ana ekran tuşu bivaydi'yi açsın" (varsayılan kapalı): açık + izinler tamamsa yönlendirme servisini başlat.
         startupStep("homeRedirect") { com.bivaydi.premium.home.HomeRedirect.sync(this) },
+        // "Uygulamaların üstünde göster" (varsayılan kapalı): açık + izin varsa yüzen panel servisini başlat.
+        startupStep("floating") { com.bivaydi.premium.floating.FloatingOverlay.sync(this) },
         // Şimdi Çalınıyor: bildirim erişimi olmadan Spotify yayınlarını dinle (Spotify'da "Cihaz yayın durumu" açıksa)
         // ve medya tuşları için bağlamı bağla.
         startupStep("spotifyBridge") { com.bivaydi.premium.feature.media.SpotifyBridge.start(this) },

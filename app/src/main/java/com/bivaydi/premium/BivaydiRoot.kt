@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,6 +110,9 @@ private val DOCK = listOf(
     DockItem("media", "Medya", Icons.Rounded.PlayCircle),
     DockItem("iptv", "TV", Icons.Rounded.LiveTv),
     DockItem("vehicle", "Araç", Icons.Rounded.DirectionsCar),
+    // Telefon (Favoriler · Son aramalar · Tuş takımı) ve Rehber: aynı ekran, farklı açılış sekmesi (bkz. phone/).
+    DockItem("phone", "Telefon", Icons.Rounded.Call),
+    DockItem("contacts", "Rehber", Icons.Rounded.Contacts),
     // Sekme değil: Uygulama Arşivi katmanını açar (bkz. APPS_ID).
     DockItem("apps", "Uygulamalar", Icons.Rounded.Apps),
 )
@@ -191,12 +196,15 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val assistCollision by st.assistCollisionWarning.collectAsStateWithLifecycle()
     val assistLeadDeparted by st.assistLeadDeparted.collectAsStateWithLifecycle()
     val homeCockpit by st.homeCockpit.collectAsStateWithLifecycle()
-    // Klasik dock yatayda Sol / Alt (dikey ve Kokpit etkilenmez). Üst katmanlar alt dock payı kadar yukarıda durur.
+    // Klasik dock: yatayda Sol / Sağ / Üst / Alt, dikeyde Üst / Alt (Kokpit etkilenmez). Dock dışındaki üst katmanlar
+    // (TV mini oynatıcı, Uygulama Arşivi açılış noktası, ses baloncuğu) dock'un kenarına göre konumlanır.
     val dockPosIdx by st.dockPosition.collectAsStateWithLifecycle()
-    val dockBottomLandscape = dockPosIdx == 1 &&
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val dockReserve = com.bivaydi.premium.core.ui.CarLayoutMetrics
-        .fromHeight(LocalConfiguration.current.screenHeightDp.dp).floatingDockReserve
+    val dockPos = com.bivaydi.premium.core.ui.DockPosition.fromIndex(dockPosIdx)
+    val dockEdge = com.bivaydi.premium.core.ui.DockPosition.effective(
+        dockPos, LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE,
+    )
+    val dockMetrics = com.bivaydi.premium.core.ui.CarLayoutMetrics.fromHeight(LocalConfiguration.current.screenHeightDp.dp)
+    val dockReserve = dockMetrics.floatingDockReserve
     val climatePkg by st.climatePackage.collectAsStateWithLifecycle()
     val hour = rememberHour()
     // "Tema duvar kâğıdını izlesin" (varsayılan açık): vurgu, kart/cam tonu, kontrast seçili duvar kâğıdından; anlam renkleri sabit.
@@ -258,6 +266,18 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         // değilse kendi haritamız. DiPlay her görünüm için ayrı çözücü açar; ekranda aynı anda en fazla 2 harita olur.
         com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m -> MapPanel(s.gps, nav.route?.coordinates, day, m, hazards = extras.mapHazards) }
     }
+    // Ana ekran harita alanı (Stüdyo/Widget/Klasik/Izgara/Kokpit): Ayarlar → "Ana ekran haritası" (bivaydi / DiPlay /
+    // Otomatik). DiPlay canlıyken dokunma DiPlay'i tam ekran açar; ana ekranda tek alan canlı DiPlay tutar (diğeri kart).
+    val homeMapSourceRaw by st.homeMapSource.collectAsStateWithLifecycle()
+    val homeMapSource = com.bivaydi.premium.feature.navigation.HomeMapSource.parse(homeMapSourceRaw)
+    val homeMapSlot: MapSlot = { mod, day ->
+        val s by container.vehicle.state.collectAsStateWithLifecycle()
+        com.bivaydi.premium.feature.navigation.HomeMap(
+            source = homeMapSource, modifier = mod,
+            ownMap = { m -> MapPanel(s.gps, nav.route?.coordinates, day, m, hazards = extras.mapHazards) },
+            card = { m, reason -> com.bivaydi.premium.mapsource.DiPlayMapCard(palette, reason, m) },
+        )
+    }
     // Kokpit'in sağ harita alanı: manevraya yaklaşınca küçük canlı AR kamera görünümüne geçer (tek kamera sahibi:
     // paylaşılan dashcam yalnız boştayken açılır). Kör nokta radarı uyarırken kamera kör nokta balonuna bırakılır.
     val cockpitMapSlot: MapSlot = { mod, day ->
@@ -266,7 +286,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             state = s, controller = nav, dashcam = container.dashcam, cameras = container.cameras,
             yieldCamera = s.snapshot.blindSpotLeft == true || s.snapshot.blindSpotRight == true,
             modifier = mod,
-        ) { m -> mapSlot(m, day) }
+        ) { m -> homeMapSlot(m, day) }
     }
 
     // "bivaydi Gösterge" (ayrı görevli ClusterCastActivity, OverDrive yansıtma): güncel rota özeti + harita yuvası.
@@ -609,6 +629,11 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             com.bivaydi.premium.feature.launcher.applibrary.WebApps.YOUTUBE_MUSIC -> {
                 com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.MUSIC); selected = "media"
             }
+            com.bivaydi.premium.feature.launcher.applibrary.MusicTile.TARGET -> {
+                com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.MUSIC_APP); selected = "media"
+            }
+            com.bivaydi.premium.feature.launcher.applibrary.PhoneTiles.PHONE -> selected = "phone"
+            com.bivaydi.premium.feature.launcher.applibrary.PhoneTiles.CONTACTS -> selected = "contacts"
             else -> { com.bivaydi.premium.feature.media.web.BrowserRequests.open(); selected = "browser" }
         }
     }
@@ -637,10 +662,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     val cockpitSlotContent: @Composable (com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot, Modifier) -> Unit = { slot, mod ->
         when (slot.kind) {
             com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.DIPLAY ->
-                // DiPlay gömülü canlı CarPlay haritası (EMBED_MAP); yoksa / akmıyorsa açma kartı.
-                com.bivaydi.premium.feature.navigation.DiPlayLiveMap(mod) { m ->
-                    com.bivaydi.premium.feature.launcher.cockpit.CockpitDiPlayCard(palette, m)
-                }
+                // DiPlay gömülü canlı CarPlay haritası (EMBED_MAP); yoksa / akmıyorsa / harita alanı DiPlay'i tutuyorsa kart.
+                com.bivaydi.premium.feature.navigation.HomeMap(
+                    source = com.bivaydi.premium.feature.navigation.HomeMapSource.DIPLAY, modifier = mod,
+                    ownMap = { m -> com.bivaydi.premium.feature.launcher.cockpit.CockpitDiPlayCard(palette, m) },
+                    card = { m, reason -> com.bivaydi.premium.mapsource.DiPlayMapCard(palette, reason, m) },
+                )
             com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.IPTV ->
                 com.bivaydi.premium.feature.media.tv.TvSlotView(container.tv, state, onOpenTv = { selected = "iptv" }, modifier = mod)
             com.bivaydi.premium.feature.launcher.cockpit.CockpitSlot.Kind.BROWSER ->
@@ -721,7 +748,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 }
                 // Widget düzeni (feature:launcher/widgets): kendi şeridi, ızgarası ve alt çubuğu; ayarları AppSettings'te JSON.
                 if (homeStyle == LauncherStyle.WIDGETS) com.bivaydi.premium.feature.launcher.widgets.WidgetHome(
-                    data = homeData, mode = mode, palette = palette, settings = container.settings, mapSlot = mapSlot,
+                    data = homeData, mode = mode, palette = palette, settings = container.settings, mapSlot = homeMapSlot,
                     onOpen = { id -> if (id == "surround") com.bivaydi.premium.surround.SurroundViewActivity.start(context) else homeOpen(id) },
                     onEditHome = { editing = true }, modifier = m,
                     mediaPanel = { mod -> NowPlayingPanel(mod, onOpenMedia = openNowPlaying) },
@@ -732,7 +759,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
                 ) else HomeHost(
                     data = homeData,
                     style = homeStyle,
-                    mode = mode, palette = palette, mapSlot = mapSlot,
+                    mode = mode, palette = palette, mapSlot = homeMapSlot,
                     onOpen = homeOpen, onEdit = { editing = true }, modifier = m,
                     mediaSlot = { mod ->
                         NowPlayingPanel(mod, onOpenMedia = {
@@ -793,6 +820,12 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             ) }
             // Şimdi Çalınıyor kahramanı MediaScreen'in içinde (sürüşte kilit paneline taşınır).
             "media" -> MediaScreen(state, m)
+            // Telefon / Rehber: aynı ekran (Bluetooth rehberi sistem sağlayıcısındaysa; yoksa aracın telefon uygulaması kartı).
+            "phone", "contacts" -> com.bivaydi.premium.phone.PhoneScreen(
+                state,
+                if (id == "contacts") com.bivaydi.premium.phone.PhoneTab.CONTACTS else com.bivaydi.premium.phone.PhoneTab.FAVORITES,
+                m,
+            )
             // Uygulama içi tarayıcı (Chrome kurulu değilse arşivdeki "Google Chrome" kutucuğu).
             "browser" -> com.bivaydi.premium.feature.media.web.WebBrowserScreen(state, m)
             // IPTV Orta (bölünmüş) görünüm; Tam ekran aşağıda dock'un da üstünde ayrı katman olarak çizilir.
@@ -956,7 +989,7 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
         dockBadge = { vertical -> LocksOffDockBadge(container.settings, vertical) },
         networkLabel = networkLabel,
         socPercent = state.snapshot.socPercent?.takeIf { !state.isDemo }?.toInt(),
-        dockPosition = if (dockPosIdx == 1) com.bivaydi.premium.core.ui.DockPosition.Bottom else com.bivaydi.premium.core.ui.DockPosition.Side,
+        dockPosition = dockPos,
         // Ana ekran duvar kâğıdı (dock ve kartların altında; diğer sekmelerde yayla söner, OLED zemin kalır).
         backdrop = {
             com.bivaydi.premium.core.ui.WallpaperBackdrop(
@@ -969,8 +1002,13 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             CompositionLocalProvider(LocalApplePalette provides com.bivaydi.premium.core.ui.ApplePalette.Dark) {
                 com.bivaydi.premium.extras.VoiceDockButton(
                     extras,
-                    if (landscape && !dockBottomLandscape) com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.End
-                    else com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Above,
+                    // Baloncuk içeriğe doğru açılır (dock'un üstüne ya da ekran dışına değil).
+                    when (dockEdge) {
+                        com.bivaydi.premium.core.ui.DockPosition.Left -> com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.End
+                        com.bivaydi.premium.core.ui.DockPosition.Right -> com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Start
+                        com.bivaydi.premium.core.ui.DockPosition.Top -> com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Below
+                        com.bivaydi.premium.core.ui.DockPosition.Bottom -> com.bivaydi.premium.feature.navigation.voice.VoiceBubblePlacement.Above
+                    },
                 )
             }
         },
@@ -1017,9 +1055,16 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
             lockedBadge = { LocksOffBadge(container.settings, androidx.compose.ui.Alignment.TopCenter) },
             miniInsets = when {
                 cockpitOn -> androidx.compose.foundation.layout.PaddingValues(bottom = 112.dp)
-                dockBottomLandscape -> androidx.compose.foundation.layout.PaddingValues(bottom = dockReserve)
-                landscape -> androidx.compose.foundation.layout.PaddingValues(start = 120.dp)
-                else -> androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp)
+                !landscape -> when (dockEdge) {
+                    com.bivaydi.premium.core.ui.DockPosition.Top -> androidx.compose.foundation.layout.PaddingValues(top = 128.dp)
+                    else -> androidx.compose.foundation.layout.PaddingValues(bottom = 128.dp)
+                }
+                else -> when (dockEdge) {
+                    com.bivaydi.premium.core.ui.DockPosition.Left -> androidx.compose.foundation.layout.PaddingValues(start = 120.dp)
+                    com.bivaydi.premium.core.ui.DockPosition.Right -> androidx.compose.foundation.layout.PaddingValues(end = 120.dp)
+                    com.bivaydi.premium.core.ui.DockPosition.Top -> androidx.compose.foundation.layout.PaddingValues(top = dockReserve)
+                    com.bivaydi.premium.core.ui.DockPosition.Bottom -> androidx.compose.foundation.layout.PaddingValues(bottom = dockReserve)
+                }
             },
         )
     }
@@ -1027,11 +1072,17 @@ fun BivaydiRoot(container: AppContainer, cluster: ClusterPresentationManager, th
     com.bivaydi.premium.feature.launcher.applibrary.AppLibraryOverlay(
         visible = appLibrary, onDismiss = { appLibrary = false }, palette = palette,
         onOpenInternal = openInternal,
-        origin = if (landscape && !dockBottomLandscape) androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
-        else androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
+        origin = when (dockEdge) {
+            com.bivaydi.premium.core.ui.DockPosition.Left -> androidx.compose.ui.graphics.TransformOrigin(0.04f, 0.5f)
+            com.bivaydi.premium.core.ui.DockPosition.Right -> androidx.compose.ui.graphics.TransformOrigin(0.96f, 0.5f)
+            com.bivaydi.premium.core.ui.DockPosition.Top -> androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            com.bivaydi.premium.core.ui.DockPosition.Bottom -> androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+        },
     )
     // "Erişim ver" → DiLink ayar sayfasını gizliyorsa "ADB ile tek seferlik izin" sayfası (tek örnek).
     com.bivaydi.premium.feature.media.NotificationAccessSheetHost()
+    // Telefon: sesli arama onayı (3 sn + İptal), seçim listesi, "arama başlatıldı" kartı (tüm ekranların üstünde).
+    androidx.compose.runtime.CompositionLocalProvider(LocalApplePalette provides palette) { com.bivaydi.premium.phone.PhoneOverlayHost(palette) }
     }
     // Araç kontrol çubuğu (BYD çubuğunun görünümü, uygulamanın dilinde). Araca komut göndermez; bkz. CarBarHost.
     com.bivaydi.premium.carbar.CarBarHost(

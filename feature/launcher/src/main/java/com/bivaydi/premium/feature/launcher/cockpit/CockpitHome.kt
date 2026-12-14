@@ -865,7 +865,8 @@ private fun CockpitDock(
         cleanSlot?.invoke()
         DockButton(Icons.Rounded.MusicNote, "Müzik", p, m) { onOpen("media") }
         DockButton(Icons.Rounded.LiveTv, "TV", p, m) { onOpen("iptv") }
-        DockButton(Icons.Rounded.Call, "Telefon", p, m) { CockpitLaunchers.openPhone(ctx) }
+        // Telefon ekranı (rehber, son aramalar, tuş takımı); kök "phone" kimliğini açar.
+        DockButton(Icons.Rounded.Call, "Telefon", p, m) { onOpen("phone") }
         DockButton(Icons.Rounded.VolumeDown, "Sesi azalt", p, m) { CockpitLaunchers.adjustMediaVolume(ctx, up = false) }
         DockButton(Icons.Rounded.VolumeUp, "Sesi artır", p, m) { CockpitLaunchers.adjustMediaVolume(ctx, up = true) }
     }

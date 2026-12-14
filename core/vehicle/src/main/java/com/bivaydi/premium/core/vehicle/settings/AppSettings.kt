@@ -216,12 +216,26 @@ class AppSettings(context: Context) {
     val homeCockpit: StateFlow<Boolean> = _homeCockpit.asStateFlow()
     fun setHomeCockpit(v: Boolean) { prefs.edit().putBoolean("home_cockpit", v).apply(); _homeCockpit.value = v }
 
-    /** Klasik dock'un yatay ekrandaki yeri: 0 = Sol (varsayılan), 1 = Alt (yüzen yatay çubuk). Dikey/Kokpit etkilenmez. */
+    /**
+     * Klasik dock'un yeri (core:ui DockPosition.index): 0 = Sol (varsayılan), 1 = Alt, 2 = Üst, 3 = Sağ.
+     * Dikeyde Sol/Sağ alta düşer; Kokpit etkilenmez. Yüzen mini dock (uygulamaların üstünde) da bu kenarı izler.
+     */
     private val _dockPosition = intFlow("dock_position", 0)
     val dockPosition: StateFlow<Int> = _dockPosition.asStateFlow()
     fun setDockPosition(v: Int) {
-        val c = v.coerceIn(0, 1)
+        val c = if (v in 0..3) v else 0
         prefs.edit().putInt("dock_position", c).apply(); _dockPosition.value = c
+    }
+
+    /**
+     * "Uygulamaların üstünde göster" (yüzen bivaydi): 0 = Kapalı (varsayılan), 1 = Balon, 2 = Mini dock, 3 = Bilgi hapı.
+     * Yalnız "Diğer uygulamaların üzerinde gösterme" izni varken çizilir; bivaydi öndeyken ve ekran kapalıyken gizli.
+     */
+    private val _floatingMode = intFlow("floating_mode", 0)
+    val floatingMode: StateFlow<Int> = _floatingMode.asStateFlow()
+    fun setFloatingMode(v: Int) {
+        val c = if (v in 0..3) v else 0
+        prefs.edit().putInt("floating_mode", c).apply(); _floatingMode.value = c
     }
 
     /**
@@ -307,4 +321,12 @@ class AppSettings(context: Context) {
     private val _cockpitRightSlot = stringFlow("cockpit_right_slot", "map")
     val cockpitRightSlot: StateFlow<String> = _cockpitRightSlot.asStateFlow()
     fun setCockpitRightSlot(v: String) { prefs.edit().putString("cockpit_right_slot", v).apply(); _cockpitRightSlot.value = v }
+
+    /**
+     * Ana ekran harita alanının kaynağı: "auto" (DiPlay akıyorsa DiPlay, yoksa bivaydi; varsayılan), "bivaydi", "diplay".
+     * Çözümleme `feature.navigation.HomeMapSource`. Gösterge (aracın ekranı) etkilenmez.
+     */
+    private val _homeMapSource = stringFlow("home_map_source", "auto")
+    val homeMapSource: StateFlow<String> = _homeMapSource.asStateFlow()
+    fun setHomeMapSource(v: String) { prefs.edit().putString("home_map_source", v).apply(); _homeMapSource.value = v }
 }

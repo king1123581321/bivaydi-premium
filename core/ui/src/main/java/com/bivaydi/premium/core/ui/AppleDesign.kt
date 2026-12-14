@@ -215,8 +215,62 @@ data class CarLayoutMetrics(
     }
 }
 
-/** Klasik dock'un yatay ekrandaki yeri (Ayarlar → Görünüm → Dock konumu). Dikeyde dock her zaman alttadır. */
-enum class DockPosition { Side, Bottom }
+/**
+ * Klasik dock'un yeri (Ayarlar → Görünüm → Dock konumu). [index] AppSettings'te saklanan değerdir (eski 0 Sol / 1 Alt
+ * korunur; yeniler sona eklenir). Yatayda dört kenar da geçerli; dikeyde yalnız Üst ve Alt ([effective]).
+ */
+enum class DockPosition(val index: Int, val title: String) {
+    Left(0, "Sol"), Bottom(1, "Alt"), Top(2, "Üst"), Right(3, "Sağ");
+
+    /** Dikey yan şerit (88dp kabuk) mı, yatay yüzen çubuk mu. */
+    val vertical: Boolean get() = this == Left || this == Right
+
+    companion object {
+        /** Seçicideki sıra: Sol / Sağ / Üst / Alt. */
+        val PickerOrder: List<DockPosition> = listOf(Left, Right, Top, Bottom)
+
+        fun fromIndex(i: Int): DockPosition = entries.firstOrNull { it.index == i } ?: Left
+
+        /**
+         * Ekrana uygulanan yer. Dikey (9:16) ekranda yan dock içeriği çok daraltır: Sol/Sağ → Alt; Üst korunur.
+         * Saf (birim testli).
+         */
+        fun effective(selected: DockPosition, landscape: Boolean): DockPosition = when {
+            landscape -> selected
+            selected == Top -> Top
+            else -> Bottom
+        }
+    }
+}
+
+/**
+ * Dock'un içerik alanından aldığı pay (dp, saf hesap; birim testli). Her kenar: dock o kenardaysa dock payı, değilse
+ * yalnız [gutter]. [presence] dört konumun yaydaki varlık oranları (0..1) → geçiş sırasında içerik payı yumuşak değişir.
+ * [hidden] (0..1) tam ekran içerikte tüm paylar sıfıra iner.
+ */
+object DockInsets {
+    data class Edges(val start: Float, val top: Float, val end: Float, val bottom: Float)
+
+    fun landscape(
+        presence: Map<DockPosition, Float>,
+        gutter: Float,
+        sideReserve: Float,
+        barReserve: Float,
+        hidden: Float = 0f,
+    ): Edges {
+        val h = hidden.coerceIn(0f, 1f)
+        fun edge(pos: DockPosition, reserve: Float): Float {
+            val p = (presence[pos] ?: 0f).coerceIn(0f, 1f)
+            return (gutter + (reserve - gutter) * p) * (1f - h)
+        }
+        return Edges(
+            start = edge(DockPosition.Left, sideReserve),
+            top = edge(DockPosition.Top, barReserve),
+            end = edge(DockPosition.Right, sideReserve),
+            bottom = edge(DockPosition.Bottom, barReserve),
+        )
+    }
+}
 
 /** Dock: yan kabuk ve yüzen alt çubuk — Liquid Glass "kalın" cam, kenarlardan 12dp. */
 object DockTokens {
@@ -237,8 +291,11 @@ object DockTokens {
     val LabelMinWidth: Dp = 1000.dp
 }
 
-/** Alt dock'un ekranın altından kapladığı pay (kenar + çubuk + içerik boşluğu); üst katmanlar bu kadar yukarıda durur. */
+/** Alt/Üst yüzen dock'un ekran kenarından kapladığı pay (kenar + çubuk + içerik boşluğu); üst katmanlar bu kadar içeride durur. */
 val CarLayoutMetrics.floatingDockReserve: Dp get() = DockTokens.FloatingMargin + floatingDockHeight + gutter
+
+/** Sol/Sağ yan dock'un kapladığı pay (kabuk + iki yanında boşluk). */
+val CarLayoutMetrics.sideDockReserve: Dp get() = dockWidth + gutter * 2
 
 /** Çağıranın verdiği ölçüler (ör. [AdaptiveDiLinkScaffold] pencere yüksekliğinden hesaplar). */
 val LocalCarMetrics = staticCompositionLocalOf { CarLayoutMetrics.Standard }

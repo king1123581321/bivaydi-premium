@@ -69,6 +69,10 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(28.dp)) {
         // Tam ekran + araç kontrol çubuğu (yalnız görünüm; araca komut yok).
         com.bivaydi.premium.carbar.DisplaySettingsSection(c.settings)
+        // Ekran → "Uygulamaların üstünde göster" (yüzen bivaydi; varsayılan Kapalı) + izin durumu.
+        com.bivaydi.premium.floating.FloatingSettingsSection(c.settings)
+        // Ana ekran haritası: bivaydi / DiPlay (CarPlay) / Otomatik (yalnız görüntü; DiPlay'e komut yok).
+        com.bivaydi.premium.mapsource.HomeMapSourceSettingsSection(c.settings)
         // Gizlilik → Gizli uygulamalar (yalnız bu başlatıcıdaki görünürlük; sistem listesine dokunmaz) + gizli klasör PIN'i.
         com.bivaydi.premium.feature.launcher.applibrary.HiddenAppsSettingsSection()
 
@@ -175,6 +179,12 @@ fun ExtrasSettingsScreen(x: ExtrasController, state: VehicleState, modifier: Mod
         }
 
         com.bivaydi.premium.feature.media.sound.CabinSoundSettingsSection(c.cabinSound, state)
+
+        // Müzik: Spotify Web API (kullanıcının kendi Client ID'si) + Müzik'e geçiş.
+        com.bivaydi.premium.feature.media.music.MusicSettingsSection(state) {
+            com.bivaydi.premium.feature.media.web.MediaWeb.request(com.bivaydi.premium.feature.media.web.MediaWeb.MUSIC_APP)
+            com.bivaydi.premium.TabRequests.pending.value = "media"
+        }
 
         val access = NowPlaying.hasAccess(ctx)
         GroupedSection(

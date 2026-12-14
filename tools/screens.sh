@@ -34,9 +34,13 @@ go --es tab home
 shot 02-ana-ekran-studyo-rota 8
 go --ei layout_park 1 --es tab home
 shot 03-ana-ekran-bolunmus 12
-# Klasik dock yatayda altta (yüzen yatay çubuk); sonra varsayılana (Sol) dön
+# Klasik dock yatayda altta / üstte (yüzen yatay çubuk) ve sağda (yan kabuk); sonra varsayılana (Sol) dön
 go --es dock bottom --ei layout_park 1 --es tab home
 shot 03b-ana-ekran-alt-dock 6
+go --es dock top --ei layout_park 1 --es tab home
+shot 03c-ana-ekran-ust-dock 6
+go --es dock right --ei layout_park 1 --es tab home
+shot 03d-ana-ekran-sag-dock 6
 go --es dock left --es tab home
 sleep 2
 go --ei layout_park 2 --es tab home
@@ -112,8 +116,14 @@ go --ei ar_demo_hold_m 120 --es tab ar
 shot 12d-ar-demo-120m-ar 10
 go --ez ar_demo false --ei ar_demo_hold_m -1 --ei ar_mode 0 --es tab carplay
 sleep 2
-go --es tab media
+go --es tab media --es media_tab music
 shot 14-medya 8
+# Müzik (yerel kitaplık + Spotify + YT Music): emülatörde örnek MP3 yok → "Bu araçta müzik bulunamadı" boş durumu
+# (izinler -g ile verili). Birleşik Şimdi Çalınıyor: çalan yok → kaynak kısayolları.
+go --es tab media --es media_tab musicapp
+shot 14f-muzik-ana-sayfa 8
+go --es tab media --es media_tab now
+shot 14g-simdi-caliniyor 6
 # Uygulama içi tarayıcı: sayfa, ⋯ menüsü, sekme ızgarası, İndirilenler (boş durum)
 go --es tab browser --es browser_url https://example.com/
 shot 14b-tarayici 14

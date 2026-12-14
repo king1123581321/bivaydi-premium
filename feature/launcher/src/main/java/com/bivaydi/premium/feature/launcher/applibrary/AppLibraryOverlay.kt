@@ -42,6 +42,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Cast
@@ -200,10 +203,15 @@ private fun AppLibraryScreen(p: ApplePalette, onDismiss: () -> Unit, onOpenInter
         apps?.let { HiddenApps.visibleTiles(WebApps.tiles(it), hiddenApps) + AirPlayReceivers.tile() }.orEmpty()
     }
     val groups = remember(apps, stats, hidden, tiles) {
-        apps?.let { WebApps.decorate(AppLibraryBuilder.build(it, stats, hidden, System.currentTimeMillis()), tiles, hidden) }
+        apps?.let {
+            MusicTile.decorate(
+                PhoneTiles.decorate(WebApps.decorate(AppLibraryBuilder.build(it, stats, hidden, System.currentTimeMillis()), tiles, hidden), hidden),
+                hidden,
+            )
+        }
     }
-    // Aranabilir / A–Z tasarımlar: kurulu uygulamalar + kurulu olmayan web kutucukları.
-    val libraryApps = remember(apps, tiles) { apps?.let { it + tiles.filter { t -> t.isWeb } } }
+    // Aranabilir / A–Z tasarımlar: kurulu uygulamalar + kurulu olmayan web kutucukları + Telefon / Rehber.
+    val libraryApps = remember(apps, tiles) { apps?.let { it + tiles.filter { t -> t.isWeb } + PhoneTiles.tiles() + MusicTile.tiles() } }
     val suggested = remember(groups) {
         groups?.firstOrNull { it.category == LibraryCategory.SUGGESTIONS }?.apps?.mapTo(HashSet()) { it.packageName } ?: emptySet()
     }
@@ -846,6 +854,9 @@ private fun WebGlyph(p: ApplePalette, app: AppEntry, modifier: Modifier) {
     val (icon, tint) = when (app.webTarget) {
         WebApps.YOUTUBE -> Icons.Rounded.PlayArrow to p.indigo
         WebApps.YOUTUBE_MUSIC -> Icons.Rounded.MusicNote to p.pink
+        MusicTile.TARGET -> Icons.Rounded.LibraryMusic to p.purple
+        PhoneTiles.PHONE -> Icons.Rounded.Call to p.green
+        PhoneTiles.CONTACTS -> Icons.Rounded.Contacts to p.gray
         AirPlayReceivers.TARGET -> Icons.Rounded.Cast to p.teal
         else -> Icons.Rounded.Public to p.blue
     }

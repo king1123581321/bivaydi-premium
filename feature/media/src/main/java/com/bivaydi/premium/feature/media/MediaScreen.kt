@@ -10,6 +10,8 @@ import com.bivaydi.premium.feature.media.web.WebPage
 import com.bivaydi.premium.feature.media.web.WebViewPool
 import com.bivaydi.premium.feature.media.web.WebScripts
 import com.bivaydi.premium.feature.media.web.WebTopBar
+import com.bivaydi.premium.feature.media.music.MusicApp
+import com.bivaydi.premium.feature.media.music.UnifiedNowPlaying
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
@@ -73,6 +75,7 @@ import com.bivaydi.premium.core.vehicle.DrivingSafetyPolicy
 import com.bivaydi.premium.core.vehicle.model.VehicleState
 
 private enum class MediaTab(val id: String, val label: String, val url: String?, val isVideo: Boolean) {
+    MUSIC_APP(MediaWeb.MUSIC_APP, "Müzik", null, false),
     NOW(MediaWeb.NOW, "Şimdi Çalınıyor", null, false),
     YOUTUBE(MediaWeb.YOUTUBE, "YouTube", "https://m.youtube.com/", true),
     MUSIC(MediaWeb.MUSIC, "YT Music", "https://music.youtube.com/", false),
@@ -85,7 +88,8 @@ private fun youtubeHost(host: String): Boolean =
         host.endsWith("ytimg.com") || host.endsWith("ggpht.com")
 
 /**
- * Medya: "Şimdi Çalınıyor · YouTube · YT Music". Web sekmeleri içerik alanının TAMAMINI kaplar: ince üst çubuk (geri,
+ * Medya: "Müzik · Şimdi Çalınıyor · YouTube · YT Music". Müzik = yerel kitaplık (USB dahil) + Spotify + YT Music
+ * ([MusicApp]); Şimdi Çalınıyor = hangi kaynak çalıyorsa birleşik büyük ekran ([UnifiedNowPlaying]). Web sekmeleri içerik alanının TAMAMINI kaplar: ince üst çubuk (geri,
  * yenile, sekme, durum, "Tam ekran") + kenardan kenara WebView. "Tam ekran" dock'u ve araç çubuğunu da gizler
  * ([ContentFullScreen]); çıkış geri tuşu ya da köşedeki yüzen düğme.
  *
@@ -102,7 +106,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     val p = LocalApplePalette.current
     // Arşiv kutucuğundan gelen istek ilk açılışta doğrudan kullanılır (önce başka sayfa yüklenmesin).
     val requested = remember { MediaTab.entries.firstOrNull { it.id == MediaWeb.pending.value } }
-    var tab by rememberSaveable { mutableStateOf(requested ?: MediaTab.MUSIC) }
+    var tab by rememberSaveable { mutableStateOf(requested ?: MediaTab.MUSIC_APP) }
     // Son açılan web sekmesi (WebView bunu yükler; "Şimdi Çalınıyor"a geçince sayfa korunur).
     var webTab by rememberSaveable { mutableStateOf(requested?.takeIf { it.url != null } ?: MediaTab.MUSIC) }
     // WebView ekran düzeyinde tutulur (WebViewPool): "Tam ekran" geçişi sayfayı kapatmaz/yeniden yüklemez.
@@ -110,17 +114,27 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     val full by ContentFullScreen.active.collectAsState()
     val pending by MediaWeb.pending.collectAsState()
 
+    val pendingUrl by MediaWeb.pendingUrl.collectAsState()
+
     LaunchedEffect(pending) {
         val req = pending ?: return@LaunchedEffect
         MediaTab.entries.firstOrNull { it.id == req }?.let { tab = it }
         MediaWeb.consume()
     }
+    // Belirli adres isteği (Müzik → "YT Music'te ara"): sekme değişiminden sonra, WebView hazır olunca yüklenir.
+    LaunchedEffect(pendingUrl, page.webView, webTab, tab) {
+        val url = pendingUrl ?: return@LaunchedEffect
+        val w = page.webView ?: return@LaunchedEffect
+        if (tab.url == null || webTab != tab) return@LaunchedEffect
+        w.loadUrl(url)
+        MediaWeb.consumeUrl()
+    }
     LaunchedEffect(tab) {
         if (tab.url != null && tab != webTab) {
             webTab = tab
-            page.webView?.loadUrl(tab.url!!)
+            if (MediaWeb.pendingUrl.value == null) page.webView?.loadUrl(tab.url!!)
         }
-        if (tab == MediaTab.NOW) ContentFullScreen.set(false)
+        if (tab.url == null) ContentFullScreen.set(false)
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -151,7 +165,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
     // Sayfanın kendi tam ekran videosu açılınca dock ve araç çubuğu da çekilir.
     LaunchedEffect(page.customView) { if (page.customView != null) ContentFullScreen.set(true) }
     // Geri: önce tam ekran, sonra sayfa geçmişi (son kaydedilen işleyici önceliklidir).
-    BackHandler(enabled = tab != MediaTab.NOW && page.canGoBack && page.customView == null) { page.webView?.goBack() }
+    BackHandler(enabled = tab.url != null && page.canGoBack && page.customView == null) { page.webView?.goBack() }
     BackHandler(enabled = page.customView != null) { page.exitCustomView() }
     BackHandler(enabled = full) { ContentFullScreen.set(false) }
 
@@ -172,7 +186,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
                 onFullScreen = { ContentFullScreen.set(true) },
                 modifier = Modifier.padding(bottom = metrics.gutter),
                 compact = compact,
-                webControls = tab != MediaTab.NOW,
+                webControls = tab.url != null,
                 center = {
                     CupertinoSegmented(MediaTab.entries.map { it.label }, tab.ordinal, { tab = MediaTab.entries[it] }, large = true)
                     Box(Modifier.weight(1f))
@@ -180,6 +194,7 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
                 trailing = {
                     if (!compact) when {
                         allowed -> StatusBadge("Park · video açık", p.green)
+                        tab.url == null -> StatusBadge("Sürüş · sade görünüm", p.orange)
                         webTab.isVideo -> StatusBadge("Sürüş · video kapalı", p.orange)
                         else -> StatusBadge("Sürüş · yalnız ses", p.orange)
                     }
@@ -190,35 +205,34 @@ fun MediaScreen(state: VehicleState, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(corner)).background(Color.Black)) {
             WebPage(MEDIA_PAGE_KEY, webTab.url!!, Modifier.fillMaxSize(), allowHost = ::youtubeHost)
             if (!allowed && webTab.isVideo) DrivingLockPanel(state, videoTab = true, Modifier.fillMaxSize())
-            // "Şimdi Çalınıyor": WebView'in üstünde opak katman (sayfa ve ses arkada sürer).
+            // "Müzik" ve "Şimdi Çalınıyor": WebView'in üstünde opak katman (sayfa ve ses arkada sürer).
+            // Sürüşte (video izni yokken) sade kip: az liste, büyük kontroller; video hiç yok.
+            val openYtWeb: (String) -> Unit = { url -> MediaWeb.requestUrl(MediaWeb.MUSIC, url) }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = tab == MediaTab.MUSIC_APP,
+                enter = fadeIn(appleSpring()), exit = fadeOut(appleSpring()),
+            ) {
+                MusicApp(
+                    driving = !allowed,
+                    onOpenNowPlaying = { tab = MediaTab.NOW },
+                    onOpenYtWeb = openYtWeb,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             androidx.compose.animation.AnimatedVisibility(
                 visible = tab == MediaTab.NOW,
                 enter = fadeIn(appleSpring()), exit = fadeOut(appleSpring()),
             ) {
-                NowPlayingPage(Modifier.fillMaxSize())
+                UnifiedNowPlaying(
+                    driving = !allowed,
+                    onOpenLibrary = { tab = MediaTab.MUSIC_APP },
+                    onOpenYtWeb = openYtWeb,
+                    modifier = Modifier.fillMaxSize().background(p.background),
+                )
             }
             if (full) FullScreenExitButton { ContentFullScreen.set(false) }
         }
     }
-    }
-}
-
-/** "Şimdi Çalınıyor" sekmesi: büyük kahraman kart ortada; altında tek satır açıklama. */
-@Composable
-private fun NowPlayingPage(modifier: Modifier) {
-    val p = LocalApplePalette.current
-    Box(modifier.background(p.background), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 1040.dp).fillMaxWidth().padding(horizontal = 40.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            NowPlayingCard(Modifier.fillMaxWidth().height(232.dp))
-            Text(
-                "Spotify, radyo ve diğer uygulamalarda çalan burada. YouTube ve YT Music üstteki sekmelerde tam sayfa açılır.",
-                style = textStyle(15.sp, FontWeight.Medium, p.secondaryLabel), textAlign = TextAlign.Center, maxLines = 2,
-            )
-        }
     }
 }
 

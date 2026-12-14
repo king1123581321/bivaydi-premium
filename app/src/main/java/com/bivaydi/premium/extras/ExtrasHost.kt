@@ -111,6 +111,21 @@ class ExtrasController(context: Context, val container: AppContainer, val nav: N
     val voiceActions: VoiceActions = object : VoiceActions by defaultActions {
         override fun savedPlace(kind: PlaceKind): SavedPlace? =
             if (container.modes.valet.value) null else defaultActions.savedPlace(kind)
+
+        // Telefon: "X'i ara" → onaylı arama kartı / seçim listesi (PhoneOverlayHost); Vale'de rehber kapalı.
+        override fun callContact(query: String): Pair<String, Boolean>? =
+            if (container.modes.valet.value) "Vale modunda rehber kapalı" to false
+            else com.bivaydi.premium.phone.PhoneHub.voiceCall(app, query)
+
+        override fun openPhone(recents: Boolean, contacts: Boolean): Boolean {
+            com.bivaydi.premium.phone.PhoneHub.tabRequest.value = when {
+                recents -> com.bivaydi.premium.phone.PhoneTab.RECENTS
+                contacts -> com.bivaydi.premium.phone.PhoneTab.CONTACTS
+                else -> null
+            }
+            openTab(if (contacts) "contacts" else "phone")
+            return true
+        }
     }
 
     // ---- modlar ----
@@ -229,7 +244,7 @@ fun VoiceDockButton(x: ExtrasController, placement: VoiceBubblePlacement) {
 }
 
 /** Vale açıkken bu sayfalar PIN ister (ayarlar, yolculuk geçmişi, Nöbetçi olayları, bağlantı). */
-val VALET_LOCKED_PAGES = setOf("hud", "bridge", "telemetry", "sentry", "extras", "devchat", "automations")
+val VALET_LOCKED_PAGES = setOf("hud", "bridge", "telemetry", "sentry", "extras", "devchat", "automations", "phone", "contacts")
 
 @Composable
 fun valetLocks(container: AppContainer, page: String): Boolean {

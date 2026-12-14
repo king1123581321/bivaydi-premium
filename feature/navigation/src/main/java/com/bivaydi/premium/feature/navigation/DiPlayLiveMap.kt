@@ -17,10 +17,12 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,22 +61,119 @@ private fun DiPlayLiveMapLive(modifier: Modifier, fallback: @Composable (Modifie
     DisposableEffect(frameReporter) { onDispose { frameReporter?.invoke(MAP_SOURCE_DIPLAY, false) } }
     Box(modifier) {
         if (!streaming) fallback(Modifier.fillMaxSize())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val client = remember { DiPlayEmbed(ctx.applicationContext) { streaming = it; DiPlayStream.report(it) } }
-            DisposableEffect(client) { onDispose { client.release(); DiPlayStream.report(false) } }
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { c -> SurfaceView(c).also { client.attachTo(it) } },
-                update = { it.visibility = if (streaming) View.VISIBLE else View.INVISIBLE },
-            )
+        DiPlayEmbedSurface(Modifier.fillMaxSize(), streaming) { streaming = it }
+    }
+}
+
+/**
+ * DiPlay çözücüsünün [SurfaceView]'i: akış yokken görünmez bekler (altındaki içerik görünür). Dokunma olayları DiPlay'e
+ * İLETİLMEZ: belgelenmiş protokolde yalnız ATTACH/RESIZE/DETACH var (MotionEvent aktarımı yok) ve SurfaceView varsayılan
+ * Z-sırasında ana pencerenin altında; bu yüzden ana ekranda gömülü haritaya dokununca DiPlay tam ekran açılır ([HomeMap]).
+ */
+@Composable
+private fun DiPlayEmbedSurface(modifier: Modifier, streaming: Boolean, onStreaming: (Boolean) -> Unit) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val ctx = LocalContext.current
+        val report by androidx.compose.runtime.rememberUpdatedState(onStreaming)
+        val client = remember { DiPlayEmbed(ctx.applicationContext) { report(it); DiPlayStream.report(it) } }
+        DisposableEffect(client) { onDispose { client.release(); DiPlayStream.report(false) } }
+        AndroidView(
+            modifier = modifier,
+            factory = { c -> SurfaceView(c).also { client.attachTo(it) } },
+            update = { it.visibility = if (streaming) View.VISIBLE else View.INVISIBLE },
+        )
+    }
+}
+
+/**
+ * Tek yüzey kuralı (ana ekran): aynı anda yalnız bir alan DiPlay çözücüsünü tutar (ör. Kokpit'te DiPlay yuvası + harita
+ * alanı). "DiPlay" seçili alan "Otomatik"ten önce gelir; diğeri kart gösterir, sahibi kapanınca sıradaki canlanır.
+ */
+private val HomeDiPlayLease = SurfaceLease(androidx.compose.runtime.mutableStateListOf())
+
+private class DiPlayLeaseTicket(private val lease: SurfaceLease, private val priority: Int) : androidx.compose.runtime.RememberObserver {
+    val token = Any()
+    override fun onRemembered() = lease.request(token, priority)
+    override fun onForgotten() = lease.release(token)
+    override fun onAbandoned() = lease.release(token)
+}
+
+/**
+ * Ana ekran harita alanı: [source]'a göre kendi haritamız ([ownMap]), DiPlay'in canlı CarPlay haritası ya da
+ * "DiPlay'i aç" kartı ([card]). Karar [HomeMapPolicy]'de (saf). DiPlay canlıyken dokunma DiPlay'i tam ekran açar.
+ * Yalnız görüntü alınır; DiPlay'e komut gönderilmez (belgelenmiş EMBED_MAP protokolü, docs/LAUNCHER_INTEGRATION.md).
+ */
+@Composable
+fun HomeMap(
+    source: HomeMapSource,
+    modifier: Modifier,
+    ownMap: @Composable (Modifier) -> Unit,
+    card: @Composable (Modifier, DiPlayCardReason) -> Unit,
+) {
+    if (source == HomeMapSource.BIVAYDI) {
+        ownMap(modifier)
+        return
+    }
+    val ctx = LocalContext.current
+    val available = remember { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && DiPlayLauncher.servicePackage(ctx) != null }
+    if (!HomeMapPolicy.wantsSurface(source, available)) {
+        val d = HomeMapPolicy.decide(source, available, holdsSurface = false, streaming = false, streamingElsewhere = false)
+        if (d.shown == HomeMapShown.CARD) card(modifier, d.reason ?: DiPlayCardReason.NOT_AVAILABLE) else ownMap(modifier)
+        return
+    }
+    val ticket = remember(source) { DiPlayLeaseTicket(HomeDiPlayLease, SurfaceLease.priorityOf(source)) }
+    if (!HomeDiPlayLease.holds(ticket.token)) {
+        val elsewhere by DiPlayStream.active.collectAsState()
+        val d = HomeMapPolicy.decide(source, true, holdsSurface = false, streaming = false, streamingElsewhere = elsewhere)
+        if (d.shown == HomeMapShown.CARD) card(modifier, d.reason ?: DiPlayCardReason.IN_USE_ELSEWHERE) else ownMap(modifier)
+        return
+    }
+    // Çözücü + içteki yedek harita tek canlı harita sayılır (LiveMapGate: içteki MapPanel yeniden pay istemez).
+    LiveMapGate(modifier) {
+        var streaming by remember { mutableStateOf(false) }
+        val d = HomeMapPolicy.decide(source, true, holdsSurface = true, streaming = streaming, streamingElsewhere = false)
+        Box(modifier) {
+            when (d.shown) {
+                HomeMapShown.OWN_MAP -> ownMap(Modifier.fillMaxSize())
+                HomeMapShown.CARD -> card(Modifier.fillMaxSize(), d.reason ?: DiPlayCardReason.NOT_STREAMING)
+                HomeMapShown.DIPLAY -> Unit
+            }
+            if (d.attachEmbed) DiPlayEmbedSurface(Modifier.fillMaxSize(), streaming) { streaming = it }
+            if (d.shown == HomeMapShown.DIPLAY) {
+                // Dokunma DiPlay'e iletilmiyor (bkz. DiPlayEmbedSurface) → DiPlay tam ekran açılır.
+                Box(
+                    Modifier.fillMaxSize().clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = "DiPlay'i tam ekran aç",
+                    ) { DiPlayLauncher.open(ctx) },
+                )
+            }
         }
     }
 }
 
+/** DiPlay'i (gömülü harita servisini sunan paketi) tam ekran açar. Paket adı sabitlenmez: servis sorgusundan bulunur. */
+object DiPlayLauncher {
+    fun servicePackage(ctx: Context): String? = runCatching {
+        ctx.packageManager.queryIntentServices(Intent(DIPLAY_EMBED_ACTION), 0).firstOrNull()?.serviceInfo?.packageName
+    }.getOrNull()
+
+    fun open(ctx: Context): Boolean = runCatching {
+        val pkg = servicePackage(ctx) ?: return false
+        val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
+}
+
+/** Belgelenmiş gömülü harita eylemi (manifest `<queries>` ile görünür). */
+const val DIPLAY_EMBED_ACTION = "com.shihab.diplay.action.EMBED_MAP"
+
 @RequiresApi(Build.VERSION_CODES.R)
 internal class DiPlayEmbed(private val ctx: Context, private val onStreaming: (Boolean) -> Unit) {
     companion object {
-        const val ACTION = "com.shihab.diplay.action.EMBED_MAP"
+        const val ACTION = DIPLAY_EMBED_ACTION
         private const val ATTACH = 1
         private const val RESIZE = 2
         private const val DETACH = 3

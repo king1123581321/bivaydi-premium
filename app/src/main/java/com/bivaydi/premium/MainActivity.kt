@@ -170,10 +170,23 @@ class MainActivity : ComponentActivity() {
                 "on", "1", "true" -> com.bivaydi.premium.core.ui.CarBarStore.get(this).setEnabled(true)
                 "off", "0", "false" -> com.bivaydi.premium.core.ui.CarBarStore.get(this).setEnabled(false)
             }
-            // Klasik dock konumu (yatay): --es dock bottom | left
+            // Klasik dock konumu: --es dock left | right | top | bottom
             when (i.getStringExtra("dock")?.lowercase()) {
-                "bottom", "alt" -> st.setDockPosition(1)
-                "left", "sol", "side" -> st.setDockPosition(0)
+                "bottom", "alt" -> st.setDockPosition(com.bivaydi.premium.core.ui.DockPosition.Bottom.index)
+                "left", "sol", "side" -> st.setDockPosition(com.bivaydi.premium.core.ui.DockPosition.Left.index)
+                "top", "ust", "üst" -> st.setDockPosition(com.bivaydi.premium.core.ui.DockPosition.Top.index)
+                "right", "sag", "sağ" -> st.setDockPosition(com.bivaydi.premium.core.ui.DockPosition.Right.index)
+            }
+            // Uygulamaların üstünde göster: --es floating off | bubble | dock | pill
+            when (i.getStringExtra("floating")?.lowercase()) {
+                "off", "kapali" -> com.bivaydi.premium.floating.FloatingMode.Off
+                "bubble", "balon" -> com.bivaydi.premium.floating.FloatingMode.Bubble
+                "dock", "minidock" -> com.bivaydi.premium.floating.FloatingMode.MiniDock
+                "pill", "hap" -> com.bivaydi.premium.floating.FloatingMode.InfoPill
+                else -> null
+            }?.let { m ->
+                st.setFloatingMode(m.index)
+                com.bivaydi.premium.floating.FloatingOverlay.sync(this)
             }
             // Duvar kâğıdı: --es wallpaper wp03 | none ; --ez wallpaper_auto false
             i.getStringExtra("wallpaper")?.let { com.bivaydi.premium.core.ui.WallpaperStore.get(this).select(it) }
@@ -216,6 +229,8 @@ class MainActivity : ComponentActivity() {
             // Tarayıcı (ekran görüntüsü testleri): --es browser_url https://… (yeni sekme) ; --es browser_panel tabs|downloads|menu
             i.getStringExtra("browser_url")?.let { com.bivaydi.premium.feature.media.web.BrowserRequests.open(it) }
             i.getStringExtra("browser_panel")?.let { com.bivaydi.premium.feature.media.web.BrowserRequests.openPanel(it) }
+            // Medya alt sekmesi (bildirim / ekran görüntüsü testleri): --es media_tab musicapp | now | youtube | music
+            i.getStringExtra("media_tab")?.let { com.bivaydi.premium.feature.media.web.MediaWeb.request(it) }
             // Film & Dizi ayrıntı sayfası (ekran görüntüsü testleri): --es vod_detail curated:sintel
             i.getStringExtra("vod_detail")?.let { container.tv.openDetail(it) }
             // Bölünmüş ekran (kısayol / ekran görüntüsü testleri): --es split ar,iptv --ef split_ratio 0.6

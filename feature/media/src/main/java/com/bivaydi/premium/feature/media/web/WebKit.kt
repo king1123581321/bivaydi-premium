@@ -64,12 +64,21 @@ object MediaWeb {
     const val NOW = "now"
     const val YOUTUBE = "youtube"
     const val MUSIC = "music"
+    /** bivaydi Müzik (yerel kitaplık + Spotify + YT Music). */
+    const val MUSIC_APP = "musicapp"
 
     private val _pending = MutableStateFlow<String?>(null)
     val pending: StateFlow<String?> = _pending.asStateFlow()
 
+    /** Web sekmesinde açılacak adres (ör. YT Music araması); sekme isteğiyle birlikte verilir. */
+    private val _pendingUrl = MutableStateFlow<String?>(null)
+    val pendingUrl: StateFlow<String?> = _pendingUrl.asStateFlow()
+
     fun request(tab: String) { _pending.value = tab }
+    /** [tab] sekmesine geç ve [url]'yi yükle (yalnız web sekmeleri; YouTube/Google alan adları). */
+    fun requestUrl(tab: String, url: String) { _pendingUrl.value = url; _pending.value = tab }
     internal fun consume() { _pending.value = null }
+    internal fun consumeUrl() { _pendingUrl.value = null }
 }
 
 /** Uygulama içi tarayıcıya açılış isteği (adres). Tarayıcı ekranı açılınca okunur ve temizlenir. */

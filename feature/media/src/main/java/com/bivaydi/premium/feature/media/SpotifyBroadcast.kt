@@ -127,6 +127,7 @@ object SpotifyBroadcast {
         speed = 1f,
         album = s.album,
         source = NowPlayingSource.SPOTIFY_BROADCAST,
+        packageName = PACKAGE,
     )
 
     // ---- Kapak (oEmbed, kimlik doğrulamasız) ----
@@ -185,8 +186,24 @@ object PlaybackClock {
     }
 }
 
-/** Oturum (bildirim erişimi) ile Spotify yayını arasında gösterilecek olanı seçer. */
+/** Oturum (bildirim erişimi), Spotify yayını ve yerel Müzik oynatıcısı arasında gösterilecek olanı seçer. */
 object NowPlayingMerge {
+    /**
+     * Yerel oynatıcı çalıyorsa o; başka biri çalıyorsa o; hiçbiri çalmıyorsa yerel (son kullanılan). Bu uygulamanın
+     * kendi medya oturumu (bildirim erişimiyle görünen [ownPackage]) yerel durum varken yinelenmez.
+     */
+    fun pick(session: NowPlayingState?, spotify: NowPlayingState?, local: NowPlayingState?, ownPackage: String?): NowPlayingState? {
+        val l = local?.takeIf { it.title.isNotBlank() }
+        val s = if (session != null && ownPackage != null && session.packageName == ownPackage && l != null) null else session
+        val other = pick(s, spotify)
+        return when {
+            l == null -> other
+            l.playing -> l
+            other?.playing == true -> other
+            else -> l
+        }
+    }
+
     fun pick(session: NowPlayingState?, spotify: NowPlayingState?): NowPlayingState? {
         val s = session?.takeIf { it.title.isNotBlank() }
         val b = spotify?.takeIf { it.title.isNotBlank() }

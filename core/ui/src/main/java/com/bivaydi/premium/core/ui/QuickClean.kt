@@ -62,8 +62,8 @@ object QuickCleanText {
     }
 }
 
-/** Sonuç kapsülü nerede açılsın: alt dock'ta düğmenin üstünde, yan dock'ta sağında. */
-enum class QuickCleanPill { Above, End }
+/** Sonuç kapsülünün yeri: alt dock'ta düğmenin üstünde, üst dock'ta altında, sol dock'ta sağında, sağ dock'ta solunda. */
+enum class QuickCleanPill { Above, Below, End, Start }
 
 /**
  * Dock'taki "Hızlı bellek temizliği" düğmesi (bellek çipi + parıltı). Dokun → [onClean] (boşalan bayt; null = zaten
@@ -149,10 +149,21 @@ fun QuickCleanButton(
         val pillH = with(LocalDensity.current) { QuickCleanTokens.PillHeight.roundToPx() }
         val targetPx = with(LocalDensity.current) { SecondaryTouchTarget.roundToPx() }
         if (message != null) {
+            // Kapsül her zaman içeriğe doğru açılır (dock'un kendisine ya da ekran dışına değil).
             Popup(
-                alignment = if (pill == QuickCleanPill.Above) Alignment.TopCenter else Alignment.TopStart,
-                offset = if (pill == QuickCleanPill.Above) IntOffset(0, -(pillH + gap))
-                else IntOffset(targetPx + gap, (targetPx - pillH) / 2),
+                alignment = when (pill) {
+                    QuickCleanPill.Above -> Alignment.TopCenter
+                    // Alt kenara hizalı: etiket gösteriliyorsa kapsül etiketin altında açılır.
+                    QuickCleanPill.Below -> Alignment.BottomCenter
+                    QuickCleanPill.End -> Alignment.TopStart
+                    QuickCleanPill.Start -> Alignment.TopEnd
+                },
+                offset = when (pill) {
+                    QuickCleanPill.Above -> IntOffset(0, -(pillH + gap))
+                    QuickCleanPill.Below -> IntOffset(0, pillH + gap)
+                    QuickCleanPill.End -> IntOffset(targetPx + gap, (targetPx - pillH) / 2)
+                    QuickCleanPill.Start -> IntOffset(-(targetPx + gap), (targetPx - pillH) / 2)
+                },
             ) {
                 ResultPill(message.orEmpty())
             }
