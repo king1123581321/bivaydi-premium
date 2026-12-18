@@ -105,12 +105,24 @@ class ComfortControlPolicy(
     companion object {
         const val STATIONARY_KMH = 1.0f
         const val INTERIOR_LIGHT_MAX_KMH = 10f
-        val PARK_ONLY: Set<ComfortFeature> = setOf(ComfortFeature.WINDOWS, ComfortFeature.SUNROOF, ComfortFeature.SUNSHADE, ComfortFeature.TRUNK)
-        val BODY: Set<ComfortFeature> = PARK_ONLY + ComfortFeature.DOOR_LOCK
+        /** Cam/sunroof/perde: aracın kendi düğmeleri gibi her zaman (sahibin kararı 2026-12-18). */
+        val ANYTIME_BODY: Set<ComfortFeature> = setOf(ComfortFeature.WINDOWS, ComfortFeature.SUNROOF, ComfortFeature.SUNSHADE)
+        /** Bagaj: yalnız araç dururken (vites P ya da D; hareket hâlinde bagaj açılmaz). */
+        val PARK_ONLY: Set<ComfortFeature> = setOf(ComfortFeature.TRUNK)
+        val BODY: Set<ComfortFeature> = ANYTIME_BODY + PARK_ONLY + ComfortFeature.DOOR_LOCK
         /** Telefondan (uzak) kabul edilen tek konfor özellikleri. */
         val REMOTE_ALLOWED: Set<ComfortFeature> = setOf(ComfortFeature.CLIMATE_POWER, ComfortFeature.CLIMATE_TEMP, ComfortFeature.AC)
 
         const val MASTER_OFF = "Araç konfor kontrolleri kapalı (Ayarlar → Araç konfor kontrolleri)"
+
+        /** Bagaj için: vites P ya da D ve doğrulanmış duruş. */
+        private fun stillProblem(v: ComfortVehicleContext): String? = when {
+            v.gear == null -> "vites doğrulanamıyor"
+            !(v.inPark || v.gear == Gear.D) -> "vites P ya da D değil"
+            v.speedKmh == null -> "hız doğrulanamıyor"
+            !v.stationary -> "araç hareket ediyor"
+            else -> null
+        }
 
         private fun parkProblem(v: ComfortVehicleContext): String? = when {
             v.gear == null -> "vites doğrulanamıyor"
@@ -133,7 +145,7 @@ class ComfortControlPolicy(
                 return ComfortDecision.Deny("${cmd.feature.label} telefondan gönderilemez (uzaktan yalnız klima)")
             }
             if (cmd.feature in PARK_ONLY) {
-                parkProblem(v)?.let { return ComfortDecision.Deny("${cmd.feature.label} yalnız P'de ve araç dururken ($it)") }
+                stillProblem(v)?.let { return ComfortDecision.Deny("${cmd.feature.label} yalnız araç dururken (P ya da D) ($it)") }
             }
             if (cmd is ComfortCommand.DoorLock) {
                 if (!cmd.lock) {

@@ -76,7 +76,7 @@ fun ComfortSettingsSection(c: AppContainer) {
     GroupedSection(
         header = "Araç konfor kontrolleri (deneysel)",
         footer = "Açıkken konfor komutları aracın kendi arayüzüyle (önce BYDAuto — şimdilik yalnız klima; sonra CarPropertyManager) " +
-            "gönderilir — araç izin veriyorsa. Cam/sunroof/bagaj yalnız P'de ve araç dururken. Sürüş komutları (direksiyon, fren, " +
+            "gönderilir — araç izin veriyorsa. Cam/sunroof her zaman; bagaj yalnız araç dururken (P ya da D). Sürüş komutları (direksiyon, fren, " +
             "gaz, vites, sürüş modu, rejen, ADAS) hiçbir koşulda yoktur. Her komut aşağıdaki günlüğe yazılır.",
     ) {
         GroupedRow(
@@ -153,7 +153,7 @@ fun ComfortSettingsSection(c: AppContainer) {
             text = {
                 Text(
                     "Deneysel. bivaydi, araç izin veriyorsa klima, koltuk, cam, sunroof, bagaj, ışık ve kilit komutlarını aracın kendi " +
-                        "arayüzüyle gönderebilir. Cam/sunroof/bagaj yalnız P'de ve araç dururken çalışır. Sürüş komutları hiç yoktur. " +
+                        "arayüzüyle gönderebilir. Cam/sunroof her zaman, bagaj yalnız araç dururken (P ya da D) çalışır. Sürüş komutları hiç yoktur. " +
                         "Ekranda turuncu rozet görünür. Sorumluluk sürücüdedir.",
                 )
             },
@@ -265,7 +265,7 @@ fun VehicleControlsScreen(c: AppContainer, state: VehicleState, onOpenSettings: 
         if (bodyRows.isNotEmpty()) {
             GroupedSection(
                 header = "Camlar, sunroof, bagaj",
-                footer = if (bodyOk) "Yalnız P'de ve araç dururken." else "Şu an kullanılamaz: yalnız P'de ve araç dururken (vites/hız doğrulanmalı).",
+                footer = if (bodyOk) "Cam, sunroof ve perde her zaman; bagaj araç dururken (P ya da D)." else "Cam, sunroof ve perde her zaman; bagaj şu an kullanılamaz: araç dururken (P ya da D, vites/hız doğrulanmalı).",
             ) {
                 bodyRows.forEachIndexed { i, f ->
                     val div = i < bodyRows.lastIndex
@@ -273,12 +273,12 @@ fun VehicleControlsScreen(c: AppContainer, state: VehicleState, onOpenSettings: 
                         ComfortFeature.WINDOWS -> WindowPos.entries.forEach { w ->
                             GroupedRow(w.label, icon = Icons.Rounded.DirectionsCar, iconTint = p.blue, divider = div || w != WindowPos.entries.last(),
                                 trailing = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    PillButton("Aç", { send(ComfortCommand.Window(w, true)) }, enabled = bodyOk)
-                                    PillButton("Kapat", { send(ComfortCommand.Window(w, false)) }, enabled = bodyOk)
+                                    PillButton("Aç", { send(ComfortCommand.Window(w, true)) }, enabled = true)
+                                    PillButton("Kapat", { send(ComfortCommand.Window(w, false)) }, enabled = true)
                                 } })
                         }
-                        ComfortFeature.SUNROOF -> OpenCloseRow("Sunroof", bodyOk, div) { send(ComfortCommand.Sunroof(it)) }
-                        ComfortFeature.SUNSHADE -> OpenCloseRow("Güneş perdesi", bodyOk, div) { send(ComfortCommand.Sunshade(it)) }
+                        ComfortFeature.SUNROOF -> OpenCloseRow("Sunroof", true, div) { send(ComfortCommand.Sunroof(it)) }
+                        ComfortFeature.SUNSHADE -> OpenCloseRow("Güneş perdesi", true, div) { send(ComfortCommand.Sunshade(it)) }
                         ComfortFeature.TRUNK -> OpenCloseRow("Bagaj", bodyOk, div) { send(ComfortCommand.Trunk(it)) }
                         else -> Unit
                     }

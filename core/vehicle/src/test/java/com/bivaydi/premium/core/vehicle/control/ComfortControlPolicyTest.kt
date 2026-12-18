@@ -45,22 +45,27 @@ class ComfortControlPolicyTest {
         assertTrue(allowed(rules(ComfortCommand.SeatHeat(SeatPos.DRIVER, 3), ComfortVehicleContext.Unknown)))
     }
 
-    @Test fun windowsSunroofTrunkOnlyInParkAndStationary() {
-        val bodies = listOf(ComfortCommand.Window(WindowPos.DRIVER, true), ComfortCommand.Sunroof(true), ComfortCommand.Trunk(true), ComfortCommand.Sunshade(false))
+    @Test fun windowsSunroofSunshadeAnytime() {
+        val bodies = listOf(ComfortCommand.Window(WindowPos.DRIVER, true), ComfortCommand.Sunroof(true), ComfortCommand.Sunshade(false),
+            ComfortCommand.Window(WindowPos.ALL, false))
         for (c in bodies) {
             assertTrue(c.toString(), allowed(rules(c, parked)))
-            assertTrue(c.toString(), denied(rules(c, driving)))
-            // P ama hareket var (P'de kayma / yanlış vites okuması)
-            assertTrue(c.toString(), denied(rules(c, ComfortVehicleContext(Gear.P, 4f))))
-            // Dururken ama D'de
-            assertTrue(c.toString(), denied(rules(c, ComfortVehicleContext(Gear.D, 0f))))
-            // Bilinmeyen vites ya da hız → RED (asla P/0 varsayılmaz)
-            assertTrue(c.toString(), denied(rules(c, ComfortVehicleContext(null, 0f))))
-            assertTrue(c.toString(), denied(rules(c, ComfortVehicleContext(Gear.P, null))))
-            assertTrue(c.toString(), denied(rules(c, ComfortVehicleContext.Unknown)))
+            assertTrue(c.toString(), allowed(rules(c, driving)))
+            assertTrue(c.toString(), allowed(rules(c, ComfortVehicleContext.Unknown)))
         }
-        // Kapatmak da aynı kurala tabi.
-        assertTrue(denied(rules(ComfortCommand.Window(WindowPos.ALL, false), driving)))
+    }
+
+    @Test fun trunkOnlyStationaryInParkOrDrive() {
+        val t = ComfortCommand.Trunk(true)
+        assertTrue(allowed(rules(t, parked)))
+        assertTrue(allowed(rules(t, ComfortVehicleContext(Gear.D, 0f))))
+        assertTrue(denied(rules(t, driving)))
+        assertTrue(denied(rules(t, ComfortVehicleContext(Gear.P, 4f))))
+        assertTrue(denied(rules(t, ComfortVehicleContext(Gear.R, 0f))))
+        assertTrue(denied(rules(t, ComfortVehicleContext(Gear.N, 0f))))
+        assertTrue(denied(rules(t, ComfortVehicleContext(null, 0f))))
+        assertTrue(denied(rules(t, ComfortVehicleContext(Gear.D, null))))
+        assertTrue(denied(rules(t, ComfortVehicleContext.Unknown)))
     }
 
     @Test fun unlockNeedsSecondConfirmationAndPark() {
