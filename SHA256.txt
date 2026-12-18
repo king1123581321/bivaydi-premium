@@ -1,0 +1,2 @@
+2879b8f50449d5378fb47f02106aa9deed8d5065f5cdef7da3a48bf7fd56a262  out/bivaydi-premium-release.apk
+858a30f3a68c856d474798d177827cc455a48ba45b3f573aeb8d36e631ecdcb9  out/bivaydi-companion.apk
